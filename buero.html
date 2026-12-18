@@ -222,7 +222,7 @@ body.mapBig #drawBtns button{min-height:44px}
         <label>Status<select id="jobFilter"><option value="open">Offen und laufend</option><option value="bill">Bereit zur Abrechnung</option><option value="paid">Abgerechnet</option><option value="all">Alle</option></select></label>
         <label>Suche<input id="jobSearch" placeholder="Auftrag oder Kunde"></label>
       </div>
-      <div class="scroll"><table><thead><tr><th>Auftrag</th><th>Kunde</th><th>Datum</th><th>Fahrer</th><th class="n">Std.</th><th class="n">Masch.-Std.</th><th>Status</th></tr></thead><tbody id="jobRows"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Kunde</th><th>Projekt / Auftrag</th><th>Geplant</th><th>Fahrer</th><th class="n">Std.</th><th class="n">Masch.-Std.</th><th>Status</th></tr></thead><tbody id="jobRows"></tbody></table></div>
       <div id="jobDetail"></div>
     </div>
     <div class="pane" id="p-kunden" hidden>
@@ -277,8 +277,9 @@ body.mapBig #drawBtns button{min-height:44px}
   <form class="db" id="djForm" novalidate>
     <div class="form">
       <label>Kunde *<input id="fjKunde" maxlength="80" list="kundenList" autocomplete="off"></label>
-      <label>Auftrag / Arbeit<input id="fjName" maxlength="80" placeholder="z.B. Mais häckseln"></label>
-      <label>Datum (geplant)<input type="date" id="fjDate"></label>
+      <label>Projekt / Auftrag *<input id="fjName" maxlength="80" placeholder="z.B. Winterdienst, Silieren 1. Schnitt"></label>
+      <label>Startdatum (geplant)<input type="date" id="fjDate"></label>
+      <label>Geplantes Enddatum (optional)<input type="date" id="fjDateEnd"></label>
       <label>Verantwortlich (holt die Unterschrift ein)<input id="fjResp" list="workerNames" maxlength="40"></label>
       <div class="full"><label style="margin-bottom:6px">Team: Mitarbeiter zuweisen (sie werden in der App benachrichtigt)</label><div class="chk" id="fjWorkers"></div></div>
       <div class="full">
@@ -290,7 +291,7 @@ body.mapBig #drawBtns button{min-height:44px}
         <div id="fjTaet" class="tp"></div></div>
       <div class="full"><label style="margin-bottom:6px">Maschinen (Maschine 1 ist Pflicht)</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
+        <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
       <label class="full">Anfahrtskosten *<select id="fjAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select></label>
       <div class="full"><label style="margin-bottom:6px">Abfragen beim Abschluss (werden beim Beenden des Einsatzes abgefragt)</label><div id="fjFragen"></div></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
@@ -466,6 +467,8 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => (
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobAreas = j => (j?.areas || (j?.area ? [j.area] : [])).map(id => objs[id]).filter(a => a && !a.deleted);
 const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId).sort((a, b) => a.start - b.start);
+// Geplanter Zeitraum eines Auftrags als Text (Start, optional geplantes Ende)
+function planTxt(o) { if (!o?.datum) return ''; const f = d => new Date(d + 'T12:00').toLocaleDateString('de-DE'); return o.datumBis && o.datumBis !== o.datum ? `${f(o.datum)} – ${f(o.datumBis)}` : f(o.datum) }
 const repOf = jobId => { const r = objs['rep_' + jobId]; return r && !r.deleted ? r : null };
 const firma = () => objs.cfg?.firma || '';
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
@@ -586,7 +589,7 @@ function docHtml(jobId) {
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
-    <tr><th>Auftrag</th><td>${esc(j.name)}</td></tr>
+    <tr><th>Projekt / Auftrag</th><td>${esc(j.name)}</td></tr>${j.datum ? `<tr><th>Geplant</th><td>${esc(planTxt(j))}</td></tr>` : ''}
     ${machOfJob(j).length ? `<tr><th>Maschinen</th><td>${esc(machOfJob(j).join(', '))}</td></tr>` : j.noMach ? '<tr><th>Maschinen</th><td>ohne Maschine</td></tr>' : ''}
     ${j.anfahrt != null ? `<tr><th>Anfahrtskosten</th><td>${j.anfahrt ? 'werden berechnet' : 'werden nicht berechnet'}</td></tr>` : ''}
     ${j.resp ? `<tr><th>Verantwortlich</th><td>${esc(j.resp)}</td></tr>` : ''}
@@ -911,7 +914,7 @@ function renderJobs() {
     return !q || (j.name + ' ' + (j.kunde || '')).toLowerCase().includes(q);
   }).sort((a, b) => (a.datum || '9').localeCompare(b.datum || '9') || b.t - a.t);
   $('jobRows').innerHTML = list.length ? list.map(j => { const [c, l] = jobStatus(j), mh = einsOf(j.id).reduce((s, e) => s + (e.mh || 0), 0);
-    return `<tr class="click ${selJob === j.id ? 'sel' : ''}" data-id="${esc(j.id)}"><td><b>${esc(j.name)}</b></td><td>${esc(j.kunde || '')}</td><td>${j.datum ? esc(new Date(j.datum + 'T12:00').toLocaleDateString('de-DE')) : ''}</td>
+    return `<tr class="click ${selJob === j.id ? 'sel' : ''}" data-id="${esc(j.id)}"><td>${esc(j.kunde || '')}</td><td><b>${esc(j.name)}</b></td><td>${esc(planTxt(j))}</td>
     <td>${esc((j.assigned || []).map(id => w[id] || j.assignedNames?.[id] || '?').join(', '))}</td><td class="n">${de(jobHours(j), 1)}</td><td class="n">${de(mh, 1)}</td><td><span class="st ${c}">${l}</span></td></tr>` }).join('')
     : '<tr><td colspan="7" class="empty">Keine Aufträge in dieser Ansicht.</td></tr>';
   renderJobDetail();
@@ -921,7 +924,7 @@ function renderJobDetail() {
   if (!j || j.deleted) { $('jobDetail').innerHTML = ''; return }
   const es = einsOf(j.id), [c, l] = jobStatus(j), r = repOf(j.id), w = workers();
   $('jobDetail').innerHTML = `<div class="detail"><h3>${esc(j.name)} <span class="st ${c}">${l}</span></h3>
-    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + new Date(j.datum + 'T12:00').toLocaleDateString('de-DE') : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => w[id] || j.assignedNames?.[id] || '?').join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
+    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => w[id] || j.assignedNames?.[id] || '?').join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
     ${(ts => ts.length ? `<p><b>Tankbelege:</b> ${ts.length} · ${esc(de(ts.reduce((s, x) => s + (+x.liter || 0), 0), 2))} l Diesel – siehe Bericht</p>` : '')(tanksOf(j.id))}
     ${jobAreas(j).length ? (bk => `<p><b>Flächen:</b> ${jobAreas(j).map((a, i) => `${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))}${bk[a.id]?.h ? ', ' + de(bk[a.id].h, 2) + ' h' : ''}${bk[a.id]?.ha ? ', ' + esc(haTxt(bk[a.id].ha)) + ' ha bearbeitet' : ''})${j.fieldsDone?.[a.id] ? ' ✓' : ''}`).join(' · ')}</p>`)(fieldBook(j)) : ''}
@@ -952,7 +955,7 @@ let editJob = null, fjSel = [], fjFr = [], fjTp = null;
 function openJob(j) {
   editJob = j || null;
   $('djTitle').textContent = j ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
-  $('fjName').value = j?.name || ''; $('fjKunde').value = j?.kunde || ''; $('fjDate').value = j?.datum || dayStr(Date.now());
+  $('fjName').value = j?.name || ''; $('fjKunde').value = j?.kunde || ''; $('fjDate').value = j?.datum || dayStr(Date.now()); $('fjDateEnd').value = j?.datumBis || '';
   $('fjResp').value = j?.resp || ''; $('fjNote').value = j?.note || ''; $('fjErr').textContent = '';
   fjTp = taetPick($('fjTaet'), splitList(j?.taet)); $('machList').innerHTML = alive().filter(o => o.type === 'machine').map(m => `<option value="${esc(m.name)}">`).join('');
   $('fjMach').querySelectorAll('input').forEach((i, n) => { i.value = j?.machines?.[n] || '' }); $('fjNoM').checked = !!j?.noMach; fjMachUi(); $('fjAnf').value = j?.anfahrt === true ? 'ja' : j?.anfahrt === false ? 'nein' : '';
@@ -989,7 +992,8 @@ $('fjNoM').addEventListener('change', fjMachUi);
 $('djForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('fjName').value.trim();
-  if (!name) { $('fjErr').textContent = 'Bitte einen Namen für den Auftrag eintragen.'; $('fjName').focus(); return }
+  if (!name) { $('fjErr').textContent = 'Bitte einen Projektnamen eintragen (z.B. Winterdienst).'; $('fjName').focus(); return }
+  if ($('fjDateEnd').value && $('fjDate').value && $('fjDateEnd').value < $('fjDate').value) { $('fjErr').textContent = 'Das geplante Enddatum liegt vor dem Startdatum.'; $('fjDateEnd').focus(); return }
   const kunde = $('fjKunde').value.trim();
   if (!kunde) { $('fjErr').textContent = 'Bitte den Kunden eintragen.'; $('fjKunde').focus(); return }
   const noMach = $('fjNoM').checked, mv = [...$('fjMach').querySelectorAll('input')].map(i => i.value.trim());
@@ -999,7 +1003,7 @@ $('djForm').addEventListener('submit', e => {
   { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
   const taetL = fjTp.get(); ensureDienste(taetL); const taet = taetL.join(', ');
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
-  const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, resp: $('fjResp').value.trim(),
+  const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, datumBis: $('fjDateEnd').value || null, resp: $('fjResp').value.trim(),
     assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, anfahrt: $('fjAnf').value === 'ja', taet, fragen: fjFr.slice(), note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
   putObj(o); selJob = o.id; $('dJob').close();
   fjSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name, byId: me.id, t: Date.now() + i + 1 }) });

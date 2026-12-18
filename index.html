@@ -253,8 +253,9 @@ table.h tfoot td{font-weight:700}
     <ul class="l" id="jList"></ul>
     <h3 id="jNewH">Neuer Auftrag</h3>
     <form id="jForm">
-      <label for="jName">Auftrag / Arbeit</label>
-      <input id="jName" maxlength="80" placeholder="z.B. Mais häckseln" autocomplete="off">
+      <label for="jName">Projekt / Auftrag</label>
+      <input id="jName" maxlength="80" placeholder="z.B. Winterdienst, Silieren 1. Schnitt" autocomplete="off">
+      <div class="two"><div><label for="jDate">Startdatum</label><input id="jDate" type="date"></div><div><label for="jDateEnd">Geplantes Ende (optional)</label><input id="jDateEnd" type="date"></div></div>
       <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
       <div id="jTeam" class="chk"></div>
       <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
@@ -710,7 +711,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 18';
+const APP_VER = '18.12.2026 / 19';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1077,6 +1078,8 @@ function taetPick(box, sel) {
 }
 let jTp = null;
 const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId).sort((a, b) => a.start - b.start);
+// Geplanter Zeitraum eines Auftrags als Text (Start, optional geplantes Ende)
+function planTxt(o) { if (!o?.datum) return ''; const f = d => new Date(d + 'T12:00').toLocaleDateString('de-DE'); return o.datumBis && o.datumBis !== o.datum ? `${f(o.datum)} – ${f(o.datumBis)}` : f(o.datum) }
 const repOf = jobId => { const r = objs['rep_' + jobId]; return r && !r.deleted ? r : null };
 const firma = () => objs.cfg?.firma || '';
 function fieldActSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') { const k = s.k || d.eins?.taet || 'Arbeit', o = r[s.f] || (r[s.f] = {}); o[k] = (o[k] || 0) + (s.e || now) - s.s } return r }
@@ -1153,7 +1156,7 @@ function renderJobs() {
   const mine = o => (o.assigned || []).includes(me.id);
   const open = alive().filter(o => o.type === 'job' && !o.done && ofK(o)).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done && ofK(o)).slice(0, 30);
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
-    return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
+    return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
@@ -1161,7 +1164,7 @@ function renderJobs() {
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
 }
 function jFormReset() {
-  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); jTp = taetPick($('jTaet'), []); $('jAnf').value = ''; $('jErr').textContent = ''; $('jResp').value = me.name || '';
+  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); jTp = taetPick($('jTaet'), []); $('jAnf').value = ''; $('jDate').value = new Date().toLocaleDateString('sv'); $('jDateEnd').value = ''; $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set(), jFr = [];
 function knownWorkers() {   // id -> Name (ohne Büro)
@@ -1204,6 +1207,7 @@ $('jForm').addEventListener('submit', e => {
   if (!name) { $('jName').focus(); $('jName').placeholder = 'Bitte einen Namen eintragen'; return }
   const kunde = $('jKunde').value.trim();
   if (!kunde) { kMissing('jKunde'); return }
+  if ($('jDateEnd').value && $('jDate').value && $('jDateEnd').value < $('jDate').value) { $('jErr').textContent = 'Das geplante Ende liegt vor dem Startdatum.'; $('jDateEnd').focus(); return }
   const mm = machRead('j');
   if (!mm) { $('jErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('jMach').querySelector('input').focus(); return }
   machEnsure(mm.list);
@@ -1211,7 +1215,7 @@ $('jForm').addEventListener('submit', e => {
   const jTaetL = jTp.get(); ensureDienste(jTaetL);
   const w = knownWorkers(), assigned = [...jTeam];
   jSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name || 'Ich', byId: me.id, t: Date.now() - 1 - i }) });
-  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, fragen: jFr.slice(), taet: jTaetL.join(', '), anfahrt: $('jAnf').value === 'ja', resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  const o = { id: rid(12), type: 'job', name, kunde, datum: $('jDate').value || new Date().toLocaleDateString('sv'), datumBis: $('jDateEnd').value || null, assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, fragen: jFr.slice(), taet: jTaetL.join(', '), anfahrt: $('jAnf').value === 'ja', resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
   seen[o.id] = 1; save('gpstrack.seen', seen);
   putObj(o); $('jForm').reset(); machUi('j'); $('dJob').close(); openStart(o.id);
 });
@@ -1668,7 +1672,7 @@ function docHtml(jobId) {
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
-    <tr><th>Auftrag</th><td>${esc(j.name)}</td></tr>
+    <tr><th>Projekt / Auftrag</th><td>${esc(j.name)}</td></tr>${j.datum ? `<tr><th>Geplant</th><td>${esc(planTxt(j))}</td></tr>` : ''}
     ${machOfJob(j).length ? `<tr><th>Maschinen</th><td>${esc(machOfJob(j).join(', '))}</td></tr>` : j.noMach ? '<tr><th>Maschinen</th><td>ohne Maschine</td></tr>' : ''}
     ${j.anfahrt != null ? `<tr><th>Anfahrtskosten</th><td>${j.anfahrt ? 'werden berechnet' : 'werden nicht berechnet'}</td></tr>` : ''}
     ${j.resp ? `<tr><th>Verantwortlich</th><td>${esc(j.resp)}</td></tr>` : ''}
@@ -2570,7 +2574,7 @@ function checkNews() {
   const msgs = [];
   for (const o of alive()) {
     if (o.type === 'job' && !o.done && (o.assigned || []).includes(me.id) && !seen[o.id]) {
-      seen[o.id] = 1; msgs.push(`Neuer Auftrag für dich: „${o.name}“${o.kunde ? ' bei ' + o.kunde : ''}${o.datum ? ', geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : ''}.`);
+      seen[o.id] = 1; msgs.push(`Neuer Auftrag für dich: „${o.name}“${o.kunde ? ' bei ' + o.kunde : ''}${o.datum ? ', geplant ' + planTxt(o) : ''}.`);
       notify('Neuer Auftrag: ' + o.name, [o.kunde, o.note].filter(Boolean).join(' – ') || 'Du bist im Team eingeteilt.', 'job_' + o.id);
     }
     if (o.type === 'korr' && o.worker === me.id) {
