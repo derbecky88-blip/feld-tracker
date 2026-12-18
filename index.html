@@ -423,11 +423,18 @@ table.h tfoot td{font-weight:700}
     <label for="tRole">Deine Rolle</label>
     <select id="tRole"><option value="fahrer">Fahrer / Mitarbeiter</option><option value="leiter">Kolonnenführer / Admin</option></select>
     <div id="tOff">
+      <p class="info"><b>Büro-Dashboard:</b> Den Link für den PC gibt es, sobald ein Team besteht. Tippe dazu auf „Team-Link erstellen“ (oder öffne den Team-Link, den du schon hast).</p>
       <p class="info">Erstelle einen Team-Link und schicke ihn deinen Kollegen. Wer den Link öffnet, sieht alle anderen live auf der Karte, dazu ihre Spuren und alle gemeinsamen Punkte und Flächen. Die Daten werden verschlüsselt; der Schlüssel steckt nur im Link.</p>
       <button class="pri" id="tNew">Team-Link erstellen</button>
     </div>
     <div id="tOn" hidden>
       <p class="info" id="tState"></p>
+      <div id="tOffice" style="border:2px solid var(--cobalt);border-radius:10px;padding:10px 12px;margin-bottom:14px">
+        <h3 style="margin-top:0">Büro-Dashboard (PC)</h3>
+        <p class="info">Diesen Link am Büro-PC öffnen: Live-Karte, Aufträge anlegen und Team zuweisen, Stunden auswerten, Abrechnung.</p>
+        <input id="oLink" readonly>
+        <div class="btns" style="margin-bottom:8px"><button id="oCopy">Büro-Link kopieren</button></div>
+      </div>
       <label for="link">Team-Link</label>
       <input id="link" readonly>
       <div class="btns">
@@ -443,12 +450,7 @@ table.h tfoot td{font-weight:700}
       <h3>Benachrichtigungen</h3>
       <p class="info" id="nState"></p>
       <div class="btns" style="margin-bottom:8px"><button id="nAllow">Benachrichtigungen erlauben</button></div>
-      <div id="tOffice">
-        <h3>Büro-Dashboard (PC)</h3>
-        <p class="info">Diesen Link am Büro-PC öffnen: Live-Karte, Aufträge anlegen und Team zuweisen, Stunden auswerten, Abrechnung.</p>
-        <input id="oLink" readonly>
-        <div class="btns" style="margin-bottom:8px"><button id="oCopy">Büro-Link kopieren</button></div>
-      </div>
+
       <h3>Spuren der Kollegen zeigen</h3>
       <div class="seg" id="fDays">
         <button data-d="0">Aus</button><button data-d="1">Heute</button><button data-d="3">3 Tage</button><button data-d="7">7 Tage</button>
