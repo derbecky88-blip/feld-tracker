@@ -213,6 +213,7 @@ table.h tfoot td{font-weight:700}
 <dialog id="dList">
   <div class="dh"><h2>Liste</h2><button id="lClose">Schließen</button></div>
   <div class="db">
+    <p class="info" style="margin:0 0 8px">App-Version: <b class="appVer"></b></p>
     <div class="btns" style="margin-bottom:6px"><button class="pri" id="hoursBtn">Meine Stunden (Monat)</button></div>
     <h3>Arbeitstage</h3>
     <ul class="l" id="lDays"></ul>
@@ -454,6 +455,7 @@ table.h tfoot td{font-weight:700}
 <dialog id="dTeam">
   <div class="dh"><h2>Team</h2><button id="tClose">Schließen</button></div>
   <div class="db">
+    <p class="info" style="margin:0 0 8px">App-Version: <b class="appVer"></b></p>
     <label for="tName">Dein Name (sehen die Kollegen)</label>
     <input id="tName" maxlength="30" autocomplete="name">
     <label for="tFirma">Firmenname (steht auf den Auftragsberichten)</label>
@@ -652,6 +654,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+const APP_VER = '18.12.2026 / 4';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -659,10 +662,10 @@ function fillKunden() {
   document.querySelectorAll('select.kSel').forEach(sel => {
     const inp = $(sel.dataset.for), v = inp.value.trim(), hit = ks.find(k => k.toLowerCase() === v.toLowerCase());
     sel.innerHTML = '<option value="">– Kunde wählen –</option>' + ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('') + '<option value="+">+ Neuer Kunde …</option>';
-    sel.hidden = !ks.length;
+    sel.options[0].textContent = ks.length ? `– Kunde wählen (${ks.length}) –` : '– noch keine Kunden im Team –';
     if (hit) { sel.value = hit; inp.value = hit; inp.hidden = true }
-    else if (v) { sel.value = '+'; inp.hidden = false }
-    else { sel.value = ''; inp.hidden = !!ks.length }
+    else if (v || !ks.length) { sel.value = '+'; inp.hidden = false; if (!ks.length) inp.placeholder = 'Noch keine Kunden im Team – Namen des neuen Kunden eintippen' }
+    else { sel.value = ''; inp.hidden = true }
     sel.style.borderColor = '';
   });
 }
@@ -672,6 +675,7 @@ document.querySelectorAll('select.kSel').forEach(sel => sel.addEventListener('ch
   else { inp.value = sel.value; inp.hidden = true }
   inp.dispatchEvent(new Event('input'));
 }));
+document.querySelectorAll('.appVer').forEach(e => e.textContent = APP_VER);
 function kMissing(id) { const sel = document.querySelector(`select.kSel[data-for="${id}"]`), inp = $(id); if (inp.hidden && sel && !sel.hidden) { sel.style.borderColor = 'var(--red)'; sel.focus() } else { inp.style.borderColor = 'var(--red)'; inp.placeholder = 'Bitte den Kunden eintragen'; inp.focus() } }
 const objInfo = o => o.type === 'area' ? `${o.kunde ? 'Kunde: ' + o.kunde + ' · ' : 'kein Kunde · '}${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
 function popHtml(o) {
