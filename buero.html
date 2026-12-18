@@ -124,12 +124,12 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
 @media(max-width:700px){header{padding:8px 12px;gap:8px}h1{font-size:20px}main{grid-template-rows:34vh auto!important}.kpis div{padding:6px 10px}.kpis b{font-size:19px}.kpis span{font-size:12px}#mapW{min-height:220px}.pane table{display:block;overflow-x:auto;white-space:nowrap}.pane .bar{flex-wrap:wrap}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:50vh auto}#mapW{border-right:0;border-bottom:1px solid var(--line)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.form{grid-template-columns:1fr}}
-/* Handy/Tablet: beim Zeichnen nimmt die Karte den ganzen Bildschirm ein */
+/* Beim Zeichnen nimmt die Karte den ganzen Bildschirm ein (PC und Handy) */
 body.mapBig{overflow:hidden}
 body.mapBig header,body.mapBig #login,body.mapBig #join,body.mapBig .kpis,body.mapBig aside,body.mapBig #mapCtl{display:none!important}
 body.mapBig main{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr)!important;flex:1;min-height:0}
 body.mapBig #mapW{min-height:0;border:0}
-body.mapBig #drawBar{bottom:max(12px,env(safe-area-inset-bottom));width:calc(100% - 16px)}
+body.mapBig #drawBar{bottom:max(12px,env(safe-area-inset-bottom));width:min(900px,calc(100% - 16px))}
 body.mapBig #drawBtns button{min-height:44px}
 </style>
 </head>
@@ -1269,9 +1269,9 @@ function setDBar(txt, btns) {
   $('drawBar').hidden = !txt; $('drawTxt').textContent = txt || '';
   $('drawBtns').innerHTML = (btns || []).map(([id, label, cls]) => `<button type="button" data-b="${id}" class="${cls || ''}">${label}</button>`).join('');
   $('mapW').classList.toggle('drawing', dmode === 'area' || dmode === 'detect');
-  setMapBig(!!txt && matchMedia('(max-width: 1000px)').matches);
+  setMapBig(!!txt);
 }
-// Auf dem Handy die Karte beim Zeichnen groß machen (Zurück-Taste = Abbrechen)
+// Beim Zeichnen die Karte groß machen (Zurück-Taste = Abbrechen)
 function setMapBig(on) {
   if (on === document.body.classList.contains('mapBig')) return;
   document.body.classList.toggle('mapBig', on);
