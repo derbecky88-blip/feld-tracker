@@ -124,6 +124,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .doc h4{margin:12px 0 4px;font-size:14px}
 .doc .sig{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
 .doc .sig div{flex:1 1 200px}
+.frl{list-style:none;padding:0;margin:0 0 6px}.frl li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0}.frl .frx0{color:var(--muted);font-size:14px}.frn{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.frn select,.frn input{width:auto;flex:1 1 140px;margin:0}.frn .fre{flex:0 1 110px}.frn [hidden]{display:none}
 .doc .sig img{max-width:260px;height:auto;display:block}
 .doc img.beleg{max-width:160px;max-height:160px;display:block;border-radius:6px;cursor:zoom-in}.doc img.beleg.big{max-width:100%;max-height:none;cursor:zoom-out}
 
@@ -257,6 +258,8 @@ table.h tfoot td{font-weight:700}
       <label>Maschinen (Maschine 1 ist Pflicht)</label>
       <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label>
+      <label>Abfragen beim Abschluss (z.B. Streumittel)</label>
+      <div id="jFragen"></div>
       <label for="jResp">Verantwortlich (holt die Unterschrift des Kunden ein)</label>
       <input id="jResp" maxlength="40" autocomplete="off">
       <label for="jNote">Notiz zum Auftrag</label>
@@ -307,6 +310,7 @@ table.h tfoot td{font-weight:700}
       <p class="info">Aus dem GPS vorausgefüllt – bitte prüfen und bei Bedarf ändern.</p>
       <div id="cBook"></div>
     </div>
+    <div id="cFragen"></div>
     <label for="cText">Was hast du gemacht? (Pflicht)</label>
     <textarea id="cText" maxlength="2000"></textarea>
     <label>Diesel getankt?</label>
@@ -455,7 +459,7 @@ table.h tfoot td{font-weight:700}
   </div>
 </dialog>
 <div id="printDoc"></div>
-<datalist id="jobNames"></datalist><datalist id="machList"></datalist><datalist id="taetList"></datalist><datalist id="kundenList"></datalist>
+<datalist id="jobNames"></datalist><datalist id="machList"></datalist><datalist id="taetList"></datalist><datalist id="matList"></datalist><datalist id="kundenList"></datalist>
 
 <dialog id="dHours">
   <div class="dh"><h2>Meine Stunden</h2><button id="hClose">Schließen</button></div>
@@ -694,7 +698,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 8';
+const APP_VER = '18.12.2026 / 9';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1107,9 +1111,9 @@ function renderJobList() {
     : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
-  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); $('jTaet').querySelectorAll('input').forEach(i => i.value = ''); $('jErr').textContent = ''; $('jResp').value = me.name || '';
+  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); $('jTaet').querySelectorAll('input').forEach(i => i.value = ''); $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
-let jTeam = new Set();
+let jTeam = new Set(), jFr = [];
 function knownWorkers() {   // id -> Name (ohne Büro)
   const w = {};
   for (const o of alive()) if (o.type === 'eins' && o.byId) w[o.byId] = o.by || w[o.byId];
@@ -1155,7 +1159,7 @@ $('jForm').addEventListener('submit', e => {
   machEnsure(mm.list);
   const w = knownWorkers(), assigned = [...jTeam];
   jSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name || 'Ich', byId: me.id, t: Date.now() - 1 - i }) });
-  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, taet: [...new Set([...$('jTaet').querySelectorAll('input')].map(i => i.value.replace(/[,;]/g, ' ').trim()).filter(Boolean))].join(', '), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, fragen: jFr.slice(), taet: [...new Set([...$('jTaet').querySelectorAll('input')].map(i => i.value.replace(/[,;]/g, ' ').trim()).filter(Boolean))].join(', '), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
   seen[o.id] = 1; save('gpstrack.seen', seen);
   putObj(o); $('jForm').reset(); machUi('j'); $('dJob').close(); openStart(o.id);
 });
@@ -1248,6 +1252,7 @@ function openClose(thenEnd) {
       <table class="bkt"><thead><tr><th>Dienstleistung</th><th>Stunden</th><th>ha</th></tr></thead><tbody>${names.map(t => { const h = acts[t] ? acts[t] / 3600000 : 0;
         return `<tr data-k="${esc(t)}"><td>${esc(t)}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
+  renderFragen(j, e);
   $('dClose').showModal();
 }
 function segUi() {
@@ -1260,6 +1265,48 @@ $('cOrt').addEventListener('click', e => { const b = e.target.closest('button');
 ['cBhS', 'cBhE'].forEach(id => $(id).addEventListener('input', () => { const a = num($('cBhS').value), b = num($('cBhE').value); if (a != null && b != null && b > a) $('cMhV').value = de(b - a, 2) }));
 $('cBack').addEventListener('click', () => $('dClose').close());
 $('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = i.closest('tr').querySelector('.bha'); r.classList.remove('err'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
+// Abfragepunkte aus dem Auftrag und von den eingesetzten Maschinen
+function fragenFor(j, e) {
+  const out = [], seen = new Set();
+  const push = (q, src) => { const key = q.typ + '|' + q.text.toLowerCase(); if (seen.has(key)) return; seen.add(key); out.push({ ...q, src }) };
+  for (const q of j?.fragen || []) push(q, 'Auftrag');
+  for (const n of e?.machines || []) { const m = machByName(n); for (const q of m?.fragen || []) push(q, m.name) }
+  return out;
+}
+function renderFragen(j, e) {
+  const qs = fragenFor(j, e);
+  $('matList').innerHTML = [...new Set(alive().filter(o => o.type === 'eins').flatMap(x => (x.antw || []).filter(a => a.material).map(a => a.material)).concat(['Streusalz', 'Splitt', 'Sole']))].map(m => `<option value="${esc(m)}">`).join('');
+  $('cFragen').innerHTML = qs.map(q => `<div class="rep fq" data-id="${esc(q.id)}" data-typ="${esc(q.typ)}"><b>${esc(q.text)}</b><span class="s">${esc(q.src === 'Auftrag' ? 'Abfrage aus dem Auftrag' : 'Abfrage zur Maschine ' + q.src)}</span>
+    ${q.typ === 'material' ? `<div class="seg fqh"><button type="button" data-v="uns">Von uns geliefert</button><button type="button" data-v="kunde">Vom Kunden gestellt</button><button type="button" data-v="kein">Kein Material</button></div>
+      <div class="fqm" hidden><div class="two"><div><label>Material</label><input class="fmat" list="matList" maxlength="40" value="${esc(/streu/i.test(q.text) ? 'Streusalz' : q.text)}" autocomplete="off"></div>
+      <div><label>Menge</label><input class="fmen" inputmode="decimal" maxlength="8" autocomplete="off"></div></div>
+      <label>Einheit</label><select class="feh">${FR_U.concat(q.einheit && !FR_U.includes(q.einheit) ? [q.einheit] : []).map(u => `<option ${u === (q.einheit || 'kg') ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>`
+    : q.typ === 'zahl' ? `<div class="two"><div><input class="fval" inputmode="decimal" maxlength="9" autocomplete="off" aria-label="${esc(q.text)}"></div><div style="align-self:center">${esc(q.einheit || '')}</div></div>`
+    : q.typ === 'janein' ? `<div class="seg fqh"><button type="button" data-v="ja">Ja</button><button type="button" data-v="nein">Nein</button></div>`
+    : `<textarea class="fval" maxlength="500" aria-label="${esc(q.text)}"></textarea>`}</div>`).join('');
+  $('cFragen').dataset.q = JSON.stringify(qs);
+}
+$('cFragen').addEventListener('click', e => {
+  const b = e.target.closest('.fqh button[data-v]'); if (!b) return; const r = b.closest('.fq');
+  r.querySelectorAll('.fqh button').forEach(x => x.classList.toggle('on', x === b)); r.classList.remove('err');
+  const m = r.querySelector('.fqm'); if (m) { m.hidden = b.dataset.v === 'kein'; if (b.dataset.v === 'uns') r.querySelector('.fmen').focus() }
+});
+function readFragen() {
+  const qs = JSON.parse($('cFragen').dataset.q || '[]'), out = []; let bad = null;
+  for (const q of qs) {
+    const r = $('cFragen').querySelector(`.fq[data-id="${CSS.escape(q.id)}"]`); if (!r) continue; r.classList.remove('err');
+    const sel = r.querySelector('.fqh button.on')?.dataset.v, a = { id: q.id, typ: q.typ, text: q.text, src: q.src };
+    if (q.typ === 'material') {
+      const menge = num(r.querySelector('.fmen').value), mat = r.querySelector('.fmat').value.trim();
+      if (!sel || (sel === 'uns' && !(menge > 0)) || (menge != null && !(menge >= 0))) { r.classList.add('err'); bad = bad || r; continue }
+      Object.assign(a, { herkunft: sel, ...(sel !== 'kein' ? { material: mat, menge: menge || 0, einheit: r.querySelector('.feh').value } : {}) });
+    } else if (q.typ === 'zahl') { const v = num(r.querySelector('.fval').value); if (v == null) { r.classList.add('err'); bad = bad || r; continue } Object.assign(a, { wert: v, einheit: q.einheit || '' }) }
+    else if (q.typ === 'janein') { if (!sel) { r.classList.add('err'); bad = bad || r; continue } a.wert = sel === 'ja' }
+    else { const v = r.querySelector('.fval').value.trim(); if (!v) { r.classList.add('err'); bad = bad || r; continue } a.wert = v }
+    out.push(a);
+  }
+  return { out, bad };
+}
 function readBook() {   // je Fläche und Dienstleistung: Stunden und ha
   const out = {}; let bad = null;
   for (const r of $('cBook').querySelectorAll('.bk')) {
@@ -1286,7 +1333,8 @@ $('cForm').addEventListener('submit', ev => {
   if (!cDiesel) errs.push('ob Diesel getankt wurde');
   if (cDiesel === 'ja' && !(liter > 0)) errs.push('die Diesel-Menge');
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
-  const bk = readBook(), ej = objs[e.job];
+  const bk = readBook(), ej = objs[e.job], fr = readFragen();
+  if (fr.bad) { errs.push('die Abfragen (z.B. Streumittel: von uns mit Menge oder vom Kunden)'); fr.bad.scrollIntoView({ block: 'center' }) }
   if (bk.bad) { errs.push('gültige Stunden/ha bei den Flächen'); bk.bad.scrollIntoView({ block: 'center' }) }
   else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden bei mindestens einer Fläche und Dienstleistung eintragen');
   if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
@@ -1296,7 +1344,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   $('dClose').close(); dayChanged(); renderObjs();
@@ -1474,6 +1522,44 @@ function tankDoc(j, d) {
     `<tr><td>${esc(new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(x.machine || '')}</td><td>${esc(x.ort || '')}${x.station ? '<br><small>' + esc(x.station) + '</small>' : ''}</td><td class="n">${esc(de(+x.liter || 0, 2))}</td><td>${x.hasImg ? `<img data-beleg="${esc(x.id)}" class="beleg" alt="Tankbeleg">` : '–'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="4">Summe nachgetankt${d.rows.some(r => +r.liter) ? ' · Diesel gesamt mit Bericht: ' + esc(de(sum + d.rows.reduce((s, r) => s + (+r.liter || 0), 0), 2)) + ' l' : ''}</td><td class="n">${esc(de(sum, 2))}</td><td></td></tr></tfoot></table>`;
 }
+// ---------- Abfragepunkte: zusätzliche Fragen beim Abschluss eines Einsatzes (z.B. Streumittel) ----------
+const FR_T = { material: 'Material / Streumittel', zahl: 'Zahl mit Einheit', janein: 'Ja / Nein', text: 'Freitext' };
+const FR_U = ['kg', 't', 'l', 'm³', 'Sack', 'Stück'];
+function frEditor(box, list) {
+  const draw = () => { box.querySelector('.frl').innerHTML = list.length ? list.map((q, i) => `<li><span>${esc(q.text)} <small>(${esc(FR_T[q.typ] || q.typ)}${q.einheit ? ', ' + esc(q.einheit) : ''})</small></span><button type="button" data-rm="${i}">Entfernen</button></li>`).join('') : '<li class="frx0">Keine zusätzlichen Abfragen.</li>' };
+  box.innerHTML = `<ul class="frl"></ul><div class="frn"><select class="frt" aria-label="Art der Abfrage">${Object.entries(FR_T).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="frq" maxlength="60" placeholder="Frage, z.B. Streumittel" aria-label="Frage"><input class="fre" maxlength="10" placeholder="Einheit, z.B. kg" aria-label="Einheit"><button type="button" class="fra">+ Abfragepunkt</button></div>
+    <button type="button" class="frs">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button>`;
+  const unitUi = () => { box.querySelector('.fre').hidden = !['material', 'zahl'].includes(box.querySelector('.frt').value) };
+  box.querySelector('.frt').onchange = unitUi; unitUi();
+  box.onclick = e => {
+    const rm = e.target.closest('[data-rm]'); if (rm) { list.splice(+rm.dataset.rm, 1); draw(); return }
+    if (e.target.closest('.frs')) { if (!list.some(q => q.typ === 'material' && /streu/i.test(q.text))) list.push({ id: rid(6), typ: 'material', text: 'Streumittel', einheit: 'kg' }); draw(); return }
+    if (e.target.closest('.fra')) {
+      const typ = box.querySelector('.frt').value, text = box.querySelector('.frq').value.trim(), einheit = box.querySelector('.fre').value.trim();
+      if (!text) { box.querySelector('.frq').focus(); box.querySelector('.frq').placeholder = 'Bitte die Frage eintragen'; return }
+      list.push({ id: rid(6), typ, text, ...(['material', 'zahl'].includes(typ) && einheit ? { einheit } : {}) });
+      box.querySelector('.frq').value = ''; box.querySelector('.fre').value = ''; draw();
+    }
+  };
+  draw();
+}
+function antwTxt(a) {
+  if (a.typ === 'material') return a.herkunft === 'uns' ? `von uns geliefert: ${a.material || a.text} ${de(+a.menge || 0, 2)} ${a.einheit || ''}`.trim() : a.herkunft === 'kunde' ? `vom Kunden gestellt${a.material ? ': ' + a.material : ''}${a.menge ? ' ' + de(+a.menge, 2) + ' ' + (a.einheit || '') : ''}`.trim() : 'kein Material';
+  if (a.typ === 'zahl') return `${de(+a.wert || 0, 2)} ${a.einheit || ''}`.trim();
+  if (a.typ === 'janein') return a.wert ? 'Ja' : 'Nein';
+  return String(a.wert || '');
+}
+function fragenDoc(j) {
+  const rows = []; const mat = {};
+  for (const e of einsOf(j.id)) for (const a of e.antw || []) {
+    rows.push([new Date(e.start).toLocaleDateString('de-DE'), e.by || '', a.text, antwTxt(a)]);
+    if (a.typ === 'material' && a.herkunft === 'uns') { const k = (a.material || a.text) + '|' + (a.einheit || ''); mat[k] = (mat[k] || 0) + (+a.menge || 0) }
+  }
+  if (!rows.length) return '';
+  const ms = Object.entries(mat);
+  return `${ms.length ? `<h4>Material von uns geliefert</h4><table><thead><tr><th>Material</th><th class="n">Menge</th></tr></thead><tbody>${ms.map(([k, v]) => { const [m, u] = k.split('|'); return `<tr><td>${esc(m)}</td><td class="n">${esc(de(v, 2))} ${esc(u)}</td></tr>` }).join('')}</tbody></table>` : ''}
+  <h4>Angaben beim Abschluss</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Abfrage</th><th>Angabe</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
 function docHtml(jobId) {
   const j = objs[jobId], d = repData(jobId), t = totals(d.rows);
   const ds = d.rows.map(r => r.from).filter(Boolean), from = Math.min(...ds), to = Math.max(...ds);
@@ -1497,6 +1583,7 @@ function docHtml(jobId) {
   </table>
   ${leistTable(j)}
   ${fieldsTable(j)}
+  ${fragenDoc(j)}
   ${tankDoc(j, d)}
   <h4>Einsatzstunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
@@ -1546,6 +1633,7 @@ $('dcCsv').addEventListener('click', () => {
   const j = objs[docJob], d = repData(docJob), r = repOf(docJob);
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvTxt, 'text/csv');
@@ -1725,6 +1813,7 @@ function repText(d) {
     const e = objs[id]; if (!e) continue;
     lines.push(`• ${e.jobName}${e.kunde ? ' (' + e.kunde + ')' : ''}${e.taet ? ', ' + e.taet : ''}${e.machine ? ', ' + e.machine : ''}: ${hm(e.start)}–${hm(e.end)}, Arbeit ${fmtHM(e.arbeit)} h, Fahrt ${fmtHM(e.fahrt)} h${e.mh ? `, ${de(e.mh, 2)} Masch.-Std.` : ''}${e.diesel?.ja ? `, ${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''}`);
     if (e.text) lines.push('  ' + e.text.replace(/\n/g, '\n  '));
+    if (e.antw?.length) lines.push('  ' + e.antw.map(a => a.text + ': ' + antwTxt(a)).join(' · '));
   }
   if (none.arbeit + none.fahrt > 0) lines.push(`• Ohne Auftrag: Arbeit ${fmtHM(none.arbeit)} h, Fahrt ${fmtHM(none.fahrt)} h`);
   if (r.acts) for (const a of r.acts) { lines.push(`• ${a.cat}${a.machine ? ': ' + a.machine : ''}${a.h ? `, ${de(a.h, 2)} h` : ''}`); if (a.text) lines.push('  ' + a.text.replace(/\n/g, '\n  ')) }

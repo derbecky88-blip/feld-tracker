@@ -48,3 +48,10 @@ Siehe [FIREBASE.md](FIREBASE.md): Einrichtung, Rollen, unveränderbares Korrektu
 - Hineinfahren in eine Auftragsfläche: „Arbeit auf dieser Fläche starten?“ → Tätigkeit wählen → Starten.
 - Einsatz beenden: Stunden und bearbeitete ha werden je Fläche gebucht (aus GPS vorausgefüllt) und erscheinen im Auftragsbericht.
 - Mit Arbeitsbreite zeichnet die App die bearbeiteten Streifen in echter Breite und zeigt die Abdeckung der Fläche in %.
+
+## Abfragepunkte beim Abschluss (Streumittel usw.)
+
+- **Am Auftrag:** im Auftragsformular unter „Abfragepunkte“ mit „+ Abfragepunkt“ eigene Fragen anlegen (Material, Zahl mit Einheit, Ja/Nein, Freitext). Der Knopf „+ Streumittel“ legt die Frage „von uns geliefert (mit Menge) / vom Kunden gestellt“ an.
+- **An der Maschine:** im Büro unter „Maschinen“ → „Abfragen“. Diese Fragen kommen bei jedem Einsatz mit dieser Maschine, egal in welchem Auftrag (z. B. Salzstreuer → Streumittel).
+- Beim „Einsatz beenden“ müssen alle Abfragen beantwortet werden. „Von uns geliefert“ braucht eine Menge.
+- Im Auftragsbericht: „Material von uns geliefert“ (Summen) und „Angaben beim Abschluss“.

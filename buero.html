@@ -108,6 +108,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 .doc h4{margin:12px 0 4px;font-size:14px}
 .doc .sig{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
 .doc .sig div{flex:1 1 200px}
+.frl{list-style:none;padding:0;margin:0 0 6px}.frl li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0}.frl .frx0{color:var(--muted);font-size:14px}.frn{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.frn select,.frn input{width:auto;flex:1 1 140px;margin:0}.frn .fre{flex:0 1 110px}.frn [hidden]{display:none}
 .doc .sig img{max-width:260px;height:auto;display:block}
 .doc img.beleg{max-width:160px;max-height:160px;display:block;border-radius:6px;cursor:zoom-in}.doc img.beleg.big{max-width:100%;max-height:none;cursor:zoom-out}
 
@@ -251,6 +252,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
       <div class="full"><label style="margin-bottom:6px">Maschinen (Maschine 1 ist Pflicht)</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
+      <div class="full"><label style="margin-bottom:6px">Abfragen beim Abschluss (werden beim Beenden des Einsatzes abgefragt)</label><div id="fjFragen"></div></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
     </div>
     <p class="muted" id="fjErr" style="color:var(--red)"></p>
@@ -286,6 +288,15 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     <p class="muted" id="daErr" style="color:var(--red)"></p>
     <div class="bar"><button type="submit" class="pri">Speichern</button><button type="button" id="daShape">Kontur bearbeiten</button><button type="button" id="daDel" class="danger">Löschen</button></div>
   </form>
+</dialog>
+
+<dialog id="dMachQ">
+  <div class="dh"><h2 id="mqTitle">Abfragen zur Maschine</h2><button id="mqClose">Abbrechen</button></div>
+  <div class="db">
+    <p class="muted">Diese Fragen kommen bei jedem Einsatz mit dieser Maschine beim Beenden – egal in welchem Auftrag. Beispiel Salzstreuer: „Streumittel“ (von uns geliefert mit Menge oder vom Kunden gestellt).</p>
+    <div id="mqFragen"></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="mqSave">Speichern</button></div>
+  </div>
 </dialog>
 
 <dialog id="dKorr">
@@ -441,6 +452,44 @@ function tankDoc(j, d) {
     `<tr><td>${esc(new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(x.machine || '')}</td><td>${esc(x.ort || '')}${x.station ? '<br><small>' + esc(x.station) + '</small>' : ''}</td><td class="n">${esc(de(+x.liter || 0, 2))}</td><td>${x.hasImg ? `<img data-beleg="${esc(x.id)}" class="beleg" alt="Tankbeleg">` : '–'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="4">Summe nachgetankt${d.rows.some(r => +r.liter) ? ' · Diesel gesamt mit Bericht: ' + esc(de(sum + d.rows.reduce((s, r) => s + (+r.liter || 0), 0), 2)) + ' l' : ''}</td><td class="n">${esc(de(sum, 2))}</td><td></td></tr></tfoot></table>`;
 }
+// ---------- Abfragepunkte: zusätzliche Fragen beim Abschluss eines Einsatzes (z.B. Streumittel) ----------
+const FR_T = { material: 'Material / Streumittel', zahl: 'Zahl mit Einheit', janein: 'Ja / Nein', text: 'Freitext' };
+const FR_U = ['kg', 't', 'l', 'm³', 'Sack', 'Stück'];
+function frEditor(box, list) {
+  const draw = () => { box.querySelector('.frl').innerHTML = list.length ? list.map((q, i) => `<li><span>${esc(q.text)} <small>(${esc(FR_T[q.typ] || q.typ)}${q.einheit ? ', ' + esc(q.einheit) : ''})</small></span><button type="button" data-rm="${i}">Entfernen</button></li>`).join('') : '<li class="frx0">Keine zusätzlichen Abfragen.</li>' };
+  box.innerHTML = `<ul class="frl"></ul><div class="frn"><select class="frt" aria-label="Art der Abfrage">${Object.entries(FR_T).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="frq" maxlength="60" placeholder="Frage, z.B. Streumittel" aria-label="Frage"><input class="fre" maxlength="10" placeholder="Einheit, z.B. kg" aria-label="Einheit"><button type="button" class="fra">+ Abfragepunkt</button></div>
+    <button type="button" class="frs">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button>`;
+  const unitUi = () => { box.querySelector('.fre').hidden = !['material', 'zahl'].includes(box.querySelector('.frt').value) };
+  box.querySelector('.frt').onchange = unitUi; unitUi();
+  box.onclick = e => {
+    const rm = e.target.closest('[data-rm]'); if (rm) { list.splice(+rm.dataset.rm, 1); draw(); return }
+    if (e.target.closest('.frs')) { if (!list.some(q => q.typ === 'material' && /streu/i.test(q.text))) list.push({ id: rid(6), typ: 'material', text: 'Streumittel', einheit: 'kg' }); draw(); return }
+    if (e.target.closest('.fra')) {
+      const typ = box.querySelector('.frt').value, text = box.querySelector('.frq').value.trim(), einheit = box.querySelector('.fre').value.trim();
+      if (!text) { box.querySelector('.frq').focus(); box.querySelector('.frq').placeholder = 'Bitte die Frage eintragen'; return }
+      list.push({ id: rid(6), typ, text, ...(['material', 'zahl'].includes(typ) && einheit ? { einheit } : {}) });
+      box.querySelector('.frq').value = ''; box.querySelector('.fre').value = ''; draw();
+    }
+  };
+  draw();
+}
+function antwTxt(a) {
+  if (a.typ === 'material') return a.herkunft === 'uns' ? `von uns geliefert: ${a.material || a.text} ${de(+a.menge || 0, 2)} ${a.einheit || ''}`.trim() : a.herkunft === 'kunde' ? `vom Kunden gestellt${a.material ? ': ' + a.material : ''}${a.menge ? ' ' + de(+a.menge, 2) + ' ' + (a.einheit || '') : ''}`.trim() : 'kein Material';
+  if (a.typ === 'zahl') return `${de(+a.wert || 0, 2)} ${a.einheit || ''}`.trim();
+  if (a.typ === 'janein') return a.wert ? 'Ja' : 'Nein';
+  return String(a.wert || '');
+}
+function fragenDoc(j) {
+  const rows = []; const mat = {};
+  for (const e of einsOf(j.id)) for (const a of e.antw || []) {
+    rows.push([new Date(e.start).toLocaleDateString('de-DE'), e.by || '', a.text, antwTxt(a)]);
+    if (a.typ === 'material' && a.herkunft === 'uns') { const k = (a.material || a.text) + '|' + (a.einheit || ''); mat[k] = (mat[k] || 0) + (+a.menge || 0) }
+  }
+  if (!rows.length) return '';
+  const ms = Object.entries(mat);
+  return `${ms.length ? `<h4>Material von uns geliefert</h4><table><thead><tr><th>Material</th><th class="n">Menge</th></tr></thead><tbody>${ms.map(([k, v]) => { const [m, u] = k.split('|'); return `<tr><td>${esc(m)}</td><td class="n">${esc(de(v, 2))} ${esc(u)}</td></tr>` }).join('')}</tbody></table>` : ''}
+  <h4>Angaben beim Abschluss</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Abfrage</th><th>Angabe</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
 function docHtml(jobId) {
   const j = objs[jobId], d = repData(jobId), t = totals(d.rows);
   const ds = d.rows.map(r => r.from).filter(Boolean), from = Math.min(...ds), to = Math.max(...ds);
@@ -464,6 +513,7 @@ function docHtml(jobId) {
   </table>
   ${leistTable(j)}
   ${fieldsTable(j)}
+  ${fragenDoc(j)}
   ${tankDoc(j, d)}
   <h4>Einsatzstunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
@@ -780,7 +830,7 @@ $('jobDetail').addEventListener('click', e => {
 ['jobFilter', 'jobSearch'].forEach(id => $(id).addEventListener('input', renderJobs));
 
 // Auftrag anlegen / bearbeiten
-let editJob = null, fjSel = [];
+let editJob = null, fjSel = [], fjFr = [];
 function openJob(j) {
   editJob = j || null;
   $('djTitle').textContent = j ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
@@ -794,6 +844,7 @@ function openJob(j) {
   $('fjWorkers').innerHTML = Object.keys(w).length ? Object.entries(w).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<label><input type="checkbox" value="${esc(id)}" ${sel.has(id) ? 'checked' : ''}><span class="sw" style="background:${colorOf(id)}"></span>${esc(n)}</label>`).join('')
     : '<span class="muted">Noch keine Mitarbeiter bekannt. Sie erscheinen, sobald sie die App mit dem Team-Link geöffnet haben.</span>';
   fjSel = jobAreas(j).map(a => a.id); renderFjAreas();
+  fjFr = (j?.fragen || []).map(q => ({ ...q })); frEditor($('fjFragen'), fjFr);
   $('dJob').showModal();
 }
 function renderFjAreas() {
@@ -830,7 +881,7 @@ $('djForm').addEventListener('submit', e => {
   const taet = [...new Set([...$('fjTaet').querySelectorAll('input')].map(i => i.value.replace(/[,;]/g, ' ').trim()).filter(Boolean))].join(', ');
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, resp: $('fjResp').value.trim(),
-    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, taet, note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
+    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, taet, fragen: fjFr.slice(), note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
   putObj(o); selJob = o.id; $('dJob').close();
   fjSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name, byId: me.id, t: Date.now() + i + 1 }) });
   note(`Auftrag „${name}“ gespeichert${assigned.length ? ' und ' + assigned.length + ' Fahrer(n) zugewiesen' : ''}. Die Fahrer sehen ihn in der App.`);
@@ -867,6 +918,7 @@ $('dcCsv').addEventListener('click', () => {
   const j = objs[docJob], d = repData(docJob);
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvOf(rows), 'text/csv');
 });
@@ -1031,7 +1083,7 @@ function renderMach() {
   $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => (e.machines || [e.machine]).includes(m.name));
     return `<tr><td><b>${esc(m.name)}</b></td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, e) => s + (e.mh || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
-    <td><button data-m="ren" data-id="${esc(m.id)}">Umbenennen</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
+    <td><button data-m="fr" data-id="${esc(m.id)}">Abfragen${m.fragen?.length ? ' (' + m.fragen.length + ')' : ''}</button> <button data-m="ren" data-id="${esc(m.id)}">Umbenennen</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
 }
 $('machAdd').addEventListener('click', () => { const n = $('machNew').value.trim(); if (!n) return; putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() }); $('machNew').value = '' });
@@ -1039,7 +1091,11 @@ $('machRows').addEventListener('change', e => { const i = e.target.closest('inpu
   const v = i.value.trim() ? parseFloat(i.value.replace(',', '.')) : null;
   if (v !== null && !(v > 0 && v <= 60)) { note('Bitte eine Arbeitsbreite zwischen 0 und 60 m eintragen.', true); i.value = m.breite ? String(m.breite).replace('.', ',') : ''; return }
   putObj({ ...m, breite: v, by: me.name, byId: me.id, t: Date.now() }); note(`Arbeitsbreite von ${m.name}: ${v ? String(v).replace('.', ',') + ' m' : 'keine'}. Die Fahrer bekommen sie beim nächsten Start vorgeschlagen.`) });
+let mqM = null, mqFr = [];
+$('mqClose').addEventListener('click', () => $('dMachQ').close());
+$('mqSave').addEventListener('click', () => { const m = objs[mqM]; if (m) { putObj({ ...m, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() }); note(`Abfragen für ${m.name} gespeichert (${mqFr.length}). Sie kommen beim nächsten Einsatz-Ende mit dieser Maschine.`) } $('dMachQ').close() });
 $('machRows').addEventListener('click', e => {
+  const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (!m) return; mqM = m.id; mqFr = (m.fragen || []).map(q => ({ ...q })); $('mqTitle').textContent = 'Abfragen: ' + m.name; frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); return }
   const b = e.target.closest('button[data-m]'); const m = b && objs[b.dataset.id]; if (!m) return;
   if (b.dataset.m === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: m.id, type: 'machine', deleted: true, by: me.name, byId: me.id, t: Date.now() }) }
   if (b.dataset.m === 'ren') {
