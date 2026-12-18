@@ -257,7 +257,7 @@ body.mapBig #drawBtns button{min-height:44px}
     </div>
     <div class="pane" id="p-dienst" hidden>
       <div class="bar"><button class="pri" id="dienstAdd">+ Neue Dienstleistung</button><span class="muted">Fest angelegte Dienstleistungen wählst du im Auftrag nur noch aus. Abfragepunkte kommen bei jedem Einsatz mit dieser Dienstleistung.</span></div>
-      <table><thead><tr><th>Dienstleistung</th><th class="n">Aufträge</th><th class="n">Stunden gesamt</th><th class="n">ha gesamt</th><th></th></tr></thead><tbody id="dienstRows"></tbody></table>
+      <table><thead><tr><th>Dienstleistung</th><th>Abrechnung nach</th><th class="n">Aufträge</th><th class="n">Stunden gesamt</th><th class="n">ha gesamt</th><th></th></tr></thead><tbody id="dienstRows"></tbody></table>
     </div>
     <div class="pane" id="p-areas" hidden>
       <div class="bar">
@@ -347,6 +347,7 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="dh"><h2 id="dnTitle">Neue Dienstleistung</h2><button id="dnClose">Abbrechen</button></div>
   <div class="db">
     <label for="dnName" style="display:block">Name *</label><input id="dnName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Mähen, Häckseln, Winterdienst Räumen, Streuen">
+    <label for="dnAbr" style="display:block;margin-top:10px">Abrechnung nach *</label><select id="dnAbr" style="max-width:320px"><option value="h">Stunden</option><option value="ha">Hektar (bearbeitete Fläche)</option></select>
     <label for="dnNote" style="display:block;margin-top:10px">Beschreibung (optional)</label><input id="dnNote" style="width:100%" maxlength="200" autocomplete="off">
     <h3 style="margin:16px 0 4px">Abfragepunkte beim Einsatz-Ende</h3>
     <p class="muted" style="margin-top:0">Kommen bei jedem Einsatz mit dieser Dienstleistung – egal in welchem Auftrag. Beispiel Streuen: Streumittel, Häckseln: Siliermittel (von uns geliefert mit Menge oder vom Kunden gestellt). Die Fahrer müssen sie beantworten.</p>
@@ -630,15 +631,17 @@ function leistOf(j) {
   for (const e of einsOf(j.id)) {
     const day = new Date(e.start).toLocaleDateString('de-DE');
     if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(day, k, a.h, a.ha); else add(day, v.k || e.taet || 'Arbeit', v.h, v.ha) } }
-    else if (e.leist) { for (const [k, h] of Object.entries(e.leist)) add(day, k, h, 0) }
+    else if (e.leist || e.dienste) { const haA = k => +(e.antw || []).find(a => a.id === 'ha_' + k)?.wert || 0;
+      for (const k of new Set([...Object.keys(e.leist || {}), ...(e.dienste || [])])) add(day, k, (e.leist || {})[k] || 0, haA(k)) }
     else if (e.taet) add(day, e.taet, (e.arbeit || 0) / 3600000, 0);
   }
   return { tot, days };
 }
 function leistTable(j) {
   const { tot, days } = leistOf(j), ks = Object.keys(tot); if (!ks.length) return '';
-  const dk = Object.keys(days), n2 = v => de(v, 2), haC = v => v ? esc(haTxt(v)) : '';
-  return `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td class="n">${n2(tot[k].h)}</td><td class="n">${haC(tot[k].ha)}</td></tr>`).join('')}</tbody></table>
+  const dk = Object.keys(days), n2 = v => de(v, 2), haC = v => v ? esc(haTxt(v)) : '', ab = k => dienstByName(k)?.abr || 'h';
+  const b = (on, v) => on ? `<b>${v}</b>` : v;
+  return `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th>Abrechnung nach</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td>${ab(k) === 'ha' ? 'Hektar' : 'Stunden'}</td><td class="n">${b(ab(k) === 'h', n2(tot[k].h))}</td><td class="n">${ab(k) === 'ha' && !tot[k].ha ? '<b style="color:#c00">fehlt</b>' : b(ab(k) === 'ha', haC(tot[k].ha))}</td></tr>`).join('')}</tbody></table>
   ${dk.length > 1 ? `<h4>Leistungen je Tag</h4><table><thead><tr><th>Tag</th><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${dk.map(d => Object.entries(days[d]).map(([k, x], i) => `<tr><td>${i ? '' : esc(d)}</td><td>${esc(k)}</td><td class="n">${n2(x.h)}</td><td class="n">${haC(x.ha)}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
 }
 function fieldsTable(j) {
@@ -1244,15 +1247,15 @@ function renderDienst() {
   for (const e of allEins()) { const add = (k, h, ha) => { const t = tot[k] ||= { h: 0, ha: 0 }; t.h += +h || 0; t.ha += +ha || 0 };
     if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(k, a.h, a.ha); else add(v.k || e.taet || '', v.h, v.ha) } } else if (e.taet) add(e.taet, (e.arbeit || 0) / 3600000, 0) }
   $('dienstRows').innerHTML = ds.length ? ds.map(d => { const t = tot[d.name] || { h: 0, ha: 0 }, nj = jobs.filter(j => splitList(j.taet).some(x => x.toLowerCase() === d.name.toLowerCase())).length;
-    return `<tr><td><b>${esc(d.name)}</b>${d.note ? '<br><span class="muted">' + esc(d.note) + '</span>' : ''}</td><td class="n">${nj}</td><td class="n">${de(t.h, 2)}</td><td class="n">${de(t.ha, 2)}</td>
+    return `<tr><td><b>${esc(d.name)}</b>${d.note ? '<br><span class="muted">' + esc(d.note) + '</span>' : ''}</td><td>${d.abr === 'ha' ? 'Hektar' : 'Stunden'}</td><td class="n">${nj}</td><td class="n">${de(t.h, 2)}</td><td class="n">${de(t.ha, 2)}</td>
     <td><button data-d="ed" data-id="${esc(d.id)}">Bearbeiten${d.fragen?.length ? ' · ' + d.fragen.length + ' Abfrage' + (d.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-d="del" data-id="${esc(d.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
-    : '<tr><td colspan="5" class="empty">Noch keine Dienstleistungen. Lege sie hier an (z.B. Mähen, Häckseln, Räumen, Streuen) – im Auftrag wählst du sie dann nur noch aus.</td></tr>';
+    : '<tr><td colspan="6" class="empty">Noch keine Dienstleistungen. Lege sie hier an (z.B. Mähen, Häckseln, Räumen, Streuen) – im Auftrag wählst du sie dann nur noch aus.</td></tr>';
 }
 let dnD = null, dnFr = [], dnAfter = null;
 function openDienst(d, after) {
   dnD = d?.id || null; dnFr = (d?.fragen || []).map(q => ({ ...q })); dnAfter = after || null;
   $('dnTitle').textContent = d ? 'Dienstleistung bearbeiten' : 'Neue Dienstleistung';
-  $('dnName').value = d?.name || ''; $('dnNote').value = d?.note || ''; $('dnErr').textContent = '';
+  $('dnName').value = d?.name || ''; $('dnNote').value = d?.note || ''; $('dnAbr').value = d?.abr || 'h'; $('dnErr').textContent = '';
   frEditor($('dnFragen'), dnFr); $('dDienst').showModal(); if (!d) $('dnName').focus();
 }
 $('dienstAdd').addEventListener('click', () => openDienst(null));
@@ -1263,7 +1266,7 @@ $('dnSave').addEventListener('click', () => {
   if (!name) { $('dnErr').textContent = 'Bitte einen Namen eintragen.'; $('dnName').focus(); return }
   if (dienste().some(o => o.id !== dnD && o.name.toLowerCase() === name.toLowerCase())) { $('dnErr').textContent = `Die Dienstleistung „${name}“ gibt es schon.`; return }
   if (d && d.name !== name && alive().some(j => j.type === 'job' && !j.done && splitList(j.taet).includes(d.name))) { $('dnErr').textContent = `„${d.name}“ steht noch in offenen Aufträgen. Lege für den neuen Namen lieber eine neue Dienstleistung an.`; return }
-  putObj({ ...(d || { id: rid(12), type: 'dienst' }), name, note: $('dnNote').value.trim(), fragen: dnFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  putObj({ ...(d || { id: rid(12), type: 'dienst' }), name, abr: $('dnAbr').value, note: $('dnNote').value.trim(), fragen: dnFr.slice(), by: me.name, byId: me.id, t: Date.now() });
   note(`Dienstleistung „${name}“ gespeichert${dnFr.length ? ' mit ' + dnFr.length + ' Abfragepunkt(en)' : ''}. Sie steht jetzt in jedem Auftrag zur Auswahl.`); $('dDienst').close();
   if (dnAfter) dnAfter(name); renderDienst();
 });

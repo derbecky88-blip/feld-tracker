@@ -710,7 +710,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 16';
+const APP_VER = '18.12.2026 / 17';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1294,7 +1294,7 @@ function openClose(thenEnd) {
     const names = [...new Set([...taetList(j), ...Object.keys(acts)])];
     return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
       <table class="bkt"><thead><tr><th>Dienstleistung</th><th>Stunden</th><th>ha</th></tr></thead><tbody>${names.map(t => { const h = acts[t] ? acts[t] / 3600000 : 0;
-        return `<tr data-k="${esc(t)}"><td>${esc(t)}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
+        return `<tr data-k="${esc(t)}"><td>${esc(t)}${dienstByName(t)?.abr === 'ha' ? '<br><small>abgerechnet nach ha</small>' : ''}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   renderFragen(j, e);
   { const ai = $('cFragen').querySelector('.fq[data-id="anfahrt"] .fval'); if (ai) { ai.placeholder = x.fahrt ? `laut GPS ca. ${Math.round(x.fahrt / 60000)}` : 'z.B. 30'; ai.inputMode = 'numeric' } }
@@ -1317,7 +1317,10 @@ function fragenFor(j, e) {
   if (j?.anfahrt === true) push({ id: 'anfahrt', typ: 'zahl', text: 'Anfahrtszeit', einheit: 'Minuten' }, 'Auftrag');   // Pflicht, wenn Anfahrtskosten berechnet werden
   for (const q of j?.fragen || []) push(q, 'Auftrag');
   for (const n of e?.machines || []) { const m = machByName(n); for (const q of m?.fragen || []) push(q, m.name) }
-  for (const n of dienstChoices(j, e)) { const d = dienstByName(n); for (const q of d?.fragen || []) push({ ...q, dn: n }, 'Dienstleistung ' + d.name) }
+  for (const n of dienstChoices(j, e)) { const d = dienstByName(n);
+    // Abrechnung nach Hektar ohne Flächen im Auftrag: bearbeitete Fläche abfragen
+    if (d?.abr === 'ha' && !jobAreas(j).length) push({ id: 'ha_' + n, typ: 'zahl', text: `Bearbeitete Fläche – ${n}`, einheit: 'ha', dn: n }, 'Dienstleistung ' + d.name);
+    for (const q of d?.fragen || []) push({ ...q, dn: n }, 'Dienstleistung ' + d.name) }
   return out;
 }
 // Zur Auswahl beim Einsatz-Ende: Dienstleistungen des Auftrags plus die unterwegs gewählten
@@ -1378,6 +1381,7 @@ function readBook() {   // je Fläche und Dienstleistung: Stunden und ha
     for (const tr of r.querySelectorAll('tr[data-k]')) {
       const h = num(tr.querySelector('.bh').value), ha = num(tr.querySelector('.bha').value);
       if ((h != null && !(h >= 0 && h < 24)) || (ha != null && !(ha >= 0 && ha < 10000))) { err = true; continue }
+      if (h > 0 && !(ha > 0) && dienstByName(tr.dataset.k)?.abr === 'ha') { err = true; continue }   // nach Hektar abgerechnet: ha ist Pflicht
       if (h || ha) acts[tr.dataset.k] = { h: h || 0, ha: ha || 0 };
     }
     if (err) { r.classList.add('err'); bad = bad || r; continue }
@@ -1401,7 +1405,7 @@ $('cForm').addEventListener('submit', ev => {
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
   const bk = readBook(), ej = objs[e.job], fr = readFragen();
   if (fr.bad) { errs.push('die Abfragen (z.B. Streumittel: von uns mit Menge oder vom Kunden)'); fr.bad.scrollIntoView({ block: 'center' }) }
-  if (bk.bad) { errs.push('gültige Stunden/ha bei den Flächen'); bk.bad.scrollIntoView({ block: 'center' }) }
+  if (bk.bad) { errs.push('gültige Stunden/ha bei den Flächen (bei Abrechnung nach Hektar ist ha Pflicht)'); bk.bad.scrollIntoView({ block: 'center' }) }
   else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden bei mindestens einer Fläche und Dienstleistung eintragen');
   if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
   const now = Date.now(), c = cur();
@@ -1693,15 +1697,17 @@ function leistOf(j) {
   for (const e of einsOf(j.id)) {
     const day = new Date(e.start).toLocaleDateString('de-DE');
     if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(day, k, a.h, a.ha); else add(day, v.k || e.taet || 'Arbeit', v.h, v.ha) } }
-    else if (e.leist) { for (const [k, h] of Object.entries(e.leist)) add(day, k, h, 0) }
+    else if (e.leist || e.dienste) { const haA = k => +(e.antw || []).find(a => a.id === 'ha_' + k)?.wert || 0;
+      for (const k of new Set([...Object.keys(e.leist || {}), ...(e.dienste || [])])) add(day, k, (e.leist || {})[k] || 0, haA(k)) }
     else if (e.taet) add(day, e.taet, (e.arbeit || 0) / 3600000, 0);
   }
   return { tot, days };
 }
 function leistTable(j) {
   const { tot, days } = leistOf(j), ks = Object.keys(tot); if (!ks.length) return '';
-  const dk = Object.keys(days), n2 = v => de(v, 2), haC = v => v ? esc(haTxt(v)) : '';
-  return `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td class="n">${n2(tot[k].h)}</td><td class="n">${haC(tot[k].ha)}</td></tr>`).join('')}</tbody></table>
+  const dk = Object.keys(days), n2 = v => de(v, 2), haC = v => v ? esc(haTxt(v)) : '', ab = k => dienstByName(k)?.abr || 'h';
+  const b = (on, v) => on ? `<b>${v}</b>` : v;
+  return `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th>Abrechnung nach</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td>${ab(k) === 'ha' ? 'Hektar' : 'Stunden'}</td><td class="n">${b(ab(k) === 'h', n2(tot[k].h))}</td><td class="n">${ab(k) === 'ha' && !tot[k].ha ? '<b style="color:#c00">fehlt</b>' : b(ab(k) === 'ha', haC(tot[k].ha))}</td></tr>`).join('')}</tbody></table>
   ${dk.length > 1 ? `<h4>Leistungen je Tag</h4><table><thead><tr><th>Tag</th><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${dk.map(d => Object.entries(days[d]).map(([k, x], i) => `<tr><td>${i ? '' : esc(d)}</td><td>${esc(k)}</td><td class="n">${n2(x.h)}</td><td class="n">${haC(x.ha)}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
 }
 function fieldsTable(j) {
