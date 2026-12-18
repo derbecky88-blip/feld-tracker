@@ -131,11 +131,25 @@ body.mapBig main{grid-template-columns:1fr!important;grid-template-rows:minmax(0
 body.mapBig #mapW{min-height:0;border:0}
 body.mapBig #drawBar{bottom:max(12px,env(safe-area-inset-bottom));width:min(900px,calc(100% - 16px))}
 body.mapBig #drawBtns button{min-height:44px}
+/* Handy: Kopfzeile einklappbar, Reiter-Bereich auf ganzen Bildschirm */
+#hMenu,#paneBig{display:none}
+@media(max-width:1000px){
+  header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));gap:8px}
+  header h1{font-size:18px}header h1 small{display:none}#conn{min-height:30px;font-size:12px;padding:0 10px}
+  #hMenu{display:inline-flex;align-items:center;min-height:38px;background:rgba(255,255,255,.18);color:#fff;border:0;padding:0 12px;font-size:14px}
+  body:not(.hdrOpen) header .hb,body:not(.hdrOpen) #settingsBtn,body:not(.hdrOpen) header .sp,body:not(.hdrOpen) .kpis{display:none!important}
+  body.hdrOpen #hMenu{background:#fff;color:var(--cobalt)}
+  #paneBig{display:block;position:sticky;right:0;margin-left:auto;background:var(--zone)!important;color:var(--cobalt)!important;border-radius:8px!important}
+  body.paneBig #mapW,body.paneBig .kpis{display:none!important}
+  body.paneBig main{grid-template-rows:minmax(0,1fr)!important}
+  body.paneBig #paneBig{background:var(--cobalt)!important;color:#fff!important}
+}
 </style>
 </head>
 <body>
 <header>
   <h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
+  <button id="hMenu" type="button" aria-expanded="false">☰ Menü</button>
   <span class="sp"></span>
   <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button><button class="hb" id="hNewDienst">+ Dienstleistung</button><button class="hb" id="hInvite" style="background:#ffd34d;color:#3a2a00">Fahrer einladen</button>
   <span class="chip" id="conn">nicht verbunden</span>
@@ -196,6 +210,7 @@ body.mapBig #drawBtns button{min-height:44px}
       <button data-t="mach">Maschinen</button>
       <button data-t="dienst">Dienstleistungen</button>
       <button data-t="areas">Flächen</button>
+      <button id="paneBig" type="button" aria-label="Liste groß anzeigen">⛶ Groß</button>
     </nav>
     <div class="pane" id="p-live">
       <table><thead><tr><th>Mitarbeiter</th><th>Tätigkeit</th><th>Auftrag</th><th>Zuletzt</th><th>Spur</th></tr></thead><tbody id="liveRows"></tbody></table>
@@ -1314,6 +1329,7 @@ function setDBar(txt, btns) {
 function setMapBig(on) {
   if (on === document.body.classList.contains('mapBig')) return;
   document.body.classList.toggle('mapBig', on);
+  if (on && document.body.classList.contains('paneBig')) $('paneBig').click();   // zum Zeichnen muss die Karte sichtbar sein
   if (on) { window.scrollTo(0, 0); if (!history.state?.draw) history.pushState({ draw: 1 }, '') }
   else if (history.state?.draw) history.back();
   map.invalidateSize();
@@ -1461,6 +1477,10 @@ $('daDel').addEventListener('click', () => {
   $('dArea').close(); note(`Fläche „${a.name || 'Fläche'}“ gelöscht.`);
 });
 
+// ---------- Handy: Menü in der Kopfzeile ein-/ausklappen, Liste groß ----------
+$('hMenu').addEventListener('click', () => { const on = document.body.classList.toggle('hdrOpen'); $('hMenu').setAttribute('aria-expanded', on); $('hMenu').textContent = on ? '✕ Menü' : '☰ Menü'; setTimeout(() => map.invalidateSize(), 50) });
+document.querySelector('header').addEventListener('click', e => { if (e.target.closest('.hb,#settingsBtn') && document.body.classList.contains('hdrOpen')) $('hMenu').click() });
+$('paneBig').addEventListener('click', () => { const on = document.body.classList.toggle('paneBig'); $('paneBig').textContent = on ? '✕ Klein' : '⛶ Groß'; $('paneBig').setAttribute('aria-label', on ? 'Karte wieder anzeigen' : 'Liste groß anzeigen'); setTimeout(() => map.invalidateSize(), 50) });
 // ---------- Tabs, Einstellungen ----------
 let tab = 'live';
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tab = b.dataset.t;
