@@ -175,6 +175,7 @@ table.h tfoot td{font-weight:700}
   <label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label>
   <button id="jobBtn" class="pri">Auftrag wählen</button>
   <button id="jobFields" hidden>Flächen</button>
+  <button id="jobWidth" hidden>Arbeitsbreite</button>
   <button id="jobEnd" class="pri" hidden>Einsatz beenden</button>
 </section>
 <section class="stats">
@@ -277,7 +278,7 @@ table.h tfoot td{font-weight:700}
     <label>Welche Maschinen? (Maschine 1 ist Pflicht)</label>
     <div class="m3" id="sMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="sNoM"> Ohne Maschine tätig</label>
-    <label for="sBreite">Arbeitsbreite in Metern (optional – zeigt die bearbeitete Fläche und die Abdeckung)</label>
+    <label for="sBreite">Arbeitsbreite in Metern (kommt von der Maschine, wird dort gespeichert)</label>
     <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
     <label for="sBh">Betriebsstunden-Zähler Maschine 1 jetzt (optional)</label>
     <input id="sBh" inputmode="decimal" maxlength="9" placeholder="z.B. 4512,5" autocomplete="off">
@@ -386,6 +387,18 @@ table.h tfoot td{font-weight:700}
     <p class="info" style="margin-top:8px">Am Handy: „Drucken“ → als Drucker „Als PDF speichern“ wählen. Die PDF kannst du dann per WhatsApp oder E-Mail verschicken.</p>
   </div>
 </dialog>
+<dialog id="dWidth">
+  <div class="dh"><h2>Arbeitsbreite</h2><button id="wClose">Abbrechen</button></div>
+  <form class="db" id="wForm" novalidate>
+    <p class="info" id="wInfo"></p>
+    <label for="wVal">Arbeitsbreite in Metern</label>
+    <input id="wVal" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
+    <p class="info">Die bearbeiteten Streifen werden nur auf der aktiven Fläche in dieser Breite gezeichnet. Leer lassen = keine Streifen.</p>
+    <p class="info err-t" id="wErr"></p>
+    <button type="submit" class="pri" style="width:100%">Übernehmen</button>
+  </form>
+</dialog>
+
 <dialog id="dFStart">
   <div class="dh"><h2>Arbeit auf Fläche starten</h2><button id="fsClose">Abbrechen</button></div>
   <form class="db" id="fsForm" novalidate>
@@ -593,10 +606,13 @@ const mPerPx = lat => 40075016.686 * Math.cos(rad(lat)) / 2 ** (map.getZoom() + 
 map.on('zoomend', () => { if (drawnDay) drawCov(drawnDay) });
 function drawCov(day) {
   covLayer.clearLayers(); if (!day) return;
-  for (const s of day.segs) if (s.a === 'arbeit' && s.w && s.pts.length > 1) {
+  for (const s of day.segs) if (s.a === 'arbeit' && s.w && s.f && objs[s.f] && s.pts.length > 1) {
     const px = s.w / mPerPx(s.pts[0][0]);
     if (px < 2) continue;   // zu weit herausgezoomt
-    L.polyline(s.pts.map(p => [p[0], p[1]]), { pane: 'cov', color: '#13b05c', weight: px, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(covLayer);
+    const runs = []; let run = [];   // nur die Teile der Spur innerhalb der Fläche
+    for (const p of s.pts) { if (pip(p, objs[s.f].c)) run.push([p[0], p[1]]); else { if (run.length > 1) runs.push(run); run = [] } }
+    if (run.length > 1) runs.push(run);
+    for (const r of runs) L.polyline(r, { pane: 'cov', color: '#13b05c', weight: px, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(covLayer);
   }
 }
 // Abdeckung einer Fläche durch die Arbeitsstreifen (Rasterprüfung, ca. 4000 Zellen)
@@ -626,7 +642,7 @@ function coverage(area, segs) {
   }
   return hit / tot;
 }
-const covSegs = (day, fieldId) => (day?.segs || []).filter(s => s.a === 'arbeit' && s.w && s.pts.length > 1 && (s.f === fieldId || s.pts.some(p => pip(p, objs[fieldId].c))));
+const covSegs = (day, fieldId) => (day?.segs || []).filter(s => s.a === 'arbeit' && s.w && s.pts.length > 1 && s.f === fieldId);
 let covCache = { t: 0, key: '', v: null };
 function covNow() {
   const f = live?.field, a = f && objs[f]; if (!a || !live.eins?.breite) return null;
@@ -654,7 +670,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 4';
+const APP_VER = '18.12.2026 / 6';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -883,7 +899,7 @@ $('fsForm').addEventListener('submit', e => {
   if (!t) { $('fsErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
   const br = num($('fsBreite').value);
   if ($('fsBreite').value.trim() && !(br > 0 && br <= 60)) { $('fsErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen – oder leer lassen.'; return }
-  const bChanged = (br || null) !== (live.eins.breite || null); live.eins.breite = br || null;
+  const bChanged = (br || null) !== (live.eins.breite || null); live.eins.breite = br || null; saveMachWidth(live.eins.machines, live.eins.breite);
   if (bChanged && cur()?.a === 'arbeit' && cur().f === fsField) newSeg('arbeit');
   $('dFStart').close(); startField(fsField, t);
 });
@@ -972,7 +988,7 @@ function newSeg(a) {
   if (c) c.e = now;
   const g = gpsOn();
   const start = a !== 'pause' && g && pos && now - pos[2] < 30000 ? [[pos[0], pos[1], now, pos[3]]] : [];
-  live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' ? live.eins.breite || null : null, g, pts: start });
+  live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' && live.field ? live.eins.breite || null : null, g, pts: start });
 }
 function ensureDay() { if (!live) { const now = Date.now(); live = { id: now, start: now, segs: [], job: null } } }
 function dayChanged() { save(K.live, live); pubTag(live); save(K.objs, objs); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
@@ -1044,7 +1060,7 @@ function renderJob(force) {
   if (html === jobHtml && !force) return;
   jobHtml = html; $('jobTxt').innerHTML = html;
   $('gpsTg').hidden = !!j; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
-  $('jobBtn').hidden = !!j; $('jobEnd').hidden = !j; $('jobFields').hidden = !j || !jobAreas(j).length;
+  $('jobBtn').hidden = !!j; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length;
   $('jobNames').innerHTML = alive().filter(o => o.type === 'job').map(o => `<option value="${esc(o.name)}">`).join('');
 }
 $('gpsFree').addEventListener('change', () => {
@@ -1134,8 +1150,35 @@ function openStart(jobId, fieldId) {
   $('dStart').showModal();
 }
 $('sClose').addEventListener('click', () => $('dStart').close());
-function sBreiteFill() { const m = $('sMach').querySelector('input').value.trim().toLowerCase(), b = m && me.lastBreite?.[m]; $('sBreite').value = b ? deN(b, 2) : '' }
-$('sMach').querySelector('input').addEventListener('change', sBreiteFill);
+// Arbeitsbreite gehört zur Maschine (größte Breite der gewählten Maschinen, z.B. Streuer 12 m)
+const machByName = n => machines().find(m => m.name.toLowerCase() === String(n || '').trim().toLowerCase());
+function machWidth(list) { let best = null; for (const n of list || []) { const m = machByName(n); if (m?.breite && (!best || m.breite > best.breite)) best = m } return best }
+function saveMachWidth(list, br) {
+  if (!br || !list?.length) return;
+  const cur = machWidth(list); if (cur && cur.breite === br) return;
+  const m = cur || machByName(list.at(-1)); if (m) putObj({ ...m, breite: br, by: me.name || 'Ich', byId: me.id, t: Date.now() });
+}
+function sBreiteFill() {
+  const list = [...$('sMach').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean), m = machWidth(list);
+  const b = $('sNoM').checked ? null : m ? m.breite : me.lastBreite?.[(list[0] || '').toLowerCase()];
+  $('sBreite').value = b ? deN(b, 2) : '';
+}
+$('sMach').querySelectorAll('input').forEach(i => i.addEventListener('change', sBreiteFill)); $('sNoM').addEventListener('change', sBreiteFill);
+// Arbeitsbreite während des Einsatzes ändern
+$('jobWidth').addEventListener('click', () => {
+  const e = live?.eins; if (!e) return;
+  $('wInfo').textContent = `${e.machine || 'Ohne Maschine'}${live.field ? ' · aktive Fläche: ' + (objs[live.field]?.name || 'Fläche') : ' · noch keine Fläche aktiv – die Streifen erscheinen, sobald du auf einer Fläche arbeitest'}`;
+  $('wVal').value = e.breite ? deN(e.breite, 2) : ''; $('wErr').textContent = ''; $('dWidth').showModal();
+});
+$('wClose').addEventListener('click', () => $('dWidth').close());
+$('wForm').addEventListener('submit', ev => {
+  ev.preventDefault(); const e = live?.eins; if (!e) return;
+  const br = num($('wVal').value);
+  if ($('wVal').value.trim() && !(br > 0 && br <= 60)) { $('wErr').textContent = 'Bitte eine gültige Breite in Metern eintragen (z.B. 3) – oder leer lassen.'; return }
+  e.breite = br || null; saveMachWidth(e.machines, e.breite);
+  if (cur()?.a === 'arbeit' && live.field) newSeg('arbeit');
+  $('dWidth').close(); dayChanged(); note(e.breite ? `Arbeitsbreite ${deN(e.breite, 2)} m – die Streifen werden auf der aktiven Fläche gezeichnet.` : 'Arbeitsbreite entfernt – keine Streifen.');
+});
 $('sForm').addEventListener('submit', e => {
   e.preventDefault();
   const taet = taetRead('s');
@@ -1149,7 +1192,7 @@ $('sForm').addEventListener('submit', e => {
   ensureDay();
   live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bhS: num($('sBh').value) };
   live.job = j.id; live.field = fld; live.taet = taet;
-  me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
+  saveMachWidth(mm.list, br || null); me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
   newSeg(fld || !jobAreas(j).length ? 'arbeit' : 'fahrt'); dayChanged();
   $('dStart').close();
   renderObjs();
@@ -1176,6 +1219,8 @@ function openClose(thenEnd) {
     return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-k="${esc(ks.join(', ') || e.taet || '')}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), ks.join(', '), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
       <div class="two"><div><label>Stunden</label><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off"></div>
       <div><label>bearbeitet (ha)</label><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="von ${haTxt(haOf(a))} ha" autocomplete="off"></div></div>
+      <label>Erledigte Tätigkeiten (mehrere möglich)</label>
+      <div class="seg bt">${[...new Set([...taetList(j), ...ks])].map(t => `<button type="button" data-v="${esc(t)}" class="${(ks.length ? ks.includes(t) : h && t === e.taet) ? 'on' : ''}" aria-pressed="${(ks.length ? ks.includes(t) : h && t === e.taet) ? 'true' : 'false'}">${esc(t)}</button>`).join('')}</div>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   $('dClose').showModal();
 }
@@ -1188,6 +1233,7 @@ $('cDiesel').addEventListener('click', e => { const b = e.target.closest('button
 $('cOrt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cOrt = b.dataset.v; segUi(); if (cOrt === 'andere') $('cOrtX').focus() } });
 ['cBhS', 'cBhE'].forEach(id => $(id).addEventListener('input', () => { const a = num($('cBhS').value), b = num($('cBhE').value); if (a != null && b != null && b > a) $('cMhV').value = de(b - a, 2) }));
 $('cBack').addEventListener('click', () => $('dClose').close());
+$('cBook').addEventListener('click', e => { const b = e.target.closest('.bt button[data-v]'); if (!b) return; b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); b.closest('.bk').classList.remove('err') });
 $('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = r.querySelector('.bha'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
 function readBook() {
   const out = {}; let bad = null;
@@ -1195,7 +1241,9 @@ function readBook() {
     const h = num(r.querySelector('.bh').value), ha = num(r.querySelector('.bha').value);
     r.classList.remove('err');
     if ((h != null && !(h >= 0 && h < 24)) || (ha != null && !(ha >= 0 && ha < 10000))) { r.classList.add('err'); bad = bad || r; continue }
-    if (h || ha) out[r.dataset.id] = { h: h || 0, ha: ha || 0, k: r.dataset.k || '', ...(r.dataset.cov ? { cov: +(+r.dataset.cov).toFixed(3) } : {}) };
+    const ks = [...r.querySelectorAll('.bt button.on')].map(b => b.dataset.v);
+    if ((h || ha) && !ks.length) { r.classList.add('err'); bad = bad || r; continue }
+    if (h || ha) out[r.dataset.id] = { h: h || 0, ha: ha || 0, k: ks.join(', '), ...(r.dataset.cov ? { cov: +(+r.dataset.cov).toFixed(3) } : {}) };
   }
   return { out, bad };
 }
@@ -1211,7 +1259,7 @@ $('cForm').addEventListener('submit', ev => {
   if (cDiesel === 'ja' && !(liter > 0)) errs.push('die Diesel-Menge');
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
   const bk = readBook(), ej = objs[e.job];
-  if (bk.bad) errs.push('gültige Stunden/ha bei den Flächen');
+  if (bk.bad) { errs.push('bei den markierten Flächen gültige Stunden/ha und mindestens eine erledigte Tätigkeit'); bk.bad.scrollIntoView({ block: 'center' }) }
   else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden auf mindestens eine Fläche buchen');
   if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
   const now = Date.now(), c = cur();
@@ -1237,9 +1285,9 @@ function renderFields() {
   $('fTitle').textContent = 'Flächen: ' + j.name;
   $('fInfo').textContent = (lead ? 'Reihenfolge mit ▲ ▼ festlegen. ' : 'Reihenfolge legt der Kolonnenführer fest. ') + (act ? 'Mit „Starten“ beginnst du die Arbeit auf einer Fläche – oder fahr einfach hinein, dann fragt das Handy.' : 'Starte erst einen Einsatz für diesen Auftrag, dann kannst du Flächen starten.');
   const bk = fieldBook(j, act && live ? fieldSums(live, live.eins.id) : null);
-  $('fList').innerHTML = as.length ? as.map((a, i) => `<li><span class="t">${i + 1}. ${esc(a.name || 'Fläche')}${live?.field === a.id ? ' (aktiv)' : ''}</span>
+  $('fList').innerHTML = as.length ? as.map((a, i) => `<li><span class="t">${i + 1}. ${esc(a.name || 'Fläche')}${live?.field === a.id ? ' (aktiv' + (live.taet ? ': ' + esc(live.taet) : '') + ')' : ''}</span>
     <span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), j.fieldsDone?.[a.id] ? 'erledigt' : 'offen', bk[a.id]?.h ? fmtHM(bk[a.id].h * 3600000) + ' h' : '', bk[a.id]?.ha ? haTxt(bk[a.id].ha) + ' ha bearbeitet' : '', bk[a.id]?.k.join(', '), (cs => cs.length ? 'Abdeckung heute ' + Math.round((coverage(a, cs) || 0) * 100) + ' %' : bk[a.id]?.cov != null ? 'Abdeckung ' + Math.round(bk[a.id].cov * 100) + ' %' : '')(live ? covSegs(live, a.id) : [])].filter(Boolean).join(' · '))}</span>
-    <span class="a">${act ? (live.field === a.id ? '<button disabled>Läuft</button>' : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>
+    <span class="a">${act ? (live.field === a.id ? `<button data-f="start" data-id="${esc(a.id)}">Tätigkeit wechseln</button>` : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>
     ${lead ? `<button data-f="up" data-id="${esc(a.id)}" ${i ? '' : 'disabled'} aria-label="nach oben">▲</button><button data-f="down" data-id="${esc(a.id)}" ${i < as.length - 1 ? '' : 'disabled'} aria-label="nach unten">▼</button>` : ''}
     <button data-f="done" data-id="${esc(a.id)}">${j.fieldsDone?.[a.id] ? 'Wieder offen' : 'Erledigt'}</button>${lead ? `<button data-f="rm" data-id="${esc(a.id)}">Entfernen</button>` : ''}</span></li>`).join('')
     : '<li class="empty">Diesem Auftrag sind noch keine Flächen zugeordnet.</li>';

@@ -215,7 +215,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     </div>
     <div class="pane" id="p-mach" hidden>
       <div class="bar"><label>Neue Maschine<input id="machNew" placeholder="Name / Kennzeichen" maxlength="60"></label><button class="pri" id="machAdd">Hinzufügen</button></div>
-      <table><thead><tr><th>Maschine</th><th class="n">Einsätze</th><th class="n">Masch.-Std. gesamt</th><th class="n">Diesel l</th><th></th></tr></thead><tbody id="machRows"></tbody></table>
+      <table><thead><tr><th>Maschine</th><th class="n">Einsätze</th><th class="n">Masch.-Std. gesamt</th><th class="n">Diesel l</th><th>Arbeitsbreite m</th><th></th></tr></thead><tbody id="machRows"></tbody></table>
     </div>
     <div class="pane" id="p-areas" hidden>
       <div class="bar">
@@ -987,10 +987,15 @@ function renderMach() {
   const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name)), es = allEins();
   $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => (e.machines || [e.machine]).includes(m.name));
     return `<tr><td><b>${esc(m.name)}</b></td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, e) => s + (e.mh || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
+    <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
     <td><button data-m="ren" data-id="${esc(m.id)}">Umbenennen</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
-    : '<tr><td colspan="5" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
+    : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
 }
 $('machAdd').addEventListener('click', () => { const n = $('machNew').value.trim(); if (!n) return; putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() }); $('machNew').value = '' });
+$('machRows').addEventListener('change', e => { const i = e.target.closest('input[data-w]'); const m = i && objs[i.dataset.w]; if (!m) return;
+  const v = i.value.trim() ? parseFloat(i.value.replace(',', '.')) : null;
+  if (v !== null && !(v > 0 && v <= 60)) { note('Bitte eine Arbeitsbreite zwischen 0 und 60 m eintragen.', true); i.value = m.breite ? String(m.breite).replace('.', ',') : ''; return }
+  putObj({ ...m, breite: v, by: me.name, byId: me.id, t: Date.now() }); note(`Arbeitsbreite von ${m.name}: ${v ? String(v).replace('.', ',') + ' m' : 'keine'}. Die Fahrer bekommen sie beim nächsten Start vorgeschlagen.`) });
 $('machRows').addEventListener('click', e => {
   const b = e.target.closest('button[data-m]'); const m = b && objs[b.dataset.id]; if (!m) return;
   if (b.dataset.m === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: m.id, type: 'machine', deleted: true, by: me.name, byId: me.id, t: Date.now() }) }
