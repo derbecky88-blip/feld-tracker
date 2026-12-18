@@ -1,0 +1,81 @@
+rules_version = '2';
+// Feld-Tracker: Sicherheitsregeln für Cloud Firestore
+// Rollen je Team: neu (wartet auf Freigabe), fahrer, leiter
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function memPath(t) { return /databases/$(db)/documents/teams/$(t)/members/$(request.auth.uid); }
+    function role(t) { return get(memPath(t)).data.role; }
+    function isMember(t) { return signedIn() && exists(memPath(t)) && role(t) in ['fahrer', 'leiter']; }
+    function isLeader(t) { return signedIn() && exists(memPath(t)) && role(t) == 'leiter'; }
+    function own() { return request.resource.data.uid == request.auth.uid; }
+
+    match /teams/{t} {
+      allow read: if signedIn() && exists(memPath(t));
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if isLeader(t) && request.resource.data.owner == resource.data.owner;
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(t) || (signedIn() && request.auth.uid == uid);
+        // Selbst beitreten nur als "neu"; der Team-Gründer legt sich selbst als Leiter an; Leiter dürfen Mitarbeiter anlegen
+        allow create: if signedIn() && request.auth.uid == uid && (
+          request.resource.data.role == 'neu' ||
+          (request.resource.data.role == 'leiter' && getAfter(/databases/$(db)/documents/teams/$(t)).data.owner == uid))
+          || (isLeader(t) && uid != request.auth.uid && request.resource.data.role in ['neu', 'fahrer', 'leiter']);
+        // Leiter ändern Rollen anderer; jeder darf den eigenen Namen ändern, nicht die eigene Rolle
+        allow update: if (isLeader(t) && uid != request.auth.uid)
+          || (signedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role);
+        allow delete: if isLeader(t) && uid != request.auth.uid;
+      }
+
+      // Aufträge, Flächen, Punkte, Maschinen, Einsätze, Berichte (Inhalt als JSON in "d")
+      match /objs/{id} {
+        allow read: if isMember(t);
+        allow create, update: if isMember(t) && request.resource.data.byId == request.auth.uid
+          && !(request.resource.data.type in ['tag', 'korr'])
+          && (request.resource.data.type != 'cfg' || isLeader(t));
+        allow delete: if false;
+      }
+
+      // Live-Position: jeder nur die eigene
+      match /pos/{uid} {
+        allow read: if isMember(t);
+        allow write: if isMember(t) && uid == request.auth.uid && own();
+      }
+
+      // GPS-Spuren in Stücken
+      match /trail/{id} {
+        allow read: if isMember(t);
+        allow create, update: if isMember(t) && own();
+        allow delete: if isMember(t) && resource.data.uid == request.auth.uid;
+      }
+
+      // Arbeitstage (Zeiterfassung): nur der Mitarbeiter selbst schreibt; nach Feierabend unveränderbar.
+      // Lesen: der Mitarbeiter selbst und Leiter.
+      match /tags/{id} {
+        allow read: if isLeader(t) || (isMember(t) && resource.data.uid == request.auth.uid);
+        allow create: if isMember(t) && own() && id == request.auth.uid + '_' + string(request.resource.data.day);
+        allow update: if isMember(t) && own() && resource.data.uid == request.auth.uid && resource.data.end == null
+          && request.resource.data.day == resource.data.day;
+        allow delete: if false;
+      }
+
+      // Zeitkorrekturen: nur Leiter, nur anlegen – nie ändern oder löschen (Änderungsprotokoll)
+      match /korr/{id} {
+        allow read: if isLeader(t) || (isMember(t) && resource.data.worker == request.auth.uid);
+        allow create: if isLeader(t) && request.resource.data.byId == request.auth.uid
+          && id == request.resource.data.tag + '_' + string(request.resource.data.n);
+        allow update, delete: if false;
+      }
+
+      // Kenntnisnahme einer Korrektur durch den Mitarbeiter: nur anlegen
+      match /acks/{id} {
+        allow read: if isLeader(t) || (isMember(t) && resource.data.worker == request.auth.uid);
+        allow create: if isMember(t) && request.resource.data.worker == request.auth.uid
+          && id == request.resource.data.tag + '_' + string(request.resource.data.n);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

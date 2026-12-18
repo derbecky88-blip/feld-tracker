@@ -37,3 +37,7 @@ Web-App fürs Handy für Lohnunternehmen und Landwirte. Läuft komplett im Brows
 - **Meine Stunden** (Liste → Meine Stunden): Monatsauswertung der eigenen Arbeitszeit, Änderungen des Büros sichtbar und bestätigbar.
 - Karte groß: auf dem Handy auf die Karte tippen oder „⛶ Groß“; beim Zeichnen automatisch. Zurück mit „✕ Karte klein“ oder der Zurück-Taste.
 - Benachrichtigungen (Team → Benachrichtigungen erlauben) bei neuem Auftrag und Zeitkorrektur, solange die App offen ist oder im Hintergrund läuft. Echte Push-Nachrichten bei geschlossener App brauchen einen Server (geplant mit Firebase).
+
+## Feste Datenbank (Firebase) und Schnittstelle
+
+Siehe [FIREBASE.md](FIREBASE.md): Einrichtung, Rollen, unveränderbares Korrekturprotokoll und die Schnittstelle `tools/ftapi.mjs` zum Anlegen von Kunden, Maschinen, Mitarbeitern und Aufträgen. Im Büro gibt es dafür außerdem den Tab **Kunden** (Adresse, Telefon, E-Mail, Notiz).

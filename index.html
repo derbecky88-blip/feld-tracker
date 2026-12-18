@@ -392,6 +392,27 @@ table.h tfoot td{font-weight:700}
   </div>
 </dialog>
 
+<dialog id="dLogin">
+  <div class="dh"><h2 id="lgTitle">Anmelden</h2></div>
+  <form class="db" id="lgForm" novalidate>
+    <p class="info" id="lgInfo"></p>
+    <div id="lgFields">
+      <label for="lgMail">E-Mail</label><input id="lgMail" type="email" autocomplete="username" inputmode="email">
+      <label for="lgPw">Passwort</label><input id="lgPw" type="password" autocomplete="current-password">
+      <div id="lgNameW" hidden><label for="lgName">Dein Name (sehen die Kollegen)</label><input id="lgName" maxlength="30" autocomplete="name"></div>
+      <div class="btns"><button type="submit" class="pri grow" id="lgGo">Anmelden</button><button type="button" id="lgSwitch">Neues Konto</button></div>
+      <div class="btns" style="margin-top:8px"><button type="button" id="lgReset">Passwort vergessen</button></div>
+    </div>
+    <div id="lgTeam" hidden>
+      <label for="lgTName">Name des Teams / Betriebs</label><input id="lgTName" maxlength="60" placeholder="z.B. Lohnunternehmen Muster">
+      <label for="lgMyName">Dein Name</label><input id="lgMyName" maxlength="30" autocomplete="name">
+      <div class="btns"><button type="button" class="pri grow" id="lgCreate">Neues Team gründen (ich bin Chef)</button></div>
+    </div>
+    <p class="info err-t" id="lgErr"></p>
+    <div class="btns" id="lgOutW" hidden style="margin-top:8px"><button type="button" id="lgOut">Abmelden</button></div>
+  </form>
+</dialog>
+
 <dialog id="dTeam">
   <div class="dh"><h2>Team</h2><button id="tClose">Schließen</button></div>
   <div class="db">
@@ -412,6 +433,12 @@ table.h tfoot td{font-weight:700}
       <div class="btns">
         <button class="pri grow" id="tCopy">Link kopieren</button>
         <button id="tLeave">Team verlassen</button>
+      </div>
+      <div id="tFb" hidden>
+        <h3>Mitarbeiter und Rollen</h3>
+        <p class="info">Neue Mitarbeiter öffnen den Einladungs-Link, legen ein Konto an und erscheinen hier als „neu“. Erst nach deiner Freigabe sehen sie Daten.</p>
+        <ul class="l" id="tMembers"></ul>
+        <div class="btns" id="tMigW" hidden style="margin-bottom:8px"><button id="tMigrate">Bisherige Daten dieses Handys ins neue System hochladen</button></div>
       </div>
       <h3>Benachrichtigungen</h3>
       <p class="info" id="nState"></p>
@@ -435,6 +462,7 @@ table.h tfoot td{font-weight:700}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -534,7 +562,7 @@ let objs = load(K.objs, {});
 const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b.t - a.t);
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
-const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area').map(o => (o.kunde || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
 function fillKunden() { $('kundenList').innerHTML = kunden().map(k => `<option value="${esc(k)}">`).join('') }
 const objInfo = o => o.type === 'area' ? `${o.kunde ? 'Kunde: ' + o.kunde + ' · ' : 'kein Kunde · '}${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
 function popHtml(o) {
@@ -879,6 +907,7 @@ function knownWorkers() {   // id -> Name (ohne Büro)
   const w = {};
   for (const o of alive()) if (o.type === 'eins' && o.byId) w[o.byId] = o.by || w[o.byId];
   for (const [id, p] of Object.entries(peers)) if (p.name && !id.startsWith('buero')) w[id] = p.name;
+  if (FB) for (const [id, m] of Object.entries(fbMembers || {})) if (m.role !== 'neu') w[id] = m.name || w[id] || '?';
   w[me.id] = (me.name || 'Ich') + ' (ich)';
   return w;
 }
@@ -1404,7 +1433,7 @@ function parseHash() {
   const m = location.hash.match(/team=([a-z0-9]{8,})\.([A-Za-z0-9_-]{43})/);
   return m ? { room: m[1], key: m[2] } : null;
 }
-const teamLink = () => `${location.origin}${location.pathname}#team=${team.room}.${team.key}`;
+const teamLink = () => FB ? `${location.origin}${location.pathname}#fb=${fbTid}` : `${location.origin}${location.pathname}#team=${team.room}.${team.key}`;
 const peer = id => peers[id] || (peers[id] = { chunks: {}, tail: [] });
 
 async function teamJoin(t) {
@@ -1425,6 +1454,12 @@ async function teamJoin(t) {
     const s = payload.toString(); if (!s) return;
     const parts = topic.slice(base.length + 1).split('/');
     let d; try { d = await dec(s) } catch { return }
+    onMsg(parts, d, topic);
+  });
+  client.on('close', renderTeam); client.on('reconnect', renderTeam); client.on('offline', renderTeam);
+  renderTeam();
+}
+function onMsg(parts, d, topic) {
     if (parts[0] === 'pos' && parts[1] !== me.id) {
       const p = peer(parts[1]);
       if (p.t && d.t <= p.t) return;
@@ -1434,8 +1469,8 @@ async function teamJoin(t) {
     }
     if (parts[0] === 'trail') {
       const [, id, day, n] = parts;
-      if (id === me.id) {   // eigene alte Spuren (> 8 Tage) vom Server entfernen
-        if (+day < midnight(31)) client.publish(topic, '', { qos: 1, retain: true });
+      if (id === me.id) {   // eigene alte Spuren (> 30 Tage) vom Server entfernen
+        if (!FB && +day < midnight(31)) client.publish(topic, '', { qos: 1, retain: true });
         return;
       }
       const p = peer(id); if (!p.name) p.name = d.name;
@@ -1444,9 +1479,6 @@ async function teamJoin(t) {
       schedulePeers();
     }
     if (parts[0] === 'obj' && d.id === parts[1]) putObj(d, true);
-  });
-  client.on('close', renderTeam); client.on('reconnect', renderTeam); client.on('offline', renderTeam);
-  renderTeam();
 }
 function teamLeave(silent) {
   if (client) { client.end(true); client = null }
@@ -1456,6 +1488,7 @@ function teamLeave(silent) {
   if (!silent && location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 function teamPub(sub, obj) {
+  if (FB) { if (fbOn) FTFB.pub(sub, obj); return }
   if (!client || !client.connected || !aesKey) return;
   enc(obj).then(s => client.publish(`${base}/${sub}`, s, { qos: 1, retain: true }));
 }
@@ -1467,21 +1500,23 @@ function teamPos(force) {
     return;
   }
   if (!pos) return;
-  if (!force && lastPub && !lastPub.hidden && now - lastPub.t < 5000 && hav(lastPub.p, pos) < 15) return;
+  if (!force && lastPub && !lastPub.hidden && ((FB && now - lastPub.t < 30000) || (now - lastPub.t < 5000 && hav(lastPub.p, pos) < 15))) return;
   lastPub = { t: now, p: pos };
   teamPub('pos/' + me.id, { name: me.name || 'Ohne Name', lat: pos[0], lon: pos[1], acc: Math.round(accCircle.getRadius()), t: now, act: cur()?.a || null, job: live?.job ? jobName(live.job) : null, jid: live?.job || null });
 }
 // Spur des Tages in Stücken (je CHUNK Punkte) dauerhaft teilen
 function myTrailPts(d) { return d ? d.segs.flatMap(s => s.a === 'pause' ? [] : s.pts.map(p => [p[0], p[1], p[2], s.a, s.j || null])) : [] }
 function teamTrail(force, all) {
-  if (!team || !client?.connected) return;
+  if (!team || !teamOnline()) return;
+  const upK = 'gpstrack.fbup.' + fbTid, up = FB ? load(upK, {}) : {};
   const sendDay = d => {
     const pts = myTrailPts(d); if (!pts.length) return;
     const last = Math.floor((pts.length - 1) / CHUNK);
     for (let n = all ? 0 : last; n <= last; n++) teamPub(`trail/${me.id}/${d.id}/${n}`, { name: me.name || 'Ohne Name', pts: pts.slice(n * CHUNK, (n + 1) * CHUNK) });
+    if (FB && d.end) { up[d.id] = 1; save(upK, up) }
     return pts.length;
   };
-  if (all) for (const d of days) if (d.start > midnight(30)) sendDay(d);
+  if (all) for (const d of days) if (d.start > midnight(30) && !up[d.id]) sendDay(d);
   if (!live) return;
   const len = myTrailPts(live).length, now = Date.now();
   if (!force && (len === lastTrail.len || (len - lastTrail.len < 10 && now - lastTrail.t < 30000))) return;
@@ -1538,6 +1573,7 @@ function renderPeers() {
 let trScope = null;
 function openTracks(jobId) {
   trScope = jobId || null;
+  if (FB && fbOn && jobId) FTFB.jobTrails(jobId).then(n => { renderPeers(); if ($('dTracks').open) renderTracks(); const b = renderPeers(); if (b.length && trView === jobId) map.fitBounds(L.latLngBounds(b), { padding: [30, 30] }) }).catch(() => {});
   if (jobId) { trView = jobId; drawDay(null) }
   const b = renderPeers();
   if (jobId && b.length) { follow = false; map.fitBounds(L.latLngBounds(b), { padding: [30, 30] }) }
@@ -1570,17 +1606,18 @@ $('trAllOff').addEventListener('click', () => { for (const id of [me.id, ...Obje
 $('trClose').addEventListener('click', () => $('dTracks').close());
 $('trChipF').addEventListener('click', () => openTracks(trView));
 $('trChipX').addEventListener('click', () => { trView = null; renderPeers(); drawDay(live, false) });
-$('tTracks').addEventListener('click', () => { $('dTeam').close(); if (!filt) { filt = 7; save(K.filt, filt) } openTracks(null) });
+$('tTracks').addEventListener('click', () => { $('dTeam').close(); if (!filt) { filt = 7; save(K.filt, filt); fbScope() } openTracks(null) });
 function renderTeam() {
-  const on = !!team, conn = client?.connected;
+  const on = !!team, conn = teamOnline();
   const n = Object.values(peers).filter(p => p.t && Date.now() - p.t < 180000).length;
   $('teamBtn').textContent = on ? (conn ? `Team · ${n + 1}` : 'Team …') : 'Team';
   $('tOff').hidden = on; $('tOn').hidden = !on;
   if (!on) return;
   $('link').value = teamLink();
-  $('oLink').value = `${location.origin}${location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/')}buero.html#team=${team.room}.${team.key}`;
+  $('oLink').value = `${location.origin}${location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/')}buero.html#${FB ? 'fb=' + fbTid : `team=${team.room}.${team.key}`}`;
+  fbTeamUi();
   $('tOffice').hidden = !isLeader(); notifUi();
-  $('tState').textContent = conn ? 'Verbunden. Schick den Link an deine Kollegen – sie öffnen ihn im Handy-Browser.' : 'Verbinde …';
+  if (!FB) $('tState').textContent = conn ? 'Verbunden. Schick den Link an deine Kollegen – sie öffnen ihn im Handy-Browser.' : 'Verbinde …';
   $('fDays').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === filt));
   const list = Object.entries(peers).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
   $('tPeers').innerHTML = `<li><span class="t"><span class="sw" style="background:${colorOf(me.id)}"></span>${esc(me.name || 'Ich')} (du)</span><span class="s">${cur() ? ACTS[cur().a].n : 'keine Tätigkeit'} · ${!gpsOn() ? 'GPS-Spur aus – du bist unsichtbar' : pos ? 'Standort wird geteilt' : 'noch kein GPS'}</span></li>` +
@@ -1588,7 +1625,7 @@ function renderTeam() {
       <span class="s">${p.t ? esc(ago(p.t)) : 'nur Spur'}${p.act ? ' · ' + esc(ACTS[p.act]?.n || '') : ''}${p.job ? ' · ' + esc(p.job) : ''}${p.hid ? ' · GPS aus' : ''}</span>
       <span class="a"><button data-peer="${esc(id)}" data-do="show">Zeigen</button><button data-peer="${esc(id)}" data-do="hide">${hidden[id] ? 'Spur an' : 'Spur aus'}</button></span></li>`).join('');
 }
-$('fDays').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.d; save(K.filt, filt); renderPeers() });
+$('fDays').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.d; save(K.filt, filt); fbScope(); renderPeers() });
 $('tPeers').addEventListener('click', e => {
   const b = e.target.closest('button[data-peer]'); const id = b?.dataset.peer, p = id && peers[id];
   if (!p) return;
@@ -1602,7 +1639,7 @@ $('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tF
 $('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me) });
 $('tFirma').addEventListener('change', () => putObj({ id: 'cfg', type: 'cfg', firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
 $('tClose').addEventListener('click', () => $('dTeam').close());
-$('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); teamPos(true); renderTeam() });
+$('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); if (FB && fbOn && me.name) FTFB.setMember(fbTid, me.id, { name: me.name }).catch(() => {}); teamPos(true); renderTeam() });
 $('tNew').addEventListener('click', () => {
   me.name = $('tName').value.trim(); save(K.me, me);
   if (!me.name) { $('tName').focus(); $('tName').placeholder = 'Bitte zuerst deinen Namen eintragen'; return }
@@ -1616,8 +1653,8 @@ $('tCopy').addEventListener('click', async () => {
   catch { $('link').select(); $('tCopy').textContent = 'Markiert – bitte kopieren' }
   setTimeout(() => $('tCopy').textContent = 'Link kopieren', 2500);
 });
-$('tLeave').addEventListener('click', () => { teamLeave(); $('dTeam').close() });
-window.addEventListener('hashchange', () => { const t = parseHash(); if (t && (!team || t.room !== team.room)) teamJoin(t) });
+$('tLeave').addEventListener('click', () => { if (FB) { FTFB.logout().then(() => location.reload()); return } teamLeave(); $('dTeam').close() });
+window.addEventListener('hashchange', () => { if (FB) { if (/fb=/.test(location.hash)) location.reload(); return } const t = parseHash(); if (t && (!team || t.room !== team.room)) teamJoin(t) });
 setInterval(renderPeers, 30000);
 
 // ---------- Export ----------
@@ -1780,6 +1817,108 @@ $('lDays').addEventListener('click', e => {
 });
 
 
+// ---------- Firebase (feste Datenbank, Anmeldung, Rollen) ----------
+var FB = window.FT_FIREBASE || null, fbTid = null, fbOn = false, fbMeUnsub = null, fbMemUnsub = null, fbMembers = {}, fbTeamName = '', fbSinceT = null, fbFlushT = null, lgMode = 'login';
+const teamOnline = () => FB ? fbOn : !!client?.connected;
+function fbScope() { if (FB && fbOn) FTFB.trailScope(filt ? midnight(filt - 1) : 0) }
+function showLogin(state, err) {
+  const u = FB && window.FTFB ? FTFB.user() : null;
+  $('lgFields').hidden = !!u; $('lgTeam').hidden = !(u && state === 'noteam'); $('lgOutW').hidden = !u;
+  $('lgNameW').hidden = lgMode !== 'register';
+  $('lgTitle').textContent = !u ? (lgMode === 'register' ? 'Konto anlegen' : 'Anmelden') : state === 'wait' ? 'Warte auf Freigabe' : 'Team';
+  $('lgGo').textContent = lgMode === 'register' ? 'Konto anlegen' : 'Anmelden';
+  $('lgSwitch').textContent = lgMode === 'register' ? 'Ich habe ein Konto' : 'Neues Konto';
+  $('lgInfo').textContent = !u ? 'Melde dich mit deiner E-Mail an. Neu hier? Öffne den Einladungs-Link deines Chefs und tippe auf „Neues Konto“.'
+    : state === 'wait' ? `Angemeldet als ${u.email}. Dein Chef muss dich noch freigeben (Team → Mitarbeiter und Rollen). Diese Seite aktualisiert sich dann von selbst.`
+    : state === 'removed' ? 'Du bist nicht (mehr) in diesem Team. Bitte den Chef um einen neuen Einladungs-Link.'
+    : `Angemeldet als ${u.email}. Öffne den Einladungs-Link deines Chefs – oder gründe als Chef ein neues Team.`;
+  $('lgErr').textContent = err || '';
+  if (!$('lgMyName').value) $('lgMyName').value = me.name || '';
+  if (!$('dLogin').open) $('dLogin').showModal();
+}
+$('dLogin').addEventListener('cancel', e => e.preventDefault());
+$('lgSwitch').addEventListener('click', () => { lgMode = lgMode === 'register' ? 'login' : 'register'; showLogin('out') });
+$('lgForm').addEventListener('submit', async e => {
+  e.preventDefault(); const m = $('lgMail').value.trim(), pw = $('lgPw').value;
+  if (lgMode === 'register' && !$('lgName').value.trim()) { $('lgErr').textContent = 'Bitte deinen Namen eintragen.'; return }
+  $('lgGo').disabled = true; $('lgErr').textContent = '';
+  try { if (lgMode === 'register') { me.name = $('lgName').value.trim(); save(K.me, me); await FTFB.register(m, pw) } else await FTFB.login(m, pw) }
+  catch (err) { $('lgErr').textContent = FTFB.errMsg(err) }
+  $('lgGo').disabled = false;
+});
+$('lgReset').addEventListener('click', async () => {
+  const m = $('lgMail').value.trim(); if (!m) { $('lgErr').textContent = 'Bitte zuerst deine E-Mail eintragen.'; return }
+  try { await FTFB.reset(m); $('lgErr').textContent = 'E-Mail zum Zurücksetzen wurde geschickt.' } catch (err) { $('lgErr').textContent = FTFB.errMsg(err) }
+});
+$('lgOut').addEventListener('click', () => FTFB.logout().then(() => location.reload()));
+$('lgCreate').addEventListener('click', async () => {
+  const tn = $('lgTName').value.trim(), mn = $('lgMyName').value.trim();
+  if (!tn || !mn) { $('lgErr').textContent = 'Bitte Team-Namen und deinen Namen eintragen.'; return }
+  try { me.name = mn; save(K.me, me); const t = await FTFB.createTeam(tn, '', mn); save('gpstrack.fbteam', t); location.hash = 'fb=' + t; location.reload() }
+  catch (err) { $('lgErr').textContent = FTFB.errMsg(err) }
+});
+async function fbBoot() {
+  try { await loadScript('vendor/ftfb.js'); FTFB.init(FB) } catch { note('Die Datenbank-Verbindung konnte nicht geladen werden (keine Internetverbindung?).', true); return }
+  FTFB.onAuth(async u => {
+    if (!u) { fbStop(); showLogin('out'); return }
+    const h = location.hash.match(/fb=([A-Za-z0-9]{10,})/);
+    fbTid = h?.[1] || load('gpstrack.fbteam', null);
+    if (!fbTid) { showLogin('noteam'); return }
+    let role = null;
+    try { role = await FTFB.joinTeam(fbTid, me.name || u.email.split('@')[0]) } catch {}
+    if (!role) { save('gpstrack.fbteam', null); fbTid = null; showLogin('noteam', 'Dieses Team gibt es nicht oder der Link ist falsch.'); return }
+    save('gpstrack.fbteam', fbTid);
+    if (h) history.replaceState(null, '', location.pathname + location.search);
+    fbMeUnsub?.(); fbMeUnsub = FTFB.watchMe(fbTid, m => fbMe(u, m));
+  });
+}
+function fbStop() { if (fbOn && window.FTFB) FTFB.stop(); fbOn = false; team = null; fbMemUnsub?.(); fbMemUnsub = null }
+function fbMe(u, m) {
+  if (!m) { fbStop(); showLogin('removed'); return }
+  if (m.role === 'neu') { fbStop(); showLogin('wait'); return }
+  const restart = !fbOn || me.role !== m.role;
+  if (me.id !== u.uid) { me.oldId = me.oldId || me.id; me.id = u.uid }
+  me.name = m.name || me.name; me.role = m.role; save(K.me, me);
+  if ($('dLogin').open) $('dLogin').close();
+  if (restart) fbGo(); else renderTeam();
+}
+function fbFlush() { fbFlushT = null; save(K.objs, objs); renderObjs(); renderJob(true); if (fbSinceT) save('gpstrack.fbsince.' + fbTid, fbSinceT) }
+function fbGo() {
+  fbStop(); team = { fb: fbTid }; fbOn = true;
+  const since = load('gpstrack.fbsince.' + fbTid, 0);
+  FTFB.start(fbTid, {
+    onObj: o => { putObj(o, true, true); if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
+    onPos: (id, d) => onMsg(['pos', id], d),
+    onTrail: (id, day, n, d) => onMsg(['trail', id, day, n], d),
+    onErr: m => note('Datenbank: ' + m, true)
+  }, { since: since ? since - 86400000 : 0, leader: isLeader(), trailFrom: filt ? midnight(filt - 1) : 0 });
+  FTFB.watchTeam(fbTid, t => { fbTeamName = t?.name || ''; renderTeam() });
+  if (isLeader()) fbMemUnsub = FTFB.watchMembers(fbTid, m => { fbMembers = m; renderTeam() });
+  syncTags(); if (live) pubTag(live);
+  teamPos(true); teamTrail(true, true); renderTeam(); renderObjs(); renderJob(true);
+}
+const ROLES = { neu: 'neu – wartet auf Freigabe', fahrer: 'Fahrer / Mitarbeiter', leiter: 'Kolonnenführer / Admin' };
+function fbTeamUi() {
+  $('tFb').hidden = !FB; $('tRole').disabled = !!FB; $('tNew').hidden = !!FB;
+  if (!FB) return;
+  $('tLeave').textContent = 'Abmelden';
+  $('tState').textContent = `${fbTeamName ? 'Team „' + fbTeamName + '“ · ' : ''}angemeldet als ${FTFB.user()?.email || ''} · ${ROLES[me.role] || me.role}. ${fbOn ? 'Verbunden.' : 'Verbinde …'} Einladungs-Link an neue Mitarbeiter schicken:`;
+  $('tRole').value = me.role === 'leiter' ? 'leiter' : 'fahrer';
+  const lead = isLeader(), ms = Object.entries(fbMembers).sort((a, b) => (a[1].role === 'neu' ? 0 : 1) - (b[1].role === 'neu' ? 0 : 1) || (a[1].name || '').localeCompare(b[1].name || '', 'de'));
+  $('tMembers').parentElement.querySelector('.info').hidden = !lead;
+  $('tMembers').innerHTML = !lead ? '<li class="empty">Rollen vergibt der Kolonnenführer.</li>' : ms.map(([id, m]) => `<li><span class="t">${m.role === 'neu' ? '<span class="mine" style="background:#e0262f">neu</span> ' : ''}${esc(m.name || '?')}${id === me.id ? ' (du)' : ''}</span>
+    <span class="s">${esc(m.email || '')}</span><span class="a">${id === me.id ? '' : `<select data-m="${esc(id)}" style="margin:0;min-height:44px;width:auto">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.role === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select><button data-rm="${esc(id)}">Entfernen</button>`}</span></li>`).join('');
+  $('tMigW').hidden = !lead || !!load('gpstrack.fbmig.' + fbTid, false) || !Object.values(objs).some(o => !['tag', 'korr'].includes(o.type) && o.byId !== me.id);
+}
+$('tMembers').addEventListener('change', e => { const s = e.target.closest('select[data-m]'); if (s) FTFB.setMember(fbTid, s.dataset.m, { role: s.value }).catch(err => note(FTFB.errMsg(err), true)) });
+$('tMembers').addEventListener('click', e => { const b = e.target.closest('button[data-rm]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } FTFB.removeMember(fbTid, b.dataset.rm).catch(err => note(FTFB.errMsg(err), true)) });
+$('tMigrate').addEventListener('click', async () => {
+  const list = Object.values(objs).filter(o => !['tag', 'korr'].includes(o.type));
+  $('tMigrate').disabled = true; $('tMigrate').textContent = `Lade ${list.length} Einträge hoch …`;
+  await Promise.all(list.map(o => FTFB.pub('obj/' + o.id, o)));
+  save('gpstrack.fbmig.' + fbTid, true); $('tMigW').hidden = true; note(`${list.length} Einträge (Aufträge, Flächen, Maschinen, Einsätze, Berichte) ins neue System übernommen.`);
+});
+
 // ---------- Große Karte (Handy) ----------
 const small = () => matchMedia('(max-width: 900px)').matches;
 var bigAuto = false;
@@ -1899,9 +2038,12 @@ renderObjs(); renderJob(true);
 if (live) { drawDay(live, true); keepAwake(); note('Laufender Arbeitstag wiederhergestellt.') }
 render();
 syncTags(); if (live) pubTag(live); checkNews();
-const t0 = parseHash(); if (t0) teamJoin(t0); else renderTeam();
-if (t0 && !me.role) { me.role = 'fahrer'; save(K.me, me) }
-if (t0 && !me.name) { $('tName').value = ''; $('dTeam').showModal() }
+if (FB) fbBoot();
+else {
+  const t0 = parseHash(); if (t0) teamJoin(t0); else renderTeam();
+  if (t0 && !me.role) { me.role = 'fahrer'; save(K.me, me) }
+  if (t0 && !me.name) { $('tName').value = ''; $('dTeam').showModal() }
+}
 }
 </script>
 </body>
