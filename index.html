@@ -710,7 +710,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 15';
+const APP_VER = '18.12.2026 / 16';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1459,11 +1459,15 @@ function repData(jobId) {
   const rows = einsOf(jobId).map(e => { const o = ov[e.id] || {}; return {
     id: e.id, date: e.start, who: e.by || '?', machine: o.machine ?? e.machine ?? '',
     arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null,
-    liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: e.start, to: e.end, pause: e.pause || 0 } });
+    liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: o.from ?? e.start, to: o.to ?? e.end, pause: o.pause ?? (e.pause || 0), timeEdited: o.from != null || o.to != null || o.pause != null } });
   return { rows: rows.concat((r.extra || []).map(x => ({ ...x, extra: true }))), note: r.note || '', sign: r.sign || null, nr: r.nr || null };
 }
+// Beginn–Ende als Text; Datum beim Ende nur, wenn es ein anderer Tag ist
+function spanTxt(r) { const d = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }); return `${d(r.from)} ${hm(r.from)} – ${new Date(r.to).toDateString() !== new Date(r.from).toDateString() ? d(r.to) + ' ' : ''}${hm(r.to)}` }
+const toDTL = t => { if (!t) return ''; const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}` };
+const fromDTL = v => { const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t };
 // Gestempelte Zeit eines Einsatzes: Beginn bis Ende (abzüglich Pause); nachgetragene Zeilen: Arbeit + Fahrt
-function stH(r) { if (r.st != null && r.st !== '') return +r.st; if (r.from && r.to && !r.extra) return Math.max(0, +((r.to - r.from - (r.pause || 0)) / 3600000).toFixed(2)); const h = (+r.arbeit || 0) + (+r.fahrt || 0); return h || null }
+function stH(r) { if (r.st != null && r.st !== '') return +r.st; if (r.from && r.to && r.to > r.from) return Math.max(0, +((r.to - r.from - (r.pause || 0)) / 3600000).toFixed(2)); const h = (+r.arbeit || 0) + (+r.fahrt || 0); return h || null }
 function totals(rows) {
   const t = { arbeit: 0, fahrt: 0, mh: 0, liter: 0, st: 0, who: {}, mach: {} };
   for (const r of rows) {
@@ -1479,7 +1483,12 @@ function rowCard(r) {
   return `<div class="rep" data-id="${esc(r.id)}" data-extra="${r.extra ? 1 : ''}">
     ${r.extra
       ? `<div class="two"><div><label>Mitarbeiter</label><input class="f-who" value="${esc(r.who || '')}" maxlength="40"></div><div><label>Maschine</label><input class="f-machine" value="${esc(r.machine || '')}" maxlength="60"></div></div>`
-      : `<b>${esc(r.who)}${r.machine ? ' · ' + esc(r.machine) : ''}</b><span class="s">${esc(dDate(r.from))}, ${hm(r.from)}–${hm(r.to)}</span>`}
+      : `<b>${esc(r.who)}${r.machine ? ' · ' + esc(r.machine) : ''}</b><span class="s">${esc(dDate(r.from))}${r.timeEdited ? ' · Zeit nachbearbeitet' : ''}</span>`}
+    <div class="two">
+      <div><label>Beginn</label><input class="f-from" type="datetime-local" value="${toDTL(r.from)}"></div>
+      <div><label>Ende</label><input class="f-to" type="datetime-local" value="${toDTL(r.to)}"></div>
+    </div>
+    <div class="two"><div><label>Pause Min.</label><input class="f-pause" inputmode="numeric" maxlength="4" value="${r.pause ? Math.round(r.pause / 60000) : ''}"></div><div class="f-st" style="align-self:end;padding-bottom:16px;font-weight:600"></div></div>
     <div class="three">
       <div><label>Arbeit h</label><input class="f-arbeit" inputmode="decimal" value="${v(r.arbeit)}"></div>
       <div><label>Fahrt h</label><input class="f-fahrt" inputmode="decimal" value="${v(r.fahrt)}"></div>
@@ -1496,12 +1505,14 @@ function rowCard(r) {
 function readRows() {
   return [...$('aRows').querySelectorAll('.rep')].map(el => {
     const g = c => el.querySelector('.f-' + c)?.value.trim() ?? '';
-    return { id: el.dataset.id, extra: !!el.dataset.extra, who: g('who'), machine: g('machine'), arbeit: num(g('arbeit')) ?? 0, fahrt: num(g('fahrt')) ?? 0, mh: num(g('mh')), liter: num(g('liter')), ort: g('ort'), text: g('text') };
+    const from = fromDTL(g('from')), to = fromDTL(g('to')), pm = num(g('pause'));
+    return { id: el.dataset.id, el, extra: !!el.dataset.extra, from, to, pause: pm > 0 ? Math.round(pm) * 60000 : 0, who: g('who'), machine: g('machine'), arbeit: num(g('arbeit')) ?? 0, fahrt: num(g('fahrt')) ?? 0, mh: num(g('mh')), liter: num(g('liter')), ort: g('ort'), text: g('text') };
   });
 }
 function renderSum(rows) {
   const t = totals(rows);
-  $('aSum').innerHTML = [[h2(t.arbeit), 'Arbeit h'], [h2(t.fahrt), 'Fahrt h'], [h2(t.mh), 'Masch.-Std.'], [de(t.liter, 0), 'Diesel l']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+  for (const r of rows) { const c = r.el?.querySelector('.f-st'); if (c) c.textContent = r.from && r.to && r.to > r.from ? `= ${h2(stH(r))} h gestempelt` : r.from && r.to ? 'Ende vor Beginn!' : '' }
+  $('aSum').innerHTML = [[h2(t.st), 'Gestempelt h'], [h2(t.arbeit), 'Arbeit h'], [h2(t.fahrt), 'Fahrt h'], [h2(t.mh), 'Masch.-Std.'], [de(t.liter, 0), 'Diesel l']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
 }
 function openRep(jobId) {
   repJob = jobId;
@@ -1511,7 +1522,7 @@ function openRep(jobId) {
     `. ${d.rows.filter(r => !r.extra).length} Einsätze von ${new Set(d.rows.map(r => r.who)).size} Mitarbeitern. Du kannst alle Werte anpassen.`;
   $('aRows').innerHTML = d.rows.map(rowCard).join('') || '<p class="info">Zu diesem Auftrag gibt es noch keine beendeten Einsätze.</p>';
   $('aNote').value = d.note; $('aErr').textContent = '';
-  renderSum(d.rows);
+  renderSum(d.rows.length ? readRows() : []);
   $('dJobRep').showModal();
 }
 $('aRows').addEventListener('input', () => renderSum(readRows()));
@@ -1526,19 +1537,24 @@ function saveRep(sign) {
   const r = { id: 'rep_' + repJob, type: 'rep', job: repJob, rows: {}, extra: [], note: $('aNote').value.trim(), sign: sign || null,
     nr: old?.nr || `AB-${new Date().toLocaleDateString('sv').replace(/-/g, '')}-${repJob.slice(0, 4).toUpperCase()}`, by: me.name || 'Ich', byId: me.id, t: now };
   for (const x of rows) {
-    if (x.extra) { if (x.who || x.text || x.arbeit || x.mh) r.extra.push({ id: x.id, date: now, from: now, to: now, who: x.who, machine: x.machine, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text }) }
-    else r.rows[x.id] = { machine: x.machine || undefined, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text };
+    if (x.extra) { if (x.who || x.text || x.arbeit || x.mh) r.extra.push({ id: x.id, date: x.from || now, from: x.from || now, to: x.to || null, pause: x.pause, who: x.who, machine: x.machine, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text }) }
+    else { const e = objs[x.id], o = old?.rows?.[x.id] || {};   // Beginn/Ende/Pause nur speichern, wenn geändert (oder schon früher geändert)
+      const tf = x.from && (o.from != null || x.from !== Math.floor((e?.start || 0) / 60000) * 60000) ? x.from : undefined, tt = x.to && (o.to != null || x.to !== Math.floor((e?.end || 0) / 60000) * 60000) ? x.to : undefined, tp = o.pause != null || x.pause !== Math.round((e?.pause || 0) / 60000) * 60000 ? x.pause : undefined;
+      r.rows[x.id] = { from: tf, to: tt, pause: tp, machine: x.machine || undefined, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text } }
   }
   putObj(r);
   if (sign) putObj({ ...j, done: true, by: me.name || 'Ich', byId: me.id, t: now + 1 });
   return r;
 }
 $('aClose').addEventListener('click', () => $('dJobRep').close());
-$('aSave').addEventListener('click', () => { saveRep(null); $('aErr').textContent = ''; note('Auftragsbericht gespeichert. Das Team sieht die Änderungen.'); $('dJobRep').close() });
-$('aView').addEventListener('click', () => { saveRep(null); $('dJobRep').close(); showDoc(repJob) });
+// Beginn/Ende prüfen, bevor gespeichert oder unterschrieben wird
+function repTimesBad() { const r = readRows().find(x => !x.extra && (!x.from || !x.to || x.to <= x.from) || x.extra && x.from && x.to && x.to <= x.from); if (!r) return false; $('aErr').textContent = 'Bitte Beginn und Ende prüfen: Das Ende muss nach dem Beginn liegen.'; r.el.classList.add('err'); r.el.scrollIntoView({ block: 'center' }); return true }
+$('aSave').addEventListener('click', () => { if (repTimesBad()) return; saveRep(null); $('aErr').textContent = ''; note('Auftragsbericht gespeichert. Das Team sieht die Änderungen.'); $('dJobRep').close() });
+$('aView').addEventListener('click', () => { if (repTimesBad()) return; saveRep(null); $('dJobRep').close(); showDoc(repJob) });
 $('aSign').addEventListener('click', () => {
   const rows = readRows();
   if (!rows.length) { $('aErr').textContent = 'Es gibt noch nichts zu unterschreiben.'; return }
+  if (repTimesBad()) return;
   saveRep(null); $('dJobRep').close();
   $('gDoc').innerHTML = docHtml(repJob); $('gName').value = ''; $('gErr').textContent = '';
   $('dSign').showModal(); padReset();
@@ -1647,8 +1663,8 @@ function docHtml(jobId) {
     ${ds.length ? `<tr><th>Zeitraum</th><td>${esc(new Date(from).toLocaleDateString('de-DE'))}${new Date(to).toDateString() !== new Date(from).toDateString() ? ' – ' + esc(new Date(to).toLocaleDateString('de-DE')) : ''}</td></tr>` : ''}
   </table>
   <table>
-    <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Gestempelt</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
-    <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to ? esc(hm(r.from) + '–' + hm(r.to)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' : '–'}</td><td>${esc(r.machine || '–')}</td>
+    <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Beginn – Ende</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
+    <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to && r.to > r.from ? esc(spanTxt(r)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') + (r.timeEdited ? '<br><small>Zeit nachbearbeitet</small>' : '') : '–'}</td><td>${esc(r.machine || '–')}</td>
       <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2">Summe</td><td><b>${n2(t.st)} h</b></td><td></td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>

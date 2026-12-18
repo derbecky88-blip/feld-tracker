@@ -386,7 +386,17 @@ body.mapBig #drawBtns button{min-height:44px}
 <dialog id="dDoc">
   <div class="dh"><h2>Auftragsbericht</h2><button id="dcClose">Schließen</button></div>
   <div class="db"><div class="scroll" id="dcView"></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="dcPrint">Drucken / PDF</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcPaid"></button></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="dcPrint">Drucken / PDF</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcTimes">Zeiten bearbeiten</button><button id="dcPaid"></button></div>
+  </div>
+</dialog>
+
+<dialog id="dTimes">
+  <div class="dh"><h2>Beginn und Ende bearbeiten</h2><button id="tmClose">Abbrechen</button></div>
+  <div class="db">
+    <p class="muted" id="tmInfo">Vor der Unterschrift kannst du hier Beginn, Ende und Pause jedes Mitarbeiters korrigieren. Die Änderung steht im Bericht als „Zeit nachbearbeitet“.</p>
+    <div class="scroll"><table><thead><tr><th>Mitarbeiter</th><th>Beginn</th><th>Ende</th><th>Pause Min.</th><th class="n">Stunden</th></tr></thead><tbody id="tmRows"></tbody></table></div>
+    <p class="err" id="tmErr" style="color:var(--red);font-weight:600"></p>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="tmSave">Speichern</button></div>
   </div>
 </dialog>
 
@@ -491,11 +501,15 @@ function repData(jobId) {
   const rows = einsOf(jobId).map(e => { const o = ov[e.id] || {}; return {
     id: e.id, date: e.start, who: e.by || '?', machine: o.machine ?? e.machine ?? '',
     arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null,
-    liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: e.start, to: e.end, pause: e.pause || 0 } });
+    liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: o.from ?? e.start, to: o.to ?? e.end, pause: o.pause ?? (e.pause || 0), timeEdited: o.from != null || o.to != null || o.pause != null } });
   return { rows: rows.concat((r.extra || []).map(x => ({ ...x, extra: true }))), note: r.note || '', sign: r.sign || null, nr: r.nr || null };
 }
+// Beginn–Ende als Text; Datum beim Ende nur, wenn es ein anderer Tag ist
+function spanTxt(r) { const d = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }); return `${d(r.from)} ${hm(r.from)} – ${new Date(r.to).toDateString() !== new Date(r.from).toDateString() ? d(r.to) + ' ' : ''}${hm(r.to)}` }
+const toDTL = t => { if (!t) return ''; const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}` };
+const fromDTL = v => { const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t };
 // Gestempelte Zeit eines Einsatzes: Beginn bis Ende (abzüglich Pause); nachgetragene Zeilen: Arbeit + Fahrt
-function stH(r) { if (r.st != null && r.st !== '') return +r.st; if (r.from && r.to && !r.extra) return Math.max(0, +((r.to - r.from - (r.pause || 0)) / 3600000).toFixed(2)); const h = (+r.arbeit || 0) + (+r.fahrt || 0); return h || null }
+function stH(r) { if (r.st != null && r.st !== '') return +r.st; if (r.from && r.to && r.to > r.from) return Math.max(0, +((r.to - r.from - (r.pause || 0)) / 3600000).toFixed(2)); const h = (+r.arbeit || 0) + (+r.fahrt || 0); return h || null }
 function totals(rows) {
   const t = { arbeit: 0, fahrt: 0, mh: 0, liter: 0, st: 0, who: {}, mach: {} };
   for (const r of rows) {
@@ -578,8 +592,8 @@ function docHtml(jobId) {
     ${ds.length ? `<tr><th>Zeitraum</th><td>${esc(new Date(from).toLocaleDateString('de-DE'))}${new Date(to).toDateString() !== new Date(from).toDateString() ? ' – ' + esc(new Date(to).toLocaleDateString('de-DE')) : ''}</td></tr>` : ''}
   </table>
   <table>
-    <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Gestempelt</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
-    <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to ? esc(hm(r.from) + '–' + hm(r.to)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' : '–'}</td><td>${esc(r.machine || '–')}</td>
+    <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Beginn – Ende</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
+    <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to && r.to > r.from ? esc(spanTxt(r)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') + (r.timeEdited ? '<br><small>Zeit nachbearbeitet</small>' : '') : '–'}</td><td>${esc(r.machine || '–')}</td>
       <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2">Summe</td><td><b>${n2(t.st)} h</b></td><td></td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>
@@ -1005,9 +1019,35 @@ $('billRows').addEventListener('click', e => { const b = e.target.closest('butto
 
 // Bericht ansehen / drucken
 let docJob = null;
+// Beginn/Ende/Pause je Einsatz vor der Unterschrift nachbearbeiten (wird im Bericht als Korrektur gespeichert)
+function openTimes() {
+  const d = repData(docJob); if (d.sign) return;
+  $('tmRows').innerHTML = d.rows.filter(r => !r.extra).map(r => `<tr data-id="${esc(r.id)}"><td><b>${esc(r.who)}</b>${r.machine ? '<br><small>' + esc(r.machine) + '</small>' : ''}</td>
+    <td><input type="datetime-local" class="tf" value="${toDTL(r.from)}"></td><td><input type="datetime-local" class="tt" value="${toDTL(r.to)}"></td>
+    <td><input class="tp" inputmode="numeric" maxlength="4" style="width:80px" value="${r.pause ? Math.round(r.pause / 60000) : ''}"></td><td class="n th"></td></tr>`).join('');
+  tmCalc(); $('tmErr').textContent = ''; $('dTimes').showModal();
+}
+function tmCalc() { $('tmRows').querySelectorAll('tr').forEach(tr => { const f = fromDTL(tr.querySelector('.tf').value), t = fromDTL(tr.querySelector('.tt').value), p = (parseFloat(tr.querySelector('.tp').value) || 0) * 60000;
+  tr.querySelector('.th').textContent = f && t && t > f ? de(Math.max(0, (t - f - p) / 3600000), 2) + ' h' : 'prüfen' }) }
+$('dcTimes').addEventListener('click', openTimes);
+$('tmClose').addEventListener('click', () => $('dTimes').close());
+$('tmRows').addEventListener('input', tmCalc);
+$('tmSave').addEventListener('click', () => {
+  const old = repOf(docJob); if (old?.sign) { $('tmErr').textContent = 'Der Bericht ist schon unterschrieben.'; return }
+  const rows = { ...(old?.rows || {}) }; let bad = false;
+  $('tmRows').querySelectorAll('tr').forEach(tr => { const id = tr.dataset.id, e = objs[id], f = fromDTL(tr.querySelector('.tf').value), t = fromDTL(tr.querySelector('.tt').value), pm = parseFloat(tr.querySelector('.tp').value) || 0;
+    if (!f || !t || t <= f || pm < 0) { bad = true; tr.style.outline = '2px solid var(--red)'; return } tr.style.outline = '';
+    const o = { ...(rows[id] || {}) }, min = x => Math.floor((x || 0) / 60000) * 60000;
+    if (o.from != null || f !== min(e?.start)) o.from = f; if (o.to != null || t !== min(e?.end)) o.to = t; if (o.pause != null || pm * 60000 !== Math.round((e?.pause || 0) / 60000) * 60000) o.pause = Math.round(pm) * 60000;
+    rows[id] = o });
+  if (bad) { $('tmErr').textContent = 'Bitte Beginn und Ende prüfen: Das Ende muss nach dem Beginn liegen.'; return }
+  putObj({ ...(old || { id: 'rep_' + docJob, type: 'rep', job: docJob, extra: [], note: '', sign: null, nr: `AB-${new Date().toLocaleDateString('sv').replace(/-/g, '')}-${docJob.slice(0, 4).toUpperCase()}` }), rows, by: me.name, byId: me.id, t: Date.now() });
+  $('dTimes').close(); showDoc(docJob); note('Zeiten im Auftragsbericht gespeichert. Die App zeigt sie vor der Unterschrift an.');
+});
 function showDoc(jobId) {
   docJob = jobId; $('dcView').innerHTML = docHtml(jobId);
   const j = objs[jobId], r = repOf(jobId);
+  $('dcTimes').hidden = !!r?.sign || !einsOf(jobId).length;
   $('dcPaid').hidden = !r?.sign; $('dcPaid').textContent = j.billed ? 'Als nicht abgerechnet markieren' : 'Als abgerechnet markieren';
   if (!$('dDoc').open) $('dDoc').showModal();
 }
