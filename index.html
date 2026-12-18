@@ -698,7 +698,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 9';
+const APP_VER = '18.12.2026 / 10';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1528,12 +1528,12 @@ const FR_U = ['kg', 't', 'l', 'm³', 'Sack', 'Stück'];
 function frEditor(box, list) {
   const draw = () => { box.querySelector('.frl').innerHTML = list.length ? list.map((q, i) => `<li><span>${esc(q.text)} <small>(${esc(FR_T[q.typ] || q.typ)}${q.einheit ? ', ' + esc(q.einheit) : ''})</small></span><button type="button" data-rm="${i}">Entfernen</button></li>`).join('') : '<li class="frx0">Keine zusätzlichen Abfragen.</li>' };
   box.innerHTML = `<ul class="frl"></ul><div class="frn"><select class="frt" aria-label="Art der Abfrage">${Object.entries(FR_T).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="frq" maxlength="60" placeholder="Frage, z.B. Streumittel" aria-label="Frage"><input class="fre" maxlength="10" placeholder="Einheit, z.B. kg" aria-label="Einheit"><button type="button" class="fra">+ Abfragepunkt</button></div>
-    <button type="button" class="frs">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button>`;
+    <button type="button" class="frs" data-p="Streumittel|kg">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button> <button type="button" class="frs" data-p="Siliermittel|l">+ Siliermittel (von uns geliefert / vom Kunden gestellt)</button>`;
   const unitUi = () => { box.querySelector('.fre').hidden = !['material', 'zahl'].includes(box.querySelector('.frt').value) };
   box.querySelector('.frt').onchange = unitUi; unitUi();
   box.onclick = e => {
     const rm = e.target.closest('[data-rm]'); if (rm) { list.splice(+rm.dataset.rm, 1); draw(); return }
-    if (e.target.closest('.frs')) { if (!list.some(q => q.typ === 'material' && /streu/i.test(q.text))) list.push({ id: rid(6), typ: 'material', text: 'Streumittel', einheit: 'kg' }); draw(); return }
+    const ps = e.target.closest('.frs'); if (ps) { const [text, einheit] = ps.dataset.p.split('|'); if (!list.some(q => q.typ === 'material' && q.text === text)) list.push({ id: rid(6), typ: 'material', text, einheit }); draw(); return }
     if (e.target.closest('.fra')) {
       const typ = box.querySelector('.frt').value, text = box.querySelector('.frq').value.trim(), einheit = box.querySelector('.fre').value.trim();
       if (!text) { box.querySelector('.frq').focus(); box.querySelector('.frq').placeholder = 'Bitte die Frage eintragen'; return }

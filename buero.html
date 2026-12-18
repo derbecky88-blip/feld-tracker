@@ -43,7 +43,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min
 .vx.d{width:12px;height:12px;margin:4px;border-width:2px;cursor:crosshair}
 aside{display:flex;flex-direction:column;min-height:0}
 nav.tabs{display:flex;gap:2px;padding:8px 12px 0;background:var(--zone);border-bottom:1px solid var(--line);overflow-x:auto}
-nav.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;min-height:42px;padding:0 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button{flex:none;border:0;border-radius:8px 8px 0 0;background:transparent;min-height:42px;padding:0 14px;font-weight:600;color:var(--muted);white-space:nowrap}
 nav.tabs button.on{background:var(--bg);color:var(--ink);box-shadow:inset 0 3px 0 var(--cobalt)}
 .pane{flex:1;overflow:auto;padding:16px 18px}
 .pane[hidden]{display:none}
@@ -116,6 +116,8 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 .doc small{color:#555}
 #printDoc{display:none}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt;min-width:0}@page{margin:14mm}}
+header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
+@media(max-width:700px){header{padding:8px 12px;gap:8px}h1{font-size:20px}main{grid-template-rows:34vh auto!important}.kpis div{padding:6px 10px}.kpis b{font-size:19px}.kpis span{font-size:12px}#mapW{min-height:220px}.pane table{display:block;overflow-x:auto;white-space:nowrap}.pane .bar{flex-wrap:wrap}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:50vh auto}#mapW{border-right:0;border-bottom:1px solid var(--line)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.form{grid-template-columns:1fr}}
 </style>
 </head>
@@ -123,6 +125,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 <header>
   <h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
   <span class="sp"></span>
+  <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button>
   <span class="chip" id="conn">nicht verbunden</span>
   <button id="settingsBtn" style="background:rgba(255,255,255,.18);color:#fff;border:0">Einstellungen</button>
 </header>
@@ -217,7 +220,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
       <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Auftrag</th><th>Maschine</th><th>Zeit</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead><tbody id="einsRows"></tbody><tfoot id="einsFoot"></tfoot></table></div>
     </div>
     <div class="pane" id="p-mach" hidden>
-      <div class="bar"><label>Neue Maschine<input id="machNew" placeholder="Name / Kennzeichen" maxlength="60"></label><button class="pri" id="machAdd">Hinzufügen</button></div>
+      <div class="bar"><button class="pri" id="machAdd">+ Neue Maschine</button><span class="muted">Name, Arbeitsbreite und Abfragepunkte (z.B. Streumittel, Siliermittel)</span></div>
       <table><thead><tr><th>Maschine</th><th class="n">Einsätze</th><th class="n">Masch.-Std. gesamt</th><th class="n">Diesel l</th><th>Arbeitsbreite m</th><th></th></tr></thead><tbody id="machRows"></tbody></table>
     </div>
     <div class="pane" id="p-areas" hidden>
@@ -291,10 +294,14 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 </dialog>
 
 <dialog id="dMachQ">
-  <div class="dh"><h2 id="mqTitle">Abfragen zur Maschine</h2><button id="mqClose">Abbrechen</button></div>
+  <div class="dh"><h2 id="mqTitle">Neue Maschine</h2><button id="mqClose">Abbrechen</button></div>
   <div class="db">
-    <p class="muted">Diese Fragen kommen bei jedem Einsatz mit dieser Maschine beim Beenden – egal in welchem Auftrag. Beispiel Salzstreuer: „Streumittel“ (von uns geliefert mit Menge oder vom Kunden gestellt).</p>
+    <label for="mqName" style="display:block">Name / Kennzeichen *</label><input id="mqName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Fendt 724, Salzstreuer, Feldhäcksler">
+    <label for="mqBreite" style="display:block;margin-top:10px">Arbeitsbreite in m (für die Abdeckung auf der Fläche)</label><input id="mqBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3" style="max-width:160px">
+    <h3 style="margin:16px 0 4px">Abfragepunkte beim Einsatz-Ende</h3>
+    <p class="muted" style="margin-top:0">Kommen bei jedem Einsatz mit dieser Maschine – egal in welchem Auftrag. Beispiel Salzstreuer: Streumittel, Feldhäcksler: Siliermittel (von uns geliefert mit Menge oder vom Kunden gestellt).</p>
     <div id="mqFragen"></div>
+    <p class="err" id="mqErr" style="color:var(--red);font-weight:600"></p>
     <div class="bar" style="margin-top:12px"><button class="pri" id="mqSave">Speichern</button></div>
   </div>
 </dialog>
@@ -458,12 +465,12 @@ const FR_U = ['kg', 't', 'l', 'm³', 'Sack', 'Stück'];
 function frEditor(box, list) {
   const draw = () => { box.querySelector('.frl').innerHTML = list.length ? list.map((q, i) => `<li><span>${esc(q.text)} <small>(${esc(FR_T[q.typ] || q.typ)}${q.einheit ? ', ' + esc(q.einheit) : ''})</small></span><button type="button" data-rm="${i}">Entfernen</button></li>`).join('') : '<li class="frx0">Keine zusätzlichen Abfragen.</li>' };
   box.innerHTML = `<ul class="frl"></ul><div class="frn"><select class="frt" aria-label="Art der Abfrage">${Object.entries(FR_T).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="frq" maxlength="60" placeholder="Frage, z.B. Streumittel" aria-label="Frage"><input class="fre" maxlength="10" placeholder="Einheit, z.B. kg" aria-label="Einheit"><button type="button" class="fra">+ Abfragepunkt</button></div>
-    <button type="button" class="frs">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button>`;
+    <button type="button" class="frs" data-p="Streumittel|kg">+ Streumittel (von uns geliefert / vom Kunden gestellt)</button> <button type="button" class="frs" data-p="Siliermittel|l">+ Siliermittel (von uns geliefert / vom Kunden gestellt)</button>`;
   const unitUi = () => { box.querySelector('.fre').hidden = !['material', 'zahl'].includes(box.querySelector('.frt').value) };
   box.querySelector('.frt').onchange = unitUi; unitUi();
   box.onclick = e => {
     const rm = e.target.closest('[data-rm]'); if (rm) { list.splice(+rm.dataset.rm, 1); draw(); return }
-    if (e.target.closest('.frs')) { if (!list.some(q => q.typ === 'material' && /streu/i.test(q.text))) list.push({ id: rid(6), typ: 'material', text: 'Streumittel', einheit: 'kg' }); draw(); return }
+    const ps = e.target.closest('.frs'); if (ps) { const [text, einheit] = ps.dataset.p.split('|'); if (!list.some(q => q.typ === 'material' && q.text === text)) list.push({ id: rid(6), typ: 'material', text, einheit }); draw(); return }
     if (e.target.closest('.fra')) {
       const typ = box.querySelector('.frt').value, text = box.querySelector('.frq').value.trim(), einheit = box.querySelector('.fre').value.trim();
       if (!text) { box.querySelector('.frq').focus(); box.querySelector('.frq').placeholder = 'Bitte die Frage eintragen'; return }
@@ -1083,19 +1090,35 @@ function renderMach() {
   $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => (e.machines || [e.machine]).includes(m.name));
     return `<tr><td><b>${esc(m.name)}</b></td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, e) => s + (e.mh || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
-    <td><button data-m="fr" data-id="${esc(m.id)}">Abfragen${m.fragen?.length ? ' (' + m.fragen.length + ')' : ''}</button> <button data-m="ren" data-id="${esc(m.id)}">Umbenennen</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
+    <td><button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
 }
-$('machAdd').addEventListener('click', () => { const n = $('machNew').value.trim(); if (!n) return; putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() }); $('machNew').value = '' });
+let mqM = null, mqFr = [];
+function openMach(m) {
+  mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
+  $('mqTitle').textContent = m ? 'Maschine bearbeiten' : 'Neue Maschine';
+  $('mqName').value = m?.name || ''; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
+  frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); if (!m) $('mqName').focus();
+}
+$('machAdd').addEventListener('click', () => openMach(null));
+$('hNewMach').addEventListener('click', () => { $('tabs').querySelector('[data-t=mach]').click(); openMach(null) });
+$('hNewKunde').addEventListener('click', () => { $('tabs').querySelector('[data-t=kunden]').click(); openKunde('') });
+$('hNewJob').addEventListener('click', () => { $('tabs').querySelector('[data-t=jobs]').click(); $('newJob').click() });
 $('machRows').addEventListener('change', e => { const i = e.target.closest('input[data-w]'); const m = i && objs[i.dataset.w]; if (!m) return;
   const v = i.value.trim() ? parseFloat(i.value.replace(',', '.')) : null;
   if (v !== null && !(v > 0 && v <= 60)) { note('Bitte eine Arbeitsbreite zwischen 0 und 60 m eintragen.', true); i.value = m.breite ? String(m.breite).replace('.', ',') : ''; return }
   putObj({ ...m, breite: v, by: me.name, byId: me.id, t: Date.now() }); note(`Arbeitsbreite von ${m.name}: ${v ? String(v).replace('.', ',') + ' m' : 'keine'}. Die Fahrer bekommen sie beim nächsten Start vorgeschlagen.`) });
-let mqM = null, mqFr = [];
 $('mqClose').addEventListener('click', () => $('dMachQ').close());
-$('mqSave').addEventListener('click', () => { const m = objs[mqM]; if (m) { putObj({ ...m, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() }); note(`Abfragen für ${m.name} gespeichert (${mqFr.length}). Sie kommen beim nächsten Einsatz-Ende mit dieser Maschine.`) } $('dMachQ').close() });
+$('mqSave').addEventListener('click', () => {
+  const m = mqM && objs[mqM], name = $('mqName').value.trim(), bt = $('mqBreite').value.trim(), breite = bt ? parseFloat(bt.replace(',', '.')) : null;
+  if (!name) { $('mqErr').textContent = 'Bitte einen Namen eintragen.'; $('mqName').focus(); return }
+  if (alive().some(o => o.type === 'machine' && o.id !== mqM && o.name.toLowerCase() === name.toLowerCase())) { $('mqErr').textContent = `Die Maschine „${name}“ gibt es schon.`; return }
+  if (breite !== null && !(breite > 0 && breite <= 60)) { $('mqErr').textContent = 'Arbeitsbreite bitte zwischen 0 und 60 m.'; return }
+  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close();
+});
 $('machRows').addEventListener('click', e => {
-  const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (!m) return; mqM = m.id; mqFr = (m.fragen || []).map(q => ({ ...q })); $('mqTitle').textContent = 'Abfragen: ' + m.name; frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); return }
+  const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (m) openMach(m); return }
   const b = e.target.closest('button[data-m]'); const m = b && objs[b.dataset.id]; if (!m) return;
   if (b.dataset.m === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: m.id, type: 'machine', deleted: true, by: me.name, byId: me.id, t: Date.now() }) }
   if (b.dataset.m === 'ren') {
