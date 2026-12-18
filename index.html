@@ -301,8 +301,12 @@ table.h tfoot td{font-weight:700}
   <div class="dh"><h2>Feierabend</h2><button id="endClose">Abbrechen</button></div>
   <form class="db" id="endForm" novalidate>
     <p class="info" id="endSum"></p>
-    <h3>Tätigkeitsnachweis</h3>
+    <h3>Tagesbericht (Pflicht)</h3>
+    <p class="info">Deine Aufträge von heute sind schon eingetragen. Trag alles ein, was du sonst gemacht hast.</p>
     <div id="endJobs"></div>
+    <h3>Sonstige Tätigkeiten</h3>
+    <div id="endActs"></div>
+    <div class="btns" style="margin-bottom:14px"><button type="button" id="actAdd">+ Tätigkeit (Wartung, Reparatur, Sonstiges)</button></div>
     <div id="endExtra"></div>
     <div class="btns" style="margin-bottom:14px"><button type="button" id="endAdd">+ Auftrag nachtragen</button></div>
     <label for="endNote">Bemerkung (Material, Mengen, Probleme …)</label>
@@ -1238,17 +1242,42 @@ function openEnd() {
   $('endJobs').innerHTML = es.map(e => `<div class="rep"><b>${esc(e.jobName)}${e.kunde ? ' · ' + esc(e.kunde) : ''}</b>
       <span class="s">${esc([e.machine, `${hm(e.start)}–${hm(e.end)}`, `Arbeit ${fmtHM(e.arbeit)} h`, `Fahrt ${fmtHM(e.fahrt)} h`, e.mh ? `${de(e.mh, 2)} Masch.-Std.` : '', e.diesel?.ja ? `${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''].filter(Boolean).join(' · '))}</span>
       <span style="white-space:pre-wrap">${esc(e.text)}</span></div>`).join('') +
-    (none.arbeit + none.fahrt > 0 ? `<div class="rep"><b>Ohne Auftrag</b><span class="s">Arbeit ${fmtHM(none.arbeit)} h · Fahrt ${fmtHM(none.fahrt)} h</span>
-      <label for="rj_none">Was hast du ohne Auftrag gemacht?</label><textarea id="rj_none" maxlength="2000"></textarea></div>` : '') ||
-    '<p class="info">Heute wurde keine Arbeitszeit erfasst.</p>';
-  if ($('rj_none')) $('rj_none').value = draft.none || '';
+    (none.arbeit + none.fahrt > 0 ? `<div class="rep"><b>Zeit ohne Auftrag</b><span class="s">Arbeit ${fmtHM(none.arbeit)} h · Fahrt ${fmtHM(none.fahrt)} h – bitte unten bei „Sonstige Tätigkeiten“ eintragen, was du gemacht hast.</span></div>` : '') ||
+    '<p class="info">Heute war kein Auftrag dabei – bitte unten eintragen, was du gemacht hast.</p>';
+  endNoneMs = none.arbeit + none.fahrt;
+  $('endActs').innerHTML = ''; (draft.acts?.length ? draft.acts : (!es.length || endNoneMs > 0) ? [{}] : []).forEach(actRow);
   $('endExtra').innerHTML = ''; (draft.extra || []).forEach(extraRow);
   $('endNote').value = draft.note || ''; $('endErr').textContent = '';
   $('dEnd').showModal();
 }
+let endNoneMs = 0;
+const ACT_CATS = ['Maschinenwartung', 'Reparatur', 'Werkstatt / Hof', 'Sonstiges'];
+function actRow(v = {}) {
+  const div = document.createElement('div');
+  div.className = 'rep a';
+  div.innerHTML = `<label>Was?</label><div class="seg ac">${ACT_CATS.map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="am" hidden><label>Welche Maschine?</label><select class="amach"></select><input class="amx" maxlength="60" placeholder="Name der Maschine" hidden autocomplete="off"></div>
+    <label>Stunden (optional, z.B. 1,5)</label><input class="ah" inputmode="decimal" maxlength="6" autocomplete="off">
+    <label class="atl">Beschreibung</label><textarea class="at" maxlength="2000" placeholder="z.B. Ölwechsel, Messer getauscht, Halle aufgeräumt …"></textarea>
+    <div class="btns" style="margin-top:8px"><button type="button" class="adel">Entfernen</button></div>`;
+  div.querySelector('.amach').innerHTML = '<option value="">– Maschine wählen –</option>' + machines().map(m => `<option>${esc(m.name)}</option>`).join('') + '<option value="+">Andere …</option>';
+  const setCat = c => { div.dataset.cat = c || ''; div.querySelectorAll('.ac button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); div.querySelector('.am').hidden = !/Wartung|Reparatur/.test(c || '');
+    div.querySelector('.atl').textContent = c === 'Maschinenwartung' ? 'Beschreibung (optional)' : 'Beschreibung (Pflicht)' };
+  div.querySelector('.ac').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setCat(b.dataset.c); $('endForm').dispatchEvent(new Event('input')) } });
+  div.querySelector('.amach').addEventListener('change', () => { div.querySelector('.amx').hidden = div.querySelector('.amach').value !== '+' });
+  setCat(v.cat); div.querySelector('.ah').value = v.h || ''; div.querySelector('.at').value = v.text || '';
+  if (v.machine) { const sel = div.querySelector('.amach'); if ([...sel.options].some(o => o.value === v.machine)) sel.value = v.machine; else { sel.value = '+'; div.querySelector('.amx').hidden = false; div.querySelector('.amx').value = v.machine } }
+  $('endActs').appendChild(div);
+}
+function readActs() {
+  return [...$('endActs').querySelectorAll('.rep.a')].map(r => { const m = r.querySelector('.amach').value;
+    return { cat: r.dataset.cat || '', machine: /Wartung|Reparatur/.test(r.dataset.cat || '') ? (m === '+' ? r.querySelector('.amx').value.trim() : m) : '', h: r.querySelector('.ah').value.trim(), text: r.querySelector('.at').value.trim() } });
+}
+$('actAdd').addEventListener('click', () => { actRow(); $('endActs').lastElementChild.scrollIntoView({ block: 'center' }) });
+$('endActs').addEventListener('click', e => { if (e.target.closest('.adel')) { e.target.closest('.rep').remove(); $('endForm').dispatchEvent(new Event('input')) } });
 function readEnd() {
   const extra = [...$('endExtra').querySelectorAll('.rep')].map(r => ({ name: r.querySelector('.xn').value.trim(), h: r.querySelector('.xh').value.trim(), text: r.querySelector('.xt').value.trim() }));
-  return { none: $('rj_none')?.value.trim() || '', extra, note: $('endNote').value.trim() };
+  return { acts: readActs(), extra, note: $('endNote').value.trim() };
 }
 $('endForm').addEventListener('input', () => { if (live) save(DRAFT, { day: live.id, ...readEnd() }) });
 $('endAdd').addEventListener('click', () => { extraRow(); $('endExtra').lastElementChild.querySelector('input').focus() });
@@ -1266,9 +1295,20 @@ $('endForm').addEventListener('submit', e => {
     extra.push({ name: x.name, h, text: x.text });
   });
   if (bad) { $('endErr').textContent = 'Bitte bei nachgetragenen Aufträgen Auftrag, Stunden und Tätigkeit ausfüllen.'; bad.scrollIntoView({ block: 'center' }); return }
+  const acts = [];
+  $('endActs').querySelectorAll('.rep.a').forEach((r, i) => {
+    r.classList.remove('err');
+    const x = v.acts[i]; if (!x.cat && !x.text && !x.h) return;
+    const h = x.h ? num(x.h) : null, needM = /Wartung|Reparatur/.test(x.cat);
+    if (!x.cat || (needM && !x.machine) || (x.cat !== 'Maschinenwartung' && x.text.length < 3) || (x.h && !(h > 0 && h < 24))) { r.classList.add('err'); bad = bad || r; return }
+    acts.push({ cat: x.cat, machine: x.machine, h, text: x.text });
+  });
+  if (bad) { $('endErr').textContent = 'Bitte bei jeder Tätigkeit auswählen, was es war, bei Wartung/Reparatur die Maschine wählen und eine Beschreibung eintragen.'; bad.scrollIntoView({ block: 'center' }); return }
+  if (!acts.length && !extra.length && (endNoneMs > 0 || !myEins(live).length)) { $('endErr').textContent = endNoneMs > 0 ? 'Du hattest heute Zeit ohne Auftrag – bitte mindestens eine Tätigkeit eintragen.' : 'Bitte den Tagesbericht ausfüllen: mindestens eine Tätigkeit eintragen.'; if (!$('endActs').children.length) actRow(); $('endActs').lastElementChild.scrollIntoView({ block: 'center' }); return }
   const now = Date.now(), c = cur(); if (c) c.e = now;
   live.end = now; live.dist = dayDist(live); live.by = me.name || '';
-  live.report = { eins: myEins(live).map(e => e.id), none: v.none, extra, note: v.note };
+  const actTxt = a => `${a.cat}${a.machine ? ' ' + a.machine : ''}${a.h ? ' (' + de(a.h, 2) + ' h)' : ''}${a.text ? ': ' + a.text : ''}`;
+  live.report = { eins: myEins(live).map(e => e.id), acts, none: acts.map(actTxt).join('; '), extra, note: v.note };
   pubTag(live); save(K.objs, objs);
   teamTrail(true);
   days.unshift(live); save(K.days, days); save(DRAFT, null);
@@ -1287,7 +1327,9 @@ function repText(d) {
     lines.push(`• ${e.jobName}${e.kunde ? ' (' + e.kunde + ')' : ''}${e.machine ? ', ' + e.machine : ''}: ${hm(e.start)}–${hm(e.end)}, Arbeit ${fmtHM(e.arbeit)} h, Fahrt ${fmtHM(e.fahrt)} h${e.mh ? `, ${de(e.mh, 2)} Masch.-Std.` : ''}${e.diesel?.ja ? `, ${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''}`);
     if (e.text) lines.push('  ' + e.text.replace(/\n/g, '\n  '));
   }
-  if (none.arbeit + none.fahrt > 0) { lines.push(`• Ohne Auftrag: Arbeit ${fmtHM(none.arbeit)} h, Fahrt ${fmtHM(none.fahrt)} h`); if (r.none) lines.push('  ' + r.none.replace(/\n/g, '\n  ')) }
+  if (none.arbeit + none.fahrt > 0) lines.push(`• Ohne Auftrag: Arbeit ${fmtHM(none.arbeit)} h, Fahrt ${fmtHM(none.fahrt)} h`);
+  if (r.acts) for (const a of r.acts) { lines.push(`• ${a.cat}${a.machine ? ': ' + a.machine : ''}${a.h ? `, ${de(a.h, 2)} h` : ''}`); if (a.text) lines.push('  ' + a.text.replace(/\n/g, '\n  ')) }
+  else if (r.none) lines.push('  ' + r.none.replace(/\n/g, '\n  '));
   for (const x of r.extra || []) lines.push(`• Nachgetragen: ${x.name}, ${de(x.h, 2)} h`, '  ' + x.text.replace(/\n/g, '\n  '));
   if (r.note) lines.push('', 'Bemerkung: ' + r.note);
   return lines.join('\n');
@@ -1602,6 +1644,7 @@ function csv(list) {
         s.a === 'pause' ? '' : x ? (fx ? x.text : '') : (d.report?.none || ''), first ? (d.report?.note || '') : '']);
       first = false;
     }
+    for (const a of d.report?.acts || []) rows.push([day, who, a.cat, '', '', a.machine || '', '', '', a.h ? fmtHM(a.h * 3600000) : '', a.h ? de(a.h, 2) : '', '', '', '', '', a.text, '']);
     for (const x of d.report?.extra || []) rows.push([day, who, 'Nachgetragen', x.name, '', '', '', '', fmtHM(x.h * 3600000), de(x.h, 2), '', '', '', '', x.text, '']);
   }
   return '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
@@ -1759,7 +1802,7 @@ const tagId = d => 'tag_' + me.id + '_' + d.id;
 function tagOf(d) {
   const x = sums(d);
   return { id: tagId(d), type: 'tag', day: d.id, start: d.start, end: d.end || null, arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause,
-    segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), note: d.report?.note || '', extra: d.report?.extra || [], km: +(dayDist(d) / 1000).toFixed(1),
+    segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), note: d.report?.note || '', extra: d.report?.extra || [], acts: d.report?.acts || [], jobs: (d.report?.eins || []).map(id => objs[id]?.jobName).filter(Boolean), km: +(dayDist(d) / 1000).toFixed(1),
     by: me.name || '', byId: me.id, t: Date.now() };
 }
 function pubTag(d) { if (d) putObj(tagOf(d), false, true) }
