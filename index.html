@@ -98,6 +98,13 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .three label,.two label{font-size:13px}
 .seg button.on[data-v=nein]{background:#4a5170;border-color:#4a5170}
 .err-t{color:var(--red);font-weight:600}
+.m3{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.m3 input:first-child{border-width:2px}
+.m3 input:disabled{opacity:.45}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:15px;margin:0 0 12px}
+.ck input{width:24px;height:24px;margin:0}
+.bk .two input{margin-bottom:4px}
+.bk .ck{margin:4px 0 0}
 #gPad{width:100%;height:190px;border:2px dashed #9aa4c8;border-radius:10px;background:#fff;touch-action:none;display:block;margin-bottom:8px}
 .sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .sum div{background:var(--zone);border-radius:10px;padding:8px 10px}
@@ -238,10 +245,16 @@ table.h tfoot td{font-weight:700}
       <div id="jTeam" class="chk"></div>
       <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
       <div id="jAreas" class="chk"></div>
+      <label for="jTaet">Tätigkeit(en) – werden beim Start zur Auswahl angeboten</label>
+      <input id="jTaet" maxlength="120" placeholder="z.B. Räumen, Streuen" autocomplete="off">
+      <label>Maschinen (Maschine 1 ist Pflicht)</label>
+      <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
+      <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label>
       <label for="jResp">Verantwortlich (holt die Unterschrift des Kunden ein)</label>
       <input id="jResp" maxlength="40" autocomplete="off">
       <label for="jNote">Notiz zum Auftrag</label>
       <textarea id="jNote" maxlength="1000"></textarea>
+      <p class="info err-t" id="jErr"></p>
       <button type="submit" class="pri">Anlegen und starten</button>
     </form>
     <h3>Abgeschlossene Aufträge</h3>
@@ -253,13 +266,17 @@ table.h tfoot td{font-weight:700}
   <div class="dh"><h2>Einsatz starten</h2><button id="sClose">Abbrechen</button></div>
   <form class="db" id="sForm" novalidate>
     <p class="info" id="sInfo"></p>
-    <label for="sMach">Welche Maschine fährst du?</label>
-    <select id="sMach"></select>
-    <div id="sNewWrap" hidden>
-      <label for="sMachNew">Neue Maschine (Name / Kennzeichen)</label>
-      <input id="sMachNew" maxlength="60" placeholder="z.B. Fendt 724 / ROW-AB 123" autocomplete="off">
-    </div>
-    <label for="sBh">Betriebsstunden-Zähler jetzt (optional)</label>
+    <label for="sField">Auf welcher Fläche startest du?</label>
+    <select id="sField"></select>
+    <label>Tätigkeit</label>
+    <div class="seg" id="sTaet"></div>
+    <input id="sTaetX" maxlength="60" placeholder="Was machst du? z.B. Salz nachfüllen" hidden autocomplete="off">
+    <label>Welche Maschinen? (Maschine 1 ist Pflicht)</label>
+    <div class="m3" id="sMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
+      <label class="ck"><input type="checkbox" id="sNoM"> Ohne Maschine tätig</label>
+    <label for="sBreite">Arbeitsbreite in Metern (optional – zeigt die bearbeitete Fläche und die Abdeckung)</label>
+    <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
+    <label for="sBh">Betriebsstunden-Zähler Maschine 1 jetzt (optional)</label>
     <input id="sBh" inputmode="decimal" maxlength="9" placeholder="z.B. 4512,5" autocomplete="off">
     <p class="info err-t" id="sErr"></p>
     <button type="submit" class="pri" style="width:100%">Einsatz starten</button>
@@ -277,6 +294,11 @@ table.h tfoot td{font-weight:700}
       </div>
       <label for="cMhV">Maschinenstunden (Pflicht)</label>
       <input id="cMhV" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="wird aus den Zählern berechnet">
+    </div>
+    <div id="cBookW">
+      <label>Auf die Flächen buchen (Stunden und bearbeitete Fläche)</label>
+      <p class="info">Aus dem GPS vorausgefüllt – bitte prüfen und bei Bedarf ändern.</p>
+      <div id="cBook"></div>
     </div>
     <label for="cText">Was hast du gemacht? (Pflicht)</label>
     <textarea id="cText" maxlength="2000"></textarea>
@@ -361,6 +383,20 @@ table.h tfoot td{font-weight:700}
     <p class="info" style="margin-top:8px">Am Handy: „Drucken“ → als Drucker „Als PDF speichern“ wählen. Die PDF kannst du dann per WhatsApp oder E-Mail verschicken.</p>
   </div>
 </dialog>
+<dialog id="dFStart">
+  <div class="dh"><h2>Arbeit auf Fläche starten</h2><button id="fsClose">Abbrechen</button></div>
+  <form class="db" id="fsForm" novalidate>
+    <p class="info" id="fsInfo"></p>
+    <label>Tätigkeit</label>
+    <div class="seg" id="fsTaet"></div>
+    <input id="fsTaetX" maxlength="60" placeholder="Was machst du?" hidden autocomplete="off">
+    <label for="fsBreite">Arbeitsbreite in Metern (optional)</label>
+    <input id="fsBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
+    <p class="info err-t" id="fsErr"></p>
+    <button type="submit" class="pri" style="width:100%">Arbeit starten</button>
+  </form>
+</dialog>
+
 <dialog id="dFields">
   <div class="dh"><h2 id="fTitle">Flächen</h2><button id="fClose">Schließen</button></div>
   <div class="db">
@@ -379,7 +415,7 @@ table.h tfoot td{font-weight:700}
   </div>
 </dialog>
 <div id="printDoc"></div>
-<datalist id="jobNames"></datalist><datalist id="kundenList"></datalist>
+<datalist id="jobNames"></datalist><datalist id="machList"></datalist><datalist id="kundenList"></datalist>
 
 <dialog id="dHours">
   <div class="dh"><h2>Meine Stunden</h2><button id="hClose">Schließen</button></div>
@@ -545,8 +581,57 @@ let follow = true, firstFix = true;
 map.on('dragstart', () => follow = false);
 
 // Spur eines Arbeitstags, je Tätigkeit eingefärbt
+// Arbeitsbreite: bearbeiteter Streifen in echter Breite (eigene Ebene, halbtransparent, Überlappungen werden nicht dunkler)
+map.createPane('cov'); map.getPane('cov').style.zIndex = 390; map.getPane('cov').style.opacity = .45; map.getPane('cov').style.pointerEvents = 'none';
+const covLayer = L.layerGroup().addTo(map);
+let drawnDay = null;
+const mPerPx = lat => 40075016.686 * Math.cos(rad(lat)) / 2 ** (map.getZoom() + 8);
+map.on('zoomend', () => { if (drawnDay) drawCov(drawnDay) });
+function drawCov(day) {
+  covLayer.clearLayers(); if (!day) return;
+  for (const s of day.segs) if (s.a === 'arbeit' && s.w && s.pts.length > 1) {
+    const px = s.w / mPerPx(s.pts[0][0]);
+    if (px < 2) continue;   // zu weit herausgezoomt
+    L.polyline(s.pts.map(p => [p[0], p[1]]), { pane: 'cov', color: '#13b05c', weight: px, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(covLayer);
+  }
+}
+// Abdeckung einer Fläche durch die Arbeitsstreifen (Rasterprüfung, ca. 4000 Zellen)
+function coverage(area, segs) {
+  const c = area.c, k = Math.cos(rad(c[0][0])), xy = p => [p[1] * 111320 * k, p[0] * 110540];
+  const P = c.map(xy), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const step = Math.max(.5, Math.sqrt(areaOf(c) / 4000)), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
+  if (nx * ny > 40000) return null;
+  const inPoly = (x, y) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins } return ins };
+  const cell = new Uint8Array(nx * ny); let tot = 0;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (inPoly(x0 + (i + .5) * step, y0 + (j + .5) * step)) { cell[i * ny + j] = 1; tot++ }
+  if (!tot) return null;
+  let hit = 0;
+  for (const s of segs) {
+    const r = s.w / 2, Q = s.pts.map(xy);
+    for (let n = 1; n < Q.length; n++) {
+      const [ax, ay] = Q[n - 1], [bx, by] = Q[n], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / step)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx) + r - x0) / step));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, by) - r - y0) / step)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by) + r - y0) / step));
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        if (cell[i * ny + j] !== 1) continue;
+        const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+        if ((x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2 <= r * r) { cell[i * ny + j] = 2; hit++ }
+      }
+    }
+  }
+  return hit / tot;
+}
+const covSegs = (day, fieldId) => (day?.segs || []).filter(s => s.a === 'arbeit' && s.w && s.pts.length > 1 && (s.f === fieldId || s.pts.some(p => pip(p, objs[fieldId].c))));
+let covCache = { t: 0, key: '', v: null };
+function covNow() {
+  const f = live?.field, a = f && objs[f]; if (!a || !live.eins?.breite) return null;
+  const key = f + '|' + live.segs.length + '|' + (cur()?.pts.length || 0);
+  if (key !== covCache.key && Date.now() - covCache.t > 8000) covCache = { t: Date.now(), key, v: coverage(a, covSegs(live, f)) };
+  return covCache.v;
+}
 function drawDay(day, fit) {
-  trackLayer.clearLayers();
+  trackLayer.clearLayers(); drawnDay = trView ? null : day; drawCov(drawnDay);
   if (!day || trView) return;
   const col = colorOf(me.id), all = [];
   for (const s of day.segs) {
@@ -751,13 +836,31 @@ function maybeUnknown(inside) {
   lastUnknownAsk = Date.now();
   ask('unknown', 'Du arbeitest auf einer Fläche, die noch nicht angelegt ist. Fläche erkennen und anlegen?', [['pDetect', 'Fläche erkennen', 'pri'], ['pNo', 'Nein']], {});
 }
-function startField(id) {
+function startField(id, taet) {
   if (!live?.eins) return;
-  live.field = id;
-  if (cur()?.a !== 'arbeit' || cur().f !== id) newSeg('arbeit');
+  live.field = id; if (taet) { live.taet = taet; live.eins.taet = taet }
+  if (cur()?.a !== 'arbeit' || cur().f !== id || (cur().k || null) !== (live.taet || null) || (cur().w || null) !== (live.eins.breite || null)) newSeg('arbeit');
   dayChanged(); renderObjs();
-  note(`Arbeit auf „${objs[id]?.name || 'Fläche'}“ gestartet.`);
+  note(`Arbeit auf „${objs[id]?.name || 'Fläche'}“ gestartet${live.taet ? ': ' + live.taet : ''}.`);
 }
+let fsField = null;
+function openFieldStart(id) {
+  if (!live?.eins) return;
+  const j = objs[live.eins.job], a = objs[id], as = jobAreas(j); fsField = id;
+  $('fsInfo').textContent = `Fläche ${as.findIndex(x => x.id === id) + 1}/${as.length}: „${a?.name || 'Fläche'}“ · ${a ? fmtArea(areaOf(a.c)) : ''} · ${j?.name || ''}`;
+  taetSet('fs', taetList(j), live.taet); $('fsErr').textContent = ''; $('fsBreite').value = live.eins.breite ? deN(live.eins.breite, 2) : '';
+  $('dFStart').showModal();
+}
+$('fsClose').addEventListener('click', () => $('dFStart').close());
+$('fsForm').addEventListener('submit', e => {
+  e.preventDefault(); const t = taetRead('fs');
+  if (!t) { $('fsErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
+  const br = num($('fsBreite').value);
+  if ($('fsBreite').value.trim() && !(br > 0 && br <= 60)) { $('fsErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen – oder leer lassen.'; return }
+  const bChanged = (br || null) !== (live.eins.breite || null); live.eins.breite = br || null;
+  if (bChanged && cur()?.a === 'arbeit' && cur().f === fsField) newSeg('arbeit');
+  $('dFStart').close(); startField(fsField, t);
+});
 $('addPt').addEventListener('click', () => { endMode(); mode = 'point'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
 $('addArea').addEventListener('click', () => { endMode(); mode = 'area'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
 function newPoint(ll) { endMode(); openEdit({ id: rid(12), type: 'point', c: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: '', note: '' }, true) }
@@ -783,7 +886,7 @@ $('barBtns').addEventListener('click', e => {
   if (a === 'shCancel') endMode();
   const pr = prompt;
   if (a === 'pNo') clearPrompt();
-  if (a === 'pStart') { clearPrompt(); startField(pr.id) }
+  if (a === 'pStart') { clearPrompt(); openFieldStart(pr.id) }
   if (a === 'pLeave') { clearPrompt(); switchAct('fahrt') }
   if (a === 'pJob') { clearPrompt(); openStart(pr.job, pr.id) }
   if (a === 'pDetect') { clearPrompt(); detectField(pos) }
@@ -843,7 +946,7 @@ function newSeg(a) {
   if (c) c.e = now;
   const g = gpsOn();
   const start = a !== 'pause' && g && pos && now - pos[2] < 30000 ? [[pos[0], pos[1], now, pos[3]]] : [];
-  live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, g, pts: start });
+  live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' ? live.eins.breite || null : null, g, pts: start });
 }
 function ensureDay() { if (!live) { const now = Date.now(); live = { id: now, start: now, segs: [], job: null } } }
 function dayChanged() { save(K.live, live); pubTag(live); save(K.objs, objs); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
@@ -865,6 +968,40 @@ const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId
 const repOf = jobId => { const r = objs['rep_' + jobId]; return r && !r.deleted ? r : null };
 const firma = () => objs.cfg?.firma || '';
 function fieldSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') r[s.f] = (r[s.f] || 0) + (s.e || now) - s.s; return r }
+const splitList = v => [...new Set(String(v || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))];
+const deN = (v, d) => (+v || 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false });
+const haOf = a => areaOf(a.c) / 10000, haTxt = ha => deN(ha, ha < 1 ? 3 : 2);
+// Gebuchte Stunden/ha je Fläche eines Auftrags (Buchung beim Beenden, sonst GPS-Zeit)
+function fieldBook(j, extraLive) {
+  const b = {}, add = (k, v) => { const x = b[k] || (b[k] = { h: 0, ha: 0, k: [] }); x.h += +v.h || 0; x.ha += +v.ha || 0; if (v.cov != null) x.cov = Math.max(x.cov || 0, v.cov); for (const t of splitList(v.k)) if (!x.k.includes(t)) x.k.push(t) };
+  for (const e of einsOf(j.id)) { if (e.book) for (const [k, v] of Object.entries(e.book)) add(k, v); else for (const [k, v] of Object.entries(e.fields || {})) add(k, { h: v / 3600000 }) }
+  if (extraLive) for (const [k, v] of Object.entries(extraLive)) add(k, { h: v / 3600000 });
+  return b;
+}
+// Maschinen: 3 Felder, Maschine 1 Pflicht oder "Ohne Maschine"
+function machSet(p, list, no) { const ins = $(p + 'Mach').querySelectorAll('input'); ins.forEach((i, n) => { i.value = list?.[n] || '' }); $(p + 'NoM').checked = !!no; machUi(p) }
+function machUi(p) { const no = $(p + 'NoM').checked; $(p + 'Mach').querySelectorAll('input').forEach(i => i.disabled = no) }
+function machRead(p) {
+  if ($(p + 'NoM').checked) return { no: true, list: [] };
+  const v = [...$(p + 'Mach').querySelectorAll('input')].map(i => i.value.trim());
+  if (!v[0]) return null;
+  return { no: false, list: [...new Set(v.filter(Boolean))] };
+}
+function machEnsure(list) {
+  const have = new Set(machines().map(m => m.name.toLowerCase()));
+  list.forEach((n, i) => { if (!have.has(n.toLowerCase())) { putObj({ id: rid(12), type: 'machine', name: n, by: me.name || 'Ich', byId: me.id, t: Date.now() + i }); have.add(n.toLowerCase()) } });
+}
+function fillMachList() { $('machList').innerHTML = machines().map(m => `<option value="${esc(m.name)}">`).join('') }
+// Tätigkeit wählen: hinterlegte Tätigkeiten des Auftrags oder "Sonstige"
+function taetList(j) { const l = splitList(j?.taet); return l.length ? l : [j?.name || 'Arbeit'] }
+function taetSet(p, list, cur) {
+  const sel = cur && !list.includes(cur) ? '+' : (cur || list[0]);
+  $(p + 'Taet').innerHTML = list.map(t => `<button type="button" data-v="${esc(t)}" class="${t === sel ? 'on' : ''}">${esc(t)}</button>`).join('') + `<button type="button" data-v="+" class="${sel === '+' ? 'on' : ''}">Sonstige …</button>`;
+  $(p + 'TaetX').hidden = sel !== '+'; $(p + 'TaetX').value = sel === '+' ? cur || '' : '';
+}
+function taetRead(p) { const b = $(p + 'Taet').querySelector('button.on'); if (!b) return ''; return b.dataset.v === '+' ? $(p + 'TaetX').value.trim() : b.dataset.v }
+['s', 'fs'].forEach(p => $(p + 'Taet').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; $(p + 'Taet').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $(p + 'TaetX').hidden = b.dataset.v !== '+'; if (b.dataset.v === '+') $(p + 'TaetX').focus() }));
+['j', 's'].forEach(p => $(p + 'NoM').addEventListener('change', () => machUi(p)));
 const areaTxt = j => { const as = jobAreas(j); if (!as.length) return ''; return as.length === 1 ? `${as[0].name || 'Fläche'} (${fmtArea(areaOf(as[0].c))})` : `${as.length} Flächen, ${fmtArea(as.reduce((s, a) => s + areaOf(a.c), 0))}` };
 function segSums(d, x) {   // Arbeit/Fahrt/km eines Einsatzes (x) bzw. ohne Einsatz (x = null)
   const r = { arbeit: 0, fahrt: 0, pause: 0, km: 0 }, now = Date.now();
@@ -876,7 +1013,7 @@ let jobHtml = '';
 function renderJob(force) {
   const j = live?.job && objs[live.job], e = live?.eins;
   const html = j
-    ? `<b>${esc(j.name)}</b>${esc([j.kunde, e?.machine, e ? 'seit ' + hm(e.start) : '', live.field ? `Fläche ${jobAreas(j).findIndex(a => a.id === live.field) + 1}/${jobAreas(j).length}: ${objs[live.field]?.name || ''}` : '', 'GPS-Spur an'].filter(Boolean).join(' · '))}`
+    ? `<b>${esc(j.name)}</b>${esc([j.kunde, e?.taet, e?.machine, e ? 'seit ' + hm(e.start) : '', live.field ? `Fläche ${jobAreas(j).findIndex(a => a.id === live.field) + 1}/${jobAreas(j).length}: ${objs[live.field]?.name || ''}` : '', e?.breite ? `Breite ${deN(e.breite, 2)} m` : '', (cv => cv != null ? `Abdeckung ${Math.round(cv * 100)} %` : '')(covNow()), 'GPS-Spur an'].filter(Boolean).join(' · '))}`
     : `<b>Kein Auftrag</b>GPS-Spur ohne Auftrag ${gpsFree ? 'an' : 'aus'}`;
   if (html === jobHtml && !force) return;
   jobHtml = html; $('jobTxt').innerHTML = html;
@@ -896,13 +1033,13 @@ function renderJobList() {
   const mine = o => (o.assigned || []).includes(me.id);
   const open = alive().filter(o => o.type === 'job' && !o.done).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done).slice(0, 30);
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
-    return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
+    return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('') : '<li class="empty">Noch keine.</li>';
-  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); $('jResp').value = me.name || '';
+  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set();
 function knownWorkers() {   // id -> Name (ohne Büro)
@@ -944,47 +1081,55 @@ $('jForm').addEventListener('submit', e => {
   if (!name) { $('jName').focus(); $('jName').placeholder = 'Bitte einen Namen eintragen'; return }
   const kunde = $('jKunde').value.trim();
   if (!kunde) { $('jKunde').focus(); $('jKunde').placeholder = 'Bitte den Kunden eintragen'; return }
+  const mm = machRead('j');
+  if (!mm) { $('jErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('jMach').querySelector('input').focus(); return }
+  machEnsure(mm.list);
   const w = knownWorkers(), assigned = [...jTeam];
   jSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name || 'Ich', byId: me.id, t: Date.now() - 1 - i }) });
-  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, taet: splitList($('jTaet').value).join(', '), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
   seen[o.id] = 1; save('gpstrack.seen', seen);
-  putObj(o); $('jForm').reset(); $('dJob').close(); openStart(o.id);
+  putObj(o); $('jForm').reset(); machUi('j'); $('dJob').close(); openStart(o.id);
 });
 
 // Einsatz starten
-let startJob = null, startFieldId = null;
+let startJob = null;
 function openStart(jobId, fieldId) {
   if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden.', true); return }
-  const j = objs[jobId]; startJob = jobId; startFieldId = fieldId || null;
-  $('sInfo').textContent = [j.name, j.kunde, fieldId ? 'Fläche: ' + (objs[fieldId]?.name || '') : areaTxt(j)].filter(Boolean).join(' · ');
-  $('sMach').innerHTML = '<option value="">– bitte wählen –</option>' + machines().map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') +
-    '<option value="-">Ohne Maschine (Handarbeit)</option><option value="+">+ Neue Maschine …</option>';
-  $('sMach').value = me.lastMach && (me.lastMach === '-' || objs[me.lastMach]) ? me.lastMach : '';
-  $('sNewWrap').hidden = true; $('sMachNew').value = ''; $('sBh').value = ''; $('sErr').textContent = '';
+  const j = objs[jobId]; startJob = jobId;
+  const as = jobAreas(j), def = fieldId || (as.length === 1 ? as[0].id : as.find(a => !j.fieldsDone?.[a.id])?.id) || '';
+  $('sInfo').textContent = [j.name, j.kunde, areaTxt(j)].filter(Boolean).join(' · ');
+  $('sField').innerHTML = (as.length ? '' : '<option value="">Keine Fläche im Auftrag</option>') + as.map((a, i) => `<option value="${esc(a.id)}">${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))})${j.fieldsDone?.[a.id] ? ' – erledigt' : ''}</option>`).join('') + (as.length ? '<option value="">Noch keine Fläche (erst Anfahrt)</option>' : '');
+  $('sField').value = def; $('sField').disabled = !as.length;
+  taetSet('s', taetList(j), me.lastTaet?.[jobId]);
+  fillMachList();
+  const jm = j.machines?.length || j.noMach ? j : null;
+  machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
+  $('sBh').value = ''; $('sErr').textContent = ''; sBreiteFill();
   $('dStart').showModal();
 }
-$('sMach').addEventListener('change', () => { $('sNewWrap').hidden = $('sMach').value !== '+'; if ($('sMach').value === '+') $('sMachNew').focus() });
 $('sClose').addEventListener('click', () => $('dStart').close());
+function sBreiteFill() { const m = $('sMach').querySelector('input').value.trim().toLowerCase(), b = m && me.lastBreite?.[m]; $('sBreite').value = b ? deN(b, 2) : '' }
+$('sMach').querySelector('input').addEventListener('change', sBreiteFill);
 $('sForm').addEventListener('submit', e => {
   e.preventDefault();
-  let m = $('sMach').value, mName = '';
-  if (!m) { $('sErr').textContent = 'Bitte eine Maschine wählen (oder „Ohne Maschine“).'; return }
-  if (m === '+') {
-    mName = $('sMachNew').value.trim();
-    if (!mName) { $('sErr').textContent = 'Bitte den Namen der neuen Maschine eintragen.'; return }
-    const mo = { id: rid(12), type: 'machine', name: mName, by: me.name || 'Ich', byId: me.id, t: Date.now() };
-    putObj(mo); m = mo.id;
-  } else if (m !== '-') mName = objs[m]?.name || '';
-  const j = objs[startJob];
+  const taet = taetRead('s');
+  if (!taet) { $('sErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
+  const mm = machRead('s');
+  if (!mm) { $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
+  machEnsure(mm.list);
+  const br = num($('sBreite').value);
+  if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
+  const j = objs[startJob], mName = mm.list.join(' + '), fld = $('sField').value || null;
   ensureDay();
-  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, start: Date.now(), bhS: num($('sBh').value) };
-  live.job = j.id; live.field = startFieldId; me.lastMach = m; save(K.me, me);
-  newSeg('arbeit'); dayChanged();
+  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bhS: num($('sBh').value) };
+  live.job = j.id; live.field = fld; live.taet = taet;
+  me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
+  newSeg(fld || !jobAreas(j).length ? 'arbeit' : 'fahrt'); dayChanged();
   $('dStart').close();
   renderObjs();
-  const as = startFieldId ? [objs[startFieldId]] : jobAreas(j);
+  const as = fld ? [objs[fld]] : jobAreas(j);
   if (as.length) { follow = false; map.fitBounds(L.latLngBounds(as.flatMap(a => a.c)), { padding: [40, 40] }) }
-  note(`Einsatz gestartet: ${j.name}${mName ? ' mit ' + mName : ''}. Zeit und GPS-Spur laufen.`);
+  note(`Einsatz gestartet: ${j.name}${taet !== j.name ? ' – ' + taet : ''}${fld ? ' auf „' + (objs[fld]?.name || 'Fläche') + '“' : ''}${mName ? ' mit ' + mName : ''}. Zeit und GPS-Spur laufen.`);
 });
 
 // Einsatz beenden
@@ -998,6 +1143,14 @@ function openClose(thenEnd) {
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
   segUi(); $('cErr').textContent = '';
+  const j = objs[e.job], as = jobAreas(j), fs = fieldSums(live, e.id);
+  if (as.length === 1 && !fs[as[0].id] && x.arbeit > 0) fs[as[0].id] = x.arbeit;
+  $('cBookW').hidden = !as.length;
+  $('cBook').innerHTML = as.map((a, i) => { const h = fs[a.id] ? fs[a.id] / 3600000 : 0, cs = covSegs(live, a.id).filter(s => s.x === e.id), cv = cs.length ? coverage(a, cs) : null, ks = [...new Set(live.segs.filter(s => s.x === e.id && s.f === a.id && s.k).map(s => s.k))];
+    return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-k="${esc(ks.join(', ') || e.taet || '')}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), ks.join(', '), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
+      <div class="two"><div><label>Stunden</label><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off"></div>
+      <div><label>bearbeitet (ha)</label><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="von ${haTxt(haOf(a))} ha" autocomplete="off"></div></div>
+      <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   $('dClose').showModal();
 }
 function segUi() {
@@ -1009,6 +1162,17 @@ $('cDiesel').addEventListener('click', e => { const b = e.target.closest('button
 $('cOrt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cOrt = b.dataset.v; segUi(); if (cOrt === 'andere') $('cOrtX').focus() } });
 ['cBhS', 'cBhE'].forEach(id => $(id).addEventListener('input', () => { const a = num($('cBhS').value), b = num($('cBhE').value); if (a != null && b != null && b > a) $('cMhV').value = de(b - a, 2) }));
 $('cBack').addEventListener('click', () => $('dClose').close());
+$('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = r.querySelector('.bha'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
+function readBook() {
+  const out = {}; let bad = null;
+  for (const r of $('cBook').querySelectorAll('.bk')) {
+    const h = num(r.querySelector('.bh').value), ha = num(r.querySelector('.bha').value);
+    r.classList.remove('err');
+    if ((h != null && !(h >= 0 && h < 24)) || (ha != null && !(ha >= 0 && ha < 10000))) { r.classList.add('err'); bad = bad || r; continue }
+    if (h || ha) out[r.dataset.id] = { h: h || 0, ha: ha || 0, k: r.dataset.k || '', ...(r.dataset.cov ? { cov: +(+r.dataset.cov).toFixed(3) } : {}) };
+  }
+  return { out, bad };
+}
 $('jobEnd').addEventListener('click', () => openClose(false));
 $('cForm').addEventListener('submit', ev => {
   ev.preventDefault();
@@ -1020,13 +1184,17 @@ $('cForm').addEventListener('submit', ev => {
   if (!cDiesel) errs.push('ob Diesel getankt wurde');
   if (cDiesel === 'ja' && !(liter > 0)) errs.push('die Diesel-Menge');
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
+  const bk = readBook(), ej = objs[e.job];
+  if (bk.bad) errs.push('gültige Stunden/ha bei den Flächen');
+  else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden auf mindestens eine Fläche buchen');
   if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
   const now = Date.now(), c = cur();
   const a = c?.a || 'arbeit';
-  live.job = null; live.field = null; const done = live.eins; live.eins = null;
+  live.job = null; live.field = null; live.taet = null; const done = live.eins; live.eins = null;
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
+  if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   $('dClose').close(); dayChanged(); renderObjs();
@@ -1042,10 +1210,9 @@ function renderFields() {
   const j = objs[fJob], as = jobAreas(j), lead = isLeader(), act = live?.eins?.job === fJob;
   $('fTitle').textContent = 'Flächen: ' + j.name;
   $('fInfo').textContent = (lead ? 'Reihenfolge mit ▲ ▼ festlegen. ' : 'Reihenfolge legt der Kolonnenführer fest. ') + (act ? 'Mit „Starten“ beginnst du die Arbeit auf einer Fläche – oder fahr einfach hinein, dann fragt das Handy.' : 'Starte erst einen Einsatz für diesen Auftrag, dann kannst du Flächen starten.');
-  const ms = {}; for (const e of einsOf(fJob)) for (const [k, v] of Object.entries(e.fields || {})) ms[k] = (ms[k] || 0) + v;
-  if (act && live) for (const [k, v] of Object.entries(fieldSums(live, live.eins.id))) ms[k] = (ms[k] || 0) + v;
+  const bk = fieldBook(j, act && live ? fieldSums(live, live.eins.id) : null);
   $('fList').innerHTML = as.length ? as.map((a, i) => `<li><span class="t">${i + 1}. ${esc(a.name || 'Fläche')}${live?.field === a.id ? ' (aktiv)' : ''}</span>
-    <span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), j.fieldsDone?.[a.id] ? 'erledigt' : 'offen', ms[a.id] ? fmtHM(ms[a.id]) + ' h Arbeit' : ''].filter(Boolean).join(' · '))}</span>
+    <span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), j.fieldsDone?.[a.id] ? 'erledigt' : 'offen', bk[a.id]?.h ? fmtHM(bk[a.id].h * 3600000) + ' h' : '', bk[a.id]?.ha ? haTxt(bk[a.id].ha) + ' ha bearbeitet' : '', bk[a.id]?.k.join(', '), (cs => cs.length ? 'Abdeckung heute ' + Math.round((coverage(a, cs) || 0) * 100) + ' %' : bk[a.id]?.cov != null ? 'Abdeckung ' + Math.round(bk[a.id].cov * 100) + ' %' : '')(live ? covSegs(live, a.id) : [])].filter(Boolean).join(' · '))}</span>
     <span class="a">${act ? (live.field === a.id ? '<button disabled>Läuft</button>' : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>
     ${lead ? `<button data-f="up" data-id="${esc(a.id)}" ${i ? '' : 'disabled'} aria-label="nach oben">▲</button><button data-f="down" data-id="${esc(a.id)}" ${i < as.length - 1 ? '' : 'disabled'} aria-label="nach unten">▼</button>` : ''}
     <button data-f="done" data-id="${esc(a.id)}">${j.fieldsDone?.[a.id] ? 'Wieder offen' : 'Erledigt'}</button>${lead ? `<button data-f="rm" data-id="${esc(a.id)}">Entfernen</button>` : ''}</span></li>`).join('')
@@ -1060,7 +1227,7 @@ $('fAdd').addEventListener('change', () => { const v = $('fAdd').value; if (v) s
 $('fList').addEventListener('click', e => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
   const j = objs[fJob], ids = jobAreas(j).map(a => a.id), id = b.dataset.id, i = ids.indexOf(id);
-  if (b.dataset.f === 'start') { $('dFields').close(); startField(id) }
+  if (b.dataset.f === 'start') { $('dFields').close(); openFieldStart(id) }
   if (b.dataset.f === 'show') { $('dFields').close(); follow = false; map.fitBounds(L.latLngBounds(objs[id].c), { padding: [40, 40] }) }
   if (b.dataset.f === 'up' && i > 0) { [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]]; saveJob({ areas: ids }) }
   if (b.dataset.f === 'down' && i < ids.length - 1) { [ids[i + 1], ids[i]] = [ids[i], ids[i + 1]]; saveJob({ areas: ids }) }
@@ -1222,11 +1389,10 @@ function docHtml(jobId) {
 }
 function fieldsTable(j) {
   const as = jobAreas(j); if (!as.length) return '';
-  const ms = {}; for (const e of einsOf(j.id)) for (const [k, v] of Object.entries(e.fields || {})) ms[k] = (ms[k] || 0) + v;
-  const tot = as.reduce((s, a) => s + areaOf(a.c), 0);
-  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th class="n">Größe</th><th class="n">Arbeit h</th><th>Status</th></tr></thead><tbody>${as.map((a, i) =>
-    `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${ms[a.id] ? de(ms[a.id] / 3600000, 2) : ''}</td><td>${j.fieldsDone?.[a.id] ? 'erledigt' : ''}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="3">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(Object.values(ms).reduce((s, v) => s + v, 0) / 3600000, 2)}</td><td></td></tr></tfoot></table>`;
+  const bk = fieldBook(j), tot = as.reduce((s, a) => s + areaOf(a.c), 0), sum = k => as.reduce((s, a) => s + (bk[a.id]?.[k] || 0), 0);
+  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th>Tätigkeit</th><th class="n">Größe</th><th class="n">Arbeit h</th><th class="n">bearbeitet ha</th><th>Status</th></tr></thead><tbody>${as.map((a, i) => { const x = bk[a.id];
+    return `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td>${esc(x?.k.join(', ') || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${x?.h ? de(x.h, 2) : ''}</td><td class="n">${x?.ha ? esc(haTxt(x.ha)) : ''}</td><td>${[j.fieldsDone?.[a.id] ? 'erledigt' : '', x?.cov != null ? 'Abdeckung ' + Math.round(x.cov * 100) + ' %' : ''].filter(Boolean).join(', ')}</td></tr>` }).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(sum('h'), 2)}</td><td class="n">${esc(haTxt(sum('ha')))}</td><td></td></tr></tfoot></table>`;
 }
 let docJob = null;
 function showDoc(jobId) {
@@ -1271,7 +1437,7 @@ function openEnd() {
   $('endSum').textContent = `${dDate(live.start)}, ${hm(live.start)}–${hm(Date.now())} · Arbeit ${fmtHM(s.arbeit)} h · Fahrt ${fmtHM(s.fahrt)} h · Pause ${fmtHM(s.pause)} h · ${fmtKm(dayDist(live))} km`;
   const es = myEins(live);
   $('endJobs').innerHTML = es.map(e => `<div class="rep"><b>${esc(e.jobName)}${e.kunde ? ' · ' + esc(e.kunde) : ''}</b>
-      <span class="s">${esc([e.machine, `${hm(e.start)}–${hm(e.end)}`, `Arbeit ${fmtHM(e.arbeit)} h`, `Fahrt ${fmtHM(e.fahrt)} h`, e.mh ? `${de(e.mh, 2)} Masch.-Std.` : '', e.diesel?.ja ? `${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''].filter(Boolean).join(' · '))}</span>
+      <span class="s">${esc([e.taet, e.machine, `${hm(e.start)}–${hm(e.end)}`, `Arbeit ${fmtHM(e.arbeit)} h`, `Fahrt ${fmtHM(e.fahrt)} h`, e.mh ? `${de(e.mh, 2)} Masch.-Std.` : '', e.diesel?.ja ? `${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''].filter(Boolean).join(' · '))}</span>
       <span style="white-space:pre-wrap">${esc(e.text)}</span></div>`).join('') +
     (none.arbeit + none.fahrt > 0 ? `<div class="rep"><b>Zeit ohne Auftrag</b><span class="s">Arbeit ${fmtHM(none.arbeit)} h · Fahrt ${fmtHM(none.fahrt)} h – bitte unten bei „Sonstige Tätigkeiten“ eintragen, was du gemacht hast.</span></div>` : '') ||
     '<p class="info">Heute war kein Auftrag dabei – bitte unten eintragen, was du gemacht hast.</p>';
@@ -1355,7 +1521,7 @@ function repText(d) {
     `Arbeit ${fmtHM(s.arbeit)} h · Fahrt ${fmtHM(s.fahrt)} h · Pause ${fmtHM(s.pause)} h · ${fmtKm(dayDist(d))} km`, ''];
   for (const id of r.eins || []) {
     const e = objs[id]; if (!e) continue;
-    lines.push(`• ${e.jobName}${e.kunde ? ' (' + e.kunde + ')' : ''}${e.machine ? ', ' + e.machine : ''}: ${hm(e.start)}–${hm(e.end)}, Arbeit ${fmtHM(e.arbeit)} h, Fahrt ${fmtHM(e.fahrt)} h${e.mh ? `, ${de(e.mh, 2)} Masch.-Std.` : ''}${e.diesel?.ja ? `, ${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''}`);
+    lines.push(`• ${e.jobName}${e.kunde ? ' (' + e.kunde + ')' : ''}${e.taet ? ', ' + e.taet : ''}${e.machine ? ', ' + e.machine : ''}: ${hm(e.start)}–${hm(e.end)}, Arbeit ${fmtHM(e.arbeit)} h, Fahrt ${fmtHM(e.fahrt)} h${e.mh ? `, ${de(e.mh, 2)} Masch.-Std.` : ''}${e.diesel?.ja ? `, ${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''}`);
     if (e.text) lines.push('  ' + e.text.replace(/\n/g, '\n  '));
   }
   if (none.arbeit + none.fahrt > 0) lines.push(`• Ohne Auftrag: Arbeit ${fmtHM(none.arbeit)} h, Fahrt ${fmtHM(none.fahrt)} h`);
@@ -1400,7 +1566,7 @@ function onPos(p) {
   pos = np;
   c.pts.push(np);
   save(K.live, live);
-  drawDay(live, false);
+  drawDay(live, false); renderJob();
   if (follow) map.setView([la, lo], Math.max(map.getZoom(), 16));
   teamPos(false); teamTrail(false); render();
 }

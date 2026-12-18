@@ -40,7 +40,7 @@ FT_EMAIL=api@firma.de FT_PASSWORD=... FT_TEAM=<Team-ID> node tools/ftapi.mjs hil
 node tools/ftapi.mjs kunde --name "Hof Meyer" --adresse "Dorfstr. 1, 12345 Feldheim" --tel "0123 456"
 node tools/ftapi.mjs maschine --name "Fendt 724"
 node tools/ftapi.mjs mitarbeiter --name "Ben" --email ben@firma.de            # Konto + E-Mail zum Passwort-Setzen
-node tools/ftapi.mjs auftrag --name "Mähen" --kunde "Hof Meyer" --datum 2026-12-21 --team "Ben,Carl" --flaechen "Am Bach"
+node tools/ftapi.mjs auftrag --name "Mähen" --kunde "Hof Meyer" --datum 2026-12-21 --team "Ben,Carl" --flaechen "Am Bach" --maschinen "Fendt 724,Mähwerk" --taetigkeit "Mähen,Schwaden"
 node tools/ftapi.mjs import liste.json                                         # viele auf einmal
 node tools/ftapi.mjs auftraege                                                 # Liste als JSON
 ```

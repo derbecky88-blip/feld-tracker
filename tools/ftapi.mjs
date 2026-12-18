@@ -18,7 +18,8 @@ const HELP = `Befehle:
               (legt das Konto an und schickt eine E-Mail, mit der er sein Passwort selbst setzt)
   rolle       --email ben@firma.de --rolle fahrer|leiter|neu
   auftrag     --name "Mähen" --kunde "Hof Meyer" [--datum 2026-12-20] [--team "Ben,Carl"]
-              [--flaechen "Am Bach,Dreieck"] [--verantwortlich "Anna"] [--notiz ".."]
+              --maschinen "Fendt 724,Streuer" (bis zu 3) oder --ohne-maschine ja
+              [--taetigkeit "Räumen,Streuen"] [--flaechen "Am Bach,Dreieck"] [--verantwortlich "Anna"] [--notiz ".."]
   import      datei.json   (Liste: [{"typ":"kunde","name":..}, {"typ":"auftrag",..}, ...])
 Umgebung: FT_EMAIL, FT_PASSWORD, FT_TEAM, optional FT_CONFIG (Pfad zu firebase-config.js)`;
 
@@ -119,14 +120,18 @@ async function rolle(o) {
 async function auftrag(o) {
   const name = need(o, 'name', 'Name des Auftrags'), kName = need(o, 'kunde', 'Kunde');
   if (o.datum && !/^\d{4}-\d{2}-\d{2}$/.test(o.datum)) die('--datum bitte als JJJJ-MM-TT, z.B. 2026-12-20.');
+  const noMach = /^(ja|1|true)$/i.test(String(o['ohne-maschine'] ?? '')), machs = [...new Set(String(o.maschinen || '').split(',').map(s => s.trim()).filter(Boolean))];
+  if (!noMach && !machs.length) die('Bitte --maschinen "Maschine 1,Maschine 2" angeben (Maschine 1 ist Pflicht) – oder --ohne-maschine ja.');
+  if (machs.length > 3) die('Höchstens 3 Maschinen je Auftrag.');
   const members = await list('members'), areas = await objs('area');
   const team = (o.team || '').split(',').map(s => s.trim()).filter(Boolean).map(n => members.find(m => same(m.name, n) || same(m.email, n)) || die(`Mitarbeiter „${n}“ nicht gefunden.`));
   const fl = (o.flaechen || '').split(',').map(s => s.trim()).filter(Boolean).map(n => areas.find(a => same(a.name, n) && (!a.kunde || same(a.kunde, kName))) || die(`Fläche „${n}“ nicht gefunden.`));
   if (!(await objs('kunde')).some(k => same(k.name, kName))) await kunde({ name: kName });
   for (const a of fl) if (!a.kunde) await putObj({ ...a, kunde: kName });
+  if (!noMach) { const have = (await objs('machine')).map(m => m.name.toLowerCase()); for (const m of machs) if (!have.includes(m.toLowerCase())) await maschine({ name: m }) }
   const j = await putObj({ id: rid(), type: 'job', name, kunde: kName, datum: o.datum || new Date().toLocaleDateString('sv'), resp: o.verantwortlich || me.name,
-    assigned: team.map(m => m._id), assignedNames: Object.fromEntries(team.map(m => [m._id, m.name])), areas: fl.map(a => a.id), note: o.notiz || '' });
-  return { ok: true, aktion: 'angelegt', auftrag: j.name, kunde: j.kunde, datum: j.datum, team: team.map(m => m.name), flaechen: fl.map(a => a.name), id: j.id };
+    assigned: team.map(m => m._id), assignedNames: Object.fromEntries(team.map(m => [m._id, m.name])), areas: fl.map(a => a.id), machines: noMach ? [] : machs, noMach, taet: [...new Set(String(o.taetigkeit || '').split(',').map(s => s.trim()).filter(Boolean))].join(', '), note: o.notiz || '' });
+  return { ok: true, aktion: 'angelegt', auftrag: j.name, kunde: j.kunde, datum: j.datum, team: team.map(m => m.name), flaechen: fl.map(a => a.name), maschinen: noMach ? 'ohne Maschine' : machs, taetigkeit: j.taet, id: j.id };
 }
 const lists = {
   kunden: async () => (await objs('kunde')).map(k => ({ name: k.name, adresse: k.adresse, tel: k.tel, email: k.email, notiz: k.note, id: k.id })),

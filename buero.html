@@ -244,6 +244,10 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
         <ul class="ord" id="fjAreas"></ul>
         <select id="fjAreaAdd" style="margin-top:8px"></select>
       </div>
+      <label class="full">Tätigkeit(en), durch Komma getrennt – die Fahrer wählen beim Start daraus<input id="fjTaet" maxlength="120" placeholder="z.B. Räumen, Streuen"></label>
+      <div class="full"><label style="margin-bottom:6px">Maschinen (Maschine 1 ist Pflicht)</label>
+        <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
     </div>
     <p class="muted" id="fjErr" style="color:var(--red)"></p>
@@ -322,7 +326,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     <p class="muted">Das Büro sendet keinen eigenen Standort. Alle Daten sind Ende-zu-Ende verschlüsselt; der Schlüssel steckt nur im Team-Link.</p>
   </div>
 </dialog>
-<datalist id="workerNames"></datalist><datalist id="kundenList"></datalist>
+<datalist id="workerNames"></datalist><datalist id="kundenList"></datalist><datalist id="machList"></datalist>
 <div id="printDoc"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -449,13 +453,20 @@ function docHtml(jobId) {
   </div>
 </div>`;
 }
+const splitList = v => [...new Set(String(v || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))];
+const deN = (v, d) => (+v || 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false });
+const haTxt = ha => deN(ha, ha < 1 ? 3 : 2);
+function fieldBook(j) {
+  const b = {}, add = (k, v) => { const x = b[k] || (b[k] = { h: 0, ha: 0, k: [] }); x.h += +v.h || 0; x.ha += +v.ha || 0; if (v.cov != null) x.cov = Math.max(x.cov || 0, v.cov); for (const t of splitList(v.k)) if (!x.k.includes(t)) x.k.push(t) };
+  for (const e of einsOf(j.id)) { if (e.book) for (const [k, v] of Object.entries(e.book)) add(k, v); else for (const [k, v] of Object.entries(e.fields || {})) add(k, { h: v / 3600000 }) }
+  return b;
+}
 function fieldsTable(j) {
   const as = jobAreas(j); if (!as.length) return '';
-  const ms = {}; for (const e of einsOf(j.id)) for (const [k, v] of Object.entries(e.fields || {})) ms[k] = (ms[k] || 0) + v;
-  const tot = as.reduce((s, a) => s + areaOf(a.c), 0);
-  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th class="n">Größe</th><th class="n">Arbeit h</th><th>Status</th></tr></thead><tbody>${as.map((a, i) =>
-    `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${ms[a.id] ? de(ms[a.id] / 3600000, 2) : ''}</td><td>${j.fieldsDone?.[a.id] ? 'erledigt' : ''}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="3">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(Object.values(ms).reduce((s, v) => s + v, 0) / 3600000, 2)}</td><td></td></tr></tfoot></table>`;
+  const bk = fieldBook(j), tot = as.reduce((s, a) => s + areaOf(a.c), 0), sum = k => as.reduce((s, a) => s + (bk[a.id]?.[k] || 0), 0);
+  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th>Tätigkeit</th><th class="n">Größe</th><th class="n">Arbeit h</th><th class="n">bearbeitet ha</th><th>Status</th></tr></thead><tbody>${as.map((a, i) => { const x = bk[a.id];
+    return `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td>${esc(x?.k.join(', ') || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${x?.h ? de(x.h, 2) : ''}</td><td class="n">${x?.ha ? esc(haTxt(x.ha)) : ''}</td><td>${[j.fieldsDone?.[a.id] ? 'erledigt' : '', x?.cov != null ? 'Abdeckung ' + Math.round(x.cov * 100) + ' %' : ''].filter(Boolean).join(', ')}</td></tr>` }).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(sum('h'), 2)}</td><td class="n">${esc(haTxt(sum('ha')))}</td><td></td></tr></tfoot></table>`;
 }
 function trailLines(pts, test) {
   const out = []; let ln = null;
@@ -702,9 +713,9 @@ function renderJobDetail() {
   if (!j || j.deleted) { $('jobDetail').innerHTML = ''; return }
   const es = einsOf(j.id), [c, l] = jobStatus(j), r = repOf(j.id), w = workers();
   $('jobDetail').innerHTML = `<div class="detail"><h3>${esc(j.name)} <span class="st ${c}">${l}</span></h3>
-    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + new Date(j.datum + 'T12:00').toLocaleDateString('de-DE') : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => w[id] || j.assignedNames?.[id] || '?').join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
+    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + new Date(j.datum + 'T12:00').toLocaleDateString('de-DE') : '', j.taet ? 'Tätigkeit: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => w[id] || j.assignedNames?.[id] || '?').join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
-    ${jobAreas(j).length ? `<p><b>Flächen:</b> ${jobAreas(j).map((a, i) => `${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))})${j.fieldsDone?.[a.id] ? ' ✓' : ''}`).join(' · ')}</p>` : ''}
+    ${jobAreas(j).length ? (bk => `<p><b>Flächen:</b> ${jobAreas(j).map((a, i) => `${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))}${bk[a.id]?.h ? ', ' + de(bk[a.id].h, 2) + ' h' : ''}${bk[a.id]?.ha ? ', ' + esc(haTxt(bk[a.id].ha)) + ' ha bearbeitet' : ''})${j.fieldsDone?.[a.id] ? ' ✓' : ''}`).join(' · ')}</p>`)(fieldBook(j)) : ''}
     <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead>
     <tbody>${es.length ? es.map(e => `<tr><td>${esc(new Date(e.start).toLocaleDateString('de-DE'))} ${hm(e.start)}–${hm(e.end)}</td><td>${esc(e.by)}</td><td>${esc(e.machine || '–')}</td><td class="n">${fmtHM(e.arbeit)}</td><td class="n">${fmtHM(e.fahrt)}</td><td class="n">${e.mh ? de(e.mh, 2) : ''}</td><td class="n">${e.diesel?.ja ? de(e.diesel.liter, 0) + ' l<br><span class="muted">' + esc(e.diesel.ort) + '</span>' : ''}</td><td>${esc(e.text)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Noch keine beendeten Einsätze.</td></tr>'}</tbody></table></div>
     <div class="bar" style="margin:12px 0 0">
@@ -734,6 +745,8 @@ function openJob(j) {
   $('djTitle').textContent = j ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
   $('fjName').value = j?.name || ''; $('fjKunde').value = j?.kunde || ''; $('fjDate').value = j?.datum || dayStr(Date.now());
   $('fjResp').value = j?.resp || ''; $('fjNote').value = j?.note || ''; $('fjErr').textContent = '';
+  $('fjTaet').value = j?.taet || ''; $('machList').innerHTML = alive().filter(o => o.type === 'machine').map(m => `<option value="${esc(m.name)}">`).join('');
+  $('fjMach').querySelectorAll('input').forEach((i, n) => { i.value = j?.machines?.[n] || '' }); $('fjNoM').checked = !!j?.noMach; fjMachUi();
   const w = workers(), sel = new Set(j?.assigned || []);
   fillKunden();
   $('workerNames').innerHTML = Object.values(w).map(n => `<option value="${esc(n)}">`).join('');
@@ -761,15 +774,22 @@ $('fjAreas').addEventListener('click', e => { const b = e.target.closest('button
 $('fjKunde').addEventListener('input', renderFjAreas);
 $('fjAreaAdd').addEventListener('change', () => { if ($('fjAreaAdd').value) { fjSel.push($('fjAreaAdd').value); renderFjAreas() } });
 $('djClose').addEventListener('click', () => $('dJob').close());
+function fjMachUi() { $('fjMach').querySelectorAll('input').forEach(i => i.disabled = $('fjNoM').checked) }
+$('fjNoM').addEventListener('change', fjMachUi);
 $('djForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('fjName').value.trim();
   if (!name) { $('fjErr').textContent = 'Bitte einen Namen für den Auftrag eintragen.'; $('fjName').focus(); return }
   const kunde = $('fjKunde').value.trim();
   if (!kunde) { $('fjErr').textContent = 'Bitte den Kunden eintragen.'; $('fjKunde').focus(); return }
+  const noMach = $('fjNoM').checked, mv = [...$('fjMach').querySelectorAll('input')].map(i => i.value.trim());
+  if (!noMach && !mv[0]) { $('fjErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('fjMach').querySelector('input').focus(); return }
+  const machinesL = noMach ? [] : [...new Set(mv.filter(Boolean))];
+  { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
+  const taet = [...new Set($('fjTaet').value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean))].join(', ');
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, resp: $('fjResp').value.trim(),
-    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
+    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, taet, note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
   putObj(o); selJob = o.id; $('dJob').close();
   fjSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name, byId: me.id, t: Date.now() + i + 1 }) });
   note(`Auftrag „${name}“ gespeichert${assigned.length ? ' und ' + assigned.length + ' Fahrer(n) zugewiesen' : ''}. Die Fahrer sehen ihn in der App.`);
@@ -964,7 +984,7 @@ $('hCsv').addEventListener('click', () => {
 // ---------- Maschinen ----------
 function renderMach() {
   const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name)), es = allEins();
-  $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => e.machine === m.name);
+  $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => (e.machines || [e.machine]).includes(m.name));
     return `<tr><td><b>${esc(m.name)}</b></td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, e) => s + (e.mh || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><button data-m="ren" data-id="${esc(m.id)}">Umbenennen</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="5" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';

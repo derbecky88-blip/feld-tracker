@@ -41,3 +41,10 @@ Web-App fürs Handy für Lohnunternehmen und Landwirte. Läuft komplett im Brows
 ## Feste Datenbank (Firebase) und Schnittstelle
 
 Siehe [FIREBASE.md](FIREBASE.md): Einrichtung, Rollen, unveränderbares Korrekturprotokoll und die Schnittstelle `tools/ftapi.mjs` zum Anlegen von Kunden, Maschinen, Mitarbeitern und Aufträgen. Im Büro gibt es dafür außerdem den Tab **Kunden** (Adresse, Telefon, E-Mail, Notiz).
+
+### Maschinen, Tätigkeit, Buchung auf Flächen, Arbeitsbreite
+- Auftrag: bis zu 3 Maschinen (Maschine 1 Pflicht) oder Haken „Ohne Maschine tätig“; Tätigkeiten (z. B. „Räumen, Streuen“) werden beim Start zur Auswahl angeboten.
+- Einsatz-Start: Fläche wird vorgewählt, Tätigkeit wählen, Maschinen aus dem Auftrag, optional Arbeitsbreite.
+- Hineinfahren in eine Auftragsfläche: „Arbeit auf dieser Fläche starten?“ → Tätigkeit wählen → Starten.
+- Einsatz beenden: Stunden und bearbeitete ha werden je Fläche gebucht (aus GPS vorausgefüllt) und erscheinen im Auftragsbericht.
+- Mit Arbeitsbreite zeichnet die App die bearbeiteten Streifen in echter Breite und zeigt die Abdeckung der Fläche in %.
