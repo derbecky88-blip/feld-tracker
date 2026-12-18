@@ -246,15 +246,15 @@ table.h tfoot td{font-weight:700}
 <dialog id="dJob">
   <div class="dh"><h2>Aufträge</h2><button id="jClose">Schließen</button></div>
   <div class="db">
-    <h3>Offene Aufträge</h3>
+    <h3>1. Kunde</h3>
+    <select class="kSel" data-for="jKunde" aria-label="Kunde wählen"></select>
+    <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
+    <h3 id="jOpenH">Offene Aufträge</h3>
     <ul class="l" id="jList"></ul>
-    <h3>Neuer Auftrag</h3>
+    <h3 id="jNewH">Neuer Auftrag</h3>
     <form id="jForm">
       <label for="jName">Auftrag / Arbeit</label>
       <input id="jName" maxlength="80" placeholder="z.B. Mais häckseln" autocomplete="off">
-      <label for="jKunde">Kunde (Pflicht)</label>
-      <select class="kSel" data-for="jKunde" aria-label="Kunde wählen"></select>
-      <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
       <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
       <div id="jTeam" class="chk"></div>
       <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
@@ -710,7 +710,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 17';
+const APP_VER = '18.12.2026 / 18';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1143,16 +1143,24 @@ $('gpsFree').addEventListener('change', () => {
 });
 
 // Auftragsliste
-function renderJobList() {
+// Erst Kunde wählen: Liste zeigt dann nur dessen Aufträge, der neue Auftrag gehört zu ihm
+function renderJobList() { $('jKunde').value = ''; renderJobs(); jFormReset() }
+$('jKunde').addEventListener('input', () => renderJobs());
+function renderJobs() {
+  const kd = $('jKunde').value.trim().toLowerCase(), ofK = o => !kd || (o.kunde || '').trim().toLowerCase() === kd;
+  $('jOpenH').textContent = kd ? `2. Offene Aufträge von ${$('jKunde').value.trim()}` : 'Offene Aufträge (alle Kunden)';
+  $('jNewH').textContent = kd ? `Oder: neuer Auftrag für ${$('jKunde').value.trim()}` : 'Neuer Auftrag';
   const mine = o => (o.assigned || []).includes(me.id);
-  const open = alive().filter(o => o.type === 'job' && !o.done).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done).slice(0, 30);
+  const open = alive().filter(o => o.type === 'job' && !o.done && ofK(o)).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done && ofK(o)).slice(0, 30);
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
-    : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
+    : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
+}
+function jFormReset() {
   jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); jTp = taetPick($('jTaet'), []); $('jAnf').value = ''; $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set(), jFr = [];
