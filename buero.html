@@ -137,7 +137,7 @@ body.mapBig #drawBtns button{min-height:44px}
 <header>
   <h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
   <span class="sp"></span>
-  <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button><button class="hb" id="hNewDienst">+ Dienstleistung</button>
+  <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button><button class="hb" id="hNewDienst">+ Dienstleistung</button><button class="hb" id="hInvite" style="background:#ffd34d;color:#3a2a00">Fahrer einladen</button>
   <span class="chip" id="conn">nicht verbunden</span>
   <button id="settingsBtn" style="background:rgba(255,255,255,.18);color:#fff;border:0">Einstellungen</button>
 </header>
@@ -158,10 +158,14 @@ body.mapBig #drawBtns button{min-height:44px}
 </section>
 
 <section id="join" hidden>
-  <h3>Mit dem Team verbinden</h3>
-  <p>Füge hier den Team-Link aus der Handy-App ein (Team → Link kopieren). Das Büro sieht dann alle Mitarbeiter, Aufträge und Berichte. Der Link wird nur in diesem Browser gespeichert.</p>
+  <h3>Neues Team gründen</h3>
+  <p>Du startest hier im Büro. Danach schickst du deinen Fahrern einen Einladungs-Link (oben „Fahrer einladen“). Wer den Link auf dem Handy öffnet, ist im Team.</p>
+  <input id="newName" maxlength="40" placeholder="Dein Name, z.B. Becky" style="max-width:320px">
+  <button class="pri" id="newTeamBtn">Team gründen</button>
+  <h3 style="margin-top:28px">Oder: bestehendem Team beitreten</h3>
+  <p>Gibt es schon ein Team in der Handy-App, füge hier dessen Team-Link ein (App → Team → Link kopieren). Der Link wird nur in diesem Browser gespeichert.</p>
   <input id="joinLink" placeholder="https://…/feld-tracker/#team=…">
-  <button class="pri" id="joinBtn">Verbinden</button>
+  <button id="joinBtn">Verbinden</button>
 </section>
 
 <div id="app" hidden style="display:contents">
@@ -334,6 +338,16 @@ body.mapBig #drawBtns button{min-height:44px}
     <div id="dnFragen"></div>
     <p class="err" id="dnErr" style="color:var(--red);font-weight:600"></p>
     <div class="bar" style="margin-top:12px"><button class="pri" id="dnSave">Speichern</button></div>
+  </div>
+</dialog>
+
+<dialog id="dInvite">
+  <div class="dh"><h2>Fahrer einladen</h2><button id="ivClose">Schließen</button></div>
+  <div class="db">
+    <p>Schick diesen Link an deine Fahrer. Sie öffnen ihn auf dem Handy, tragen ihren Namen ein und sind im Team. Aufträge, die du ihnen zuweist, erscheinen dann in ihrer App.</p>
+    <input id="ivLink" readonly style="width:100%" aria-label="Einladungs-Link" onclick="this.select()">
+    <div class="bar" style="margin-top:10px;flex-wrap:wrap"><button class="pri" id="ivCopy">Link kopieren</button><button id="ivWa">Per WhatsApp senden</button><button id="ivMail">Per E-Mail senden</button><button id="ivShare" hidden>Teilen …</button></div>
+    <p class="muted" id="ivInfo" style="margin-top:12px"></p>
   </div>
 </dialog>
 
@@ -710,6 +724,31 @@ function connUi() {
   $('conn').classList.toggle('ok', !!ok);
 }
 function showApp() { $('join').hidden = true; $('app').hidden = false; $('app').style.display = 'contents'; map.invalidateSize(); schedule() }
+// Team direkt im Büro gründen (ohne Handy-App)
+$('newTeamBtn').addEventListener('click', () => {
+  const n = $('newName').value.trim(); if (!n) { $('newName').focus(); $('newName').placeholder = 'Bitte zuerst deinen Namen eintragen'; return }
+  me.name = n; save(K.me, me);
+  const t = { room: rid(10), key: b64u(crypto.getRandomValues(new Uint8Array(32))) };
+  history.replaceState(null, '', '#team=' + t.room + '.' + t.key); note(''); teamJoin(t);
+  setTimeout(() => { openInvite(); note('Team gegründet. Schick jetzt deinen Fahrern den Einladungs-Link.') }, 300);
+});
+// Einladungs-Link für die Fahrer-App
+const appBase = () => `${location.origin}${location.pathname.replace(/buero\.html$/, '')}`;
+const inviteLink = () => FB && fbTid ? `${appBase()}#fb=${fbTid}` : team ? `${appBase()}#team=${team.room}.${team.key}` : '';
+function openInvite() {
+  const l = inviteLink(); if (!l) { note('Noch kein Team verbunden.', true); return }
+  $('ivLink').value = l; $('ivShare').hidden = !navigator.share;
+  $('ivInfo').textContent = FB ? 'Neue Fahrer legen ein Konto an und erscheinen unter Einstellungen → Mitarbeiter als „neu“. Erst nach deiner Freigabe sehen sie Daten.'
+    : 'Achtung: Wer diesen Link hat, ist im Team und sieht die Daten. Schick ihn nur an deine Leute. Wenn er in falsche Hände gerät: Einstellungen → Team trennen und ein neues Team gründen.';
+  if (!$('dInvite').open) $('dInvite').showModal();
+}
+const ivText = () => `Hallo, hier ist dein Zugang zum Feld-Tracker${firma() ? ' von ' + firma() : ''}. Öffne den Link auf deinem Handy und trag deinen Namen ein:\n${inviteLink()}`;
+$('hInvite').addEventListener('click', openInvite);
+$('ivClose').addEventListener('click', () => $('dInvite').close());
+$('ivCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(inviteLink()); $('ivCopy').textContent = 'Kopiert ✓' } catch { $('ivLink').select(); $('ivCopy').textContent = 'Markiert – Strg+C drücken' } setTimeout(() => $('ivCopy').textContent = 'Link kopieren', 2500) });
+$('ivWa').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(ivText()), '_blank', 'noopener'));
+$('ivMail').addEventListener('click', () => { location.href = 'mailto:?subject=' + encodeURIComponent('Einladung Feld-Tracker') + '&body=' + encodeURIComponent(ivText()) });
+$('ivShare').addEventListener('click', () => navigator.share({ title: 'Feld-Tracker', text: ivText() }).catch(() => {}));
 $('joinBtn').addEventListener('click', () => { const t = parseLink($('joinLink').value); if (!t) { note('Das ist kein gültiger Team-Link.', true); return } note(''); history.replaceState(null, '', '#team=' + t.room + '.' + t.key); teamJoin(t) });
 
 
