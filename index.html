@@ -711,7 +711,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 19';
+const APP_VER = '18.12.2026 / 20';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1229,10 +1229,13 @@ function openStart(jobId, fieldId) {
   $('sInfo').textContent = [j.name, j.kunde, areaTxt(j)].filter(Boolean).join(' · ');
   $('sField').innerHTML = (as.length ? '' : '<option value="">Keine Fläche im Auftrag</option>') + as.map((a, i) => `<option value="${esc(a.id)}">${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))})${j.fieldsDone?.[a.id] ? ' – erledigt' : ''}</option>`).join('') + (as.length ? '<option value="">Noch keine Fläche (erst Anfahrt)</option>' : '');
   $('sField').value = def; $('sField').disabled = !as.length;
-  taetSet('s', taetList(j), me.lastTaet?.[jobId]);
+  const pl = j.plan?.[me.id];   // Einteilung aus dem Büro: Vorschlag, der Fahrer kann ändern
+  if (pl) $('sInfo').textContent += ` · Für dich eingeteilt: ${[...(pl.dienste || []), ...(pl.machines || [])].join(', ')}`;
+  taetSet('s', [...new Set([...(pl?.dienste || []), ...taetList(j)])], me.lastTaet?.[jobId] || pl?.dienste?.[0]);
   fillMachList();
   const jm = j.machines?.length || j.noMach ? j : null;
-  machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
+  if (pl?.machines?.length) machSet('s', pl.machines, false);
+  else machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
   $('sBh').value = ''; $('sErr').textContent = ''; sBreiteFill();
   $('dStart').showModal();
 }
