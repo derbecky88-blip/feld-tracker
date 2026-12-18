@@ -32,6 +32,15 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min
 #mapCtl{position:absolute;left:54px;top:10px;z-index:1000;display:flex;gap:6px;flex-wrap:wrap}
 #mapCtl button{min-height:36px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 #mapCtl button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+#mapCtl #drawBtn{background:#e0262f;color:#fff;border-color:#e0262f}
+#drawBar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:1001;background:var(--bg);border:2px solid #e0262f;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);width:min(720px,94%);display:flex;flex-direction:column;gap:8px}
+#drawBar[hidden]{display:none}
+#drawBtns{display:flex;gap:6px;flex-wrap:wrap}
+#drawBtns button.pri{background:#e0262f;border-color:#e0262f;color:#fff}
+#mapW.drawing #map{cursor:crosshair}
+.vx{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #e0262f;box-shadow:0 1px 3px rgba(0,0,0,.45);cursor:move}
+.vx.m{width:14px;height:14px;margin:3px;opacity:.8;border-width:2px;background:#ffe3e3}
+.vx.d{width:12px;height:12px;margin:4px;border-width:2px;cursor:crosshair}
 aside{display:flex;flex-direction:column;min-height:0}
 nav.tabs{display:flex;gap:2px;padding:8px 12px 0;background:var(--zone);border-bottom:1px solid var(--line);overflow-x:auto}
 nav.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;min-height:42px;padding:0 14px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -150,8 +159,9 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
   <div id="mapW">
     <div id="map"></div>
     <div id="mapCtl">
-      <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button>
+      <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button><button id="drawBtn" title="Neue Fläche auf der Karte einzeichnen">+ Fläche zeichnen</button>
     </div>
+    <div id="drawBar" hidden><div id="drawTxt"></div><div id="drawBtns"></div></div>
   </div>
   <aside>
     <nav class="tabs" id="tabs">
@@ -209,10 +219,11 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     </div>
     <div class="pane" id="p-areas" hidden>
       <div class="bar">
+        <button class="pri" id="aDraw">+ Fläche zeichnen</button>
         <label>Kunde anzeigen<select id="aKunde"></select></label>
         <label>Kunde für Import *<input id="impKunde" list="kundenList" maxlength="80" autocomplete="off" placeholder="z.B. Hof Meyer"></label>
         <button class="pri" id="impBtn">Flächen importieren</button><span class="muted">GeoJSON, KML oder Shape als ZIP</span><input type="file" id="imp" accept=".geojson,.json,.kml,.zip" hidden></div>
-      <p class="muted">Jede Fläche gehört zu einem Kunden. Den Kunden kannst du direkt in der Tabelle ändern.</p>
+      <p class="muted">Jede Fläche gehört zu einem Kunden. Neue Flächen zeichnest du direkt auf der Karte ein (Ecken anklicken oder „Feld erkennen“). Den Kunden kannst du direkt in der Tabelle ändern.</p>
       <table><thead><tr><th>Fläche</th><th>Kunde</th><th>Art</th><th class="n">Größe</th><th>In Aufträgen</th><th></th></tr></thead><tbody id="areaRows"></tbody></table>
     </div>
   </aside>
@@ -252,6 +263,21 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     </div>
     <p class="muted" id="kuErr" style="color:var(--red)"></p>
     <div class="bar"><button type="submit" class="pri">Speichern</button><button type="button" id="kuDel" class="danger">Löschen</button></div>
+  </form>
+</dialog>
+
+<dialog id="dArea">
+  <div class="dh"><h2 id="daTitle">Fläche</h2><button id="daClose">Abbrechen</button></div>
+  <form class="db" id="daForm" novalidate>
+    <p id="daInfo" class="muted"></p>
+    <div class="form">
+      <label>Name<input id="daName" maxlength="60" placeholder="z.B. Am Bach"></label>
+      <label>Kunde *<input id="daKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer"></label>
+      <label>Art<select id="daKind"></select></label>
+      <label class="full">Notiz (z.B. Zufahrt, Hindernisse)<textarea id="daNote" maxlength="500"></textarea></label>
+    </div>
+    <p class="muted" id="daErr" style="color:var(--red)"></p>
+    <div class="bar"><button type="submit" class="pri">Speichern</button><button type="button" id="daShape">Kontur bearbeiten</button><button type="button" id="daDel" class="danger">Löschen</button></div>
   </form>
 </dialog>
 
@@ -967,12 +993,12 @@ function renderAreas() {
   const as = all.filter(o => !f || (f === '-' ? !o.kunde : o.kunde === f)).sort((a, b) => (a.kunde || '\uffff').localeCompare(b.kunde || '\uffff', 'de') || (a.name || '').localeCompare(b.name || '', 'de'));
   $('areaRows').innerHTML = as.length ? as.map(a => `<tr class="click" data-id="${esc(a.id)}"><td><b>${esc(a.name || 'Fläche')}</b></td>
     <td><input data-k="${esc(a.id)}" value="${esc(a.kunde || '')}" list="kundenList" maxlength="80" placeholder="Kunde fehlt" style="width:100%;${a.kunde ? '' : 'border-color:var(--red)'}"></td><td>${esc(a.kind || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td>
-    <td>${esc(jobs.filter(j => jobAreas(j).some(x => x.id === a.id)).map(j => j.name).join(', '))}</td><td><button data-id="${esc(a.id)}">Zeigen</button></td></tr>`).join('')
-    : '<tr><td colspan="6" class="empty">Noch keine Flächen. Importiere sie oder lege sie in der App an.</td></tr>';
+    <td>${esc(jobs.filter(j => jobAreas(j).some(x => x.id === a.id)).map(j => j.name).join(', '))}</td><td style="white-space:nowrap"><button data-id="${esc(a.id)}">Zeigen</button> <button data-ed="${esc(a.id)}">Bearbeiten</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">Noch keine Flächen. Zeichne sie auf der Karte ein, importiere sie oder lege sie in der App an.</td></tr>';
 }
 $('aKunde').addEventListener('change', renderAreas);
 $('areaRows').addEventListener('change', e => { const i = e.target.closest('input[data-k]'); const a = i && objs[i.dataset.k]; if (!a) return; const k = i.value.trim(); if (k !== (a.kunde || '')) putObj({ ...a, kunde: k, by: me.name, byId: me.id, t: Date.now() }) });
-$('areaRows').addEventListener('click', e => { if (e.target.closest('input')) return; const tr = e.target.closest('tr[data-id]'); const a = tr && objs[tr.dataset.id]; if (a) map.fitBounds(L.latLngBounds(a.c), { padding: [40, 40] }) });
+$('areaRows').addEventListener('click', e => { if (e.target.closest('input')) return; const ed = e.target.closest('[data-ed]'); if (ed) { const a = objs[ed.dataset.ed]; if (a) { map.fitBounds(L.latLngBounds(a.c), { padding: [40, 40] }); openArea(a, false) } return } const tr = e.target.closest('tr[data-id]'); const a = tr && objs[tr.dataset.id]; if (a) map.fitBounds(L.latLngBounds(a.c), { padding: [40, 40] }) });
 $('impBtn').addEventListener('click', () => { if (!$('impKunde').value.trim()) { note('Bitte zuerst den Kunden für die importierten Flächen eintragen.', true); $('impKunde').focus(); return } $('imp').click() });
 $('imp').addEventListener('change', async () => {
   const f = $('imp').files[0]; $('imp').value = ''; if (!f) return;
@@ -988,6 +1014,159 @@ $('imp').addEventListener('change', async () => {
     $('aKunde').value = kunde; note(`${out.length} Flächen/Punkte aus ${f.name} für ${kunde} importiert${bad ? `, ${bad} übersprungen` : ''}. Die Fahrer sehen sie sofort.`);
     map.fitBounds(L.latLngBounds(out.flatMap(o => o.type === 'area' ? o.c : [o.c])), { padding: [30, 30] });
   } catch (err) { note('Import fehlgeschlagen: ' + err.message, true) }
+});
+
+// ---------- Fläche zeichnen, erkennen, bearbeiten ----------
+const KINDS = ['Acker', 'Grünland', 'Wiese', 'Weide', 'Obst/Sonderkultur', 'Wald', 'Hof/Lager', 'Sonstiges'];
+const shapeLayer = L.layerGroup().addTo(map), draftLayer = L.layerGroup().addTo(map);
+const r6 = ll => [+ll.lat.toFixed(6), +ll.lng.toFixed(6)];
+let dmode = null, draft = [], shape = null, editArea = null;
+function pip(p, c) { let ins = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const a = c[i], b = c[j]; if ((a[0] > p[0]) !== (b[0] > p[0]) && p[1] < (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) + a[1]) ins = !ins } return ins }
+function setDBar(txt, btns) {
+  $('drawBar').hidden = !txt; $('drawTxt').textContent = txt || '';
+  $('drawBtns').innerHTML = (btns || []).map(([id, label, cls]) => `<button type="button" data-b="${id}" class="${cls || ''}">${label}</button>`).join('');
+  $('mapW').classList.toggle('drawing', dmode === 'area' || dmode === 'detect');
+}
+function startDraw() {
+  endDraw(); dmode = 'area'; draft = [];
+  if (map.getZoom() < 13) note('Tipp: Zoome zuerst nah an das Feld heran (Mausrad) und schalte oben rechts auf „Satellit“.');
+  drawDraft();
+}
+function drawDraft() {
+  draftLayer.clearLayers();
+  const n = draft.length;
+  if (n > 1) L.polyline(n > 2 ? [...draft, draft[0]] : draft, { color: '#e0262f', weight: 3, dashArray: n > 2 ? null : '6 6', interactive: false }).addTo(draftLayer);
+  if (n > 2) L.polygon(draft, { stroke: false, fillColor: '#e0262f', fillOpacity: .12, interactive: false }).addTo(draftLayer);
+  const dI = L.divIcon({ className: '', html: '<div class="vx d"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+  draft.forEach(p => L.marker(p, { icon: dI, interactive: false }).addTo(draftLayer));
+  if (dmode === 'detect') { setDBar('Klicke mitten in das Feld, dessen Grenze erkannt werden soll.', [['dBack', 'Zurück'], ['cancel', 'Abbrechen']]); return }
+  setDBar(`Neue Fläche: ${n} Ecke${n === 1 ? '' : 'n'}${n > 2 ? ' · ' + fmtArea(areaOf(draft)) : ''}. Klicke die Ecken der Fläche nacheinander auf der Karte an – oder lass die Feldgrenze automatisch erkennen.`,
+    [['detect', 'Feld erkennen'], ['undo', 'Letzte Ecke weg'], ['done', 'Fertig', 'pri'], ['cancel', 'Abbrechen']]);
+  $('drawBtns').querySelector('[data-b=done]').disabled = n < 3;
+  $('drawBtns').querySelector('[data-b=undo]').disabled = !n;
+}
+function endDraw() { dmode = null; draft = []; shape = null; draftLayer.clearLayers(); shapeLayer.clearLayers(); setDBar() }
+// Kontur-Editor: Ecken ziehen, Zwischenpunkte ziehen = neue Ecke, Ecke anklicken = löschen
+function startShape(o, isNew) {
+  draftLayer.clearLayers(); dmode = 'shape'; shape = { o, isNew, c: o.c.map(p => p.slice()) };
+  drawShape(); map.fitBounds(L.latLngBounds(shape.c), { padding: [60, 60] });
+}
+function drawShape() {
+  shapeLayer.clearLayers(); if (!shape) return;
+  const c = shape.c;
+  const poly = L.polygon(c, { color: '#e0262f', weight: 3, fillOpacity: .15, interactive: false }).addTo(shapeLayer);
+  const vI = L.divIcon({ className: '', html: '<div class="vx"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+  const mI = L.divIcon({ className: '', html: '<div class="vx m"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
+  c.forEach((p, i) => {
+    const m = L.marker(p, { icon: vI, draggable: true, zIndexOffset: 1000 }).addTo(shapeLayer);
+    m.on('drag', e => { c[i] = r6(e.target.getLatLng()); poly.setLatLngs(c) });
+    m.on('dragend', drawShape);
+    m.on('click', () => { if (c.length > 3) { c.splice(i, 1); drawShape() } });
+    const q = c[(i + 1) % c.length];
+    const mid = L.marker([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], { icon: mI, draggable: true }).addTo(shapeLayer);
+    mid.on('dragend', e => { c.splice(i + 1, 0, r6(e.target.getLatLng())); drawShape() });
+  });
+  setDBar(`Kontur: ${c.length} Ecken · ${fmtArea(areaOf(c))}. Rote Ecken ziehen zum Anpassen, helle Zwischenpunkte ziehen = neue Ecke, Ecke anklicken = löschen.`,
+    [['shOk', shape.isNew ? 'Weiter: Name und Kunde' : 'Kontur speichern', 'pri'], ['shCancel', 'Abbrechen']]);
+}
+// Feldgrenze aus OpenStreetMap vorschlagen
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const LU = { farmland: 'Acker', meadow: 'Wiese', grass: 'Grünland', orchard: 'Obst/Sonderkultur', vineyard: 'Obst/Sonderkultur', farmyard: 'Hof/Lager' };
+function simplify(c, tolM) {   // Douglas-Peucker in Metern
+  if (c.length < 60) return c;
+  const k = Math.cos(rad(c[0][0])), xy = p => [p[1] * 111320 * k, p[0] * 110540];
+  const P = c.map(xy), keep = new Uint8Array(c.length); keep[0] = keep[c.length - 1] = 1;
+  const st = [[0, c.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let mx = 0, mi = -1;
+    const [x1, y1] = P[a], [x2, y2] = P[b], L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1e-9;
+    for (let i = a + 1; i < b; i++) { const [x, y] = P[i], t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2)), d = Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)); if (d > mx) { mx = d; mi = i } }
+    if (mx > tolM) { keep[mi] = 1; st.push([a, mi], [mi, b]) }
+  }
+  return c.filter((_, i) => keep[i]);
+}
+async function detectField(ll) {
+  dmode = 'busy'; setDBar('Suche Feldgrenze in den Kartendaten …', [['cancel', 'Abbrechen']]);
+  const lu = '^(farmland|meadow|grass|orchard|vineyard|farmyard)$';
+  const q = `[out:json][timeout:20];is_in(${ll[0]},${ll[1]})->.a;(way(pivot.a)[landuse~"${lu}"];relation(pivot.a)[landuse~"${lu}"];);out geom;`;
+  let c = null, kind = 'Acker';
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+    const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+    clearTimeout(to);
+    const js = await r.json();
+    const found = (js.elements || []).map(e => {
+      const g = e.type === 'way' ? e.geometry : (e.members || []).find(m => m.role === 'outer' && m.geometry)?.geometry;
+      if (!g || g.length < 4) return null;
+      let ring = g.map(p => [+p.lat.toFixed(6), +p.lon.toFixed(6)]);
+      if (ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1]) ring.pop();
+      return { ring, kind: LU[e.tags?.landuse] || 'Acker' };
+    }).filter(x => x && x.ring.length > 2 && pip(ll, x.ring)).sort((a, b) => areaOf(a.ring) - areaOf(b.ring));
+    if (found[0]) { c = simplify(found[0].ring, 1.5); kind = found[0].kind }
+  } catch {}
+  if (dmode !== 'busy') return;   // inzwischen abgebrochen
+  if (!c) {
+    const dLat = 50 / 110540, dLon = 50 / (111320 * Math.cos(rad(ll[0])));
+    c = [[ll[0] - dLat, ll[1] - dLon], [ll[0] - dLat, ll[1] + dLon], [ll[0] + dLat, ll[1] + dLon], [ll[0] + dLat, ll[1] - dLon]].map(p => p.map(v => +v.toFixed(6)));
+    note('Keine Feldgrenze in den Kartendaten gefunden. Zieh die Ecken des Rechtecks auf die Feldgrenze (Satellitenbild hilft).', true);
+  } else note(`Vorschlag: ${kind}, ${fmtArea(areaOf(c))}. Prüfe die Kontur und passe sie an.`);
+  startShape({ id: rid(12), type: 'area', c, name: '', note: '', kind }, true);
+}
+map.on('click', e => {
+  if (dmode === 'area') { draft.push(r6(e.latlng)); drawDraft() }
+  else if (dmode === 'detect') detectField(r6(e.latlng));
+});
+$('drawBtns').addEventListener('click', e => {
+  const b = e.target.closest('button[data-b]'); if (!b) return;
+  switch (b.dataset.b) {
+    case 'detect': dmode = 'detect'; drawDraft(); break;
+    case 'dBack': dmode = 'area'; drawDraft(); break;
+    case 'undo': draft.pop(); drawDraft(); break;
+    case 'done': if (draft.length > 2) startShape({ id: rid(12), type: 'area', c: draft.slice(), name: '', note: '', kind: 'Acker' }, true); break;
+    case 'cancel': case 'shCancel': endDraw(); note(''); break;
+    case 'shOk': {
+      const { o, isNew, c } = shape;
+      if (isNew) { openArea({ ...o, c }, true) }
+      else { const a = objs[o.id]; if (a) putObj({ ...a, c, by: me.name, byId: me.id, t: Date.now() }); endDraw(); note(`Kontur von „${o.name || 'Fläche'}“ gespeichert (${fmtArea(areaOf(c))}). Die Fahrer sehen sie sofort.`) }
+    }
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dmode && !document.querySelector('dialog[open]')) { endDraw(); note('') } });
+$('drawBtn').addEventListener('click', startDraw);
+$('aDraw').addEventListener('click', startDraw);
+function openArea(o, isNew) {
+  editArea = { o, isNew }; fillKunden();
+  $('daTitle').textContent = isNew ? 'Neue Fläche' : 'Fläche bearbeiten';
+  $('daInfo').textContent = `Größe: ${fmtArea(areaOf(o.c))}${!isNew && o.by ? ' · zuletzt geändert von ' + o.by : ''}`;
+  $('daName').value = o.name || ''; $('daNote').value = o.note || '';
+  $('daKunde').value = o.kunde || (isNew && $('aKunde').value && $('aKunde').value !== '-' ? $('aKunde').value : '');
+  $('daKind').innerHTML = KINDS.map(k => `<option>${esc(k)}</option>`).join(''); $('daKind').value = KINDS.includes(o.kind) ? o.kind : 'Acker';
+  $('daShape').textContent = isNew ? 'Zurück zur Kontur' : 'Kontur bearbeiten';
+  $('daDel').hidden = isNew; delete $('daDel').dataset.sure; $('daDel').textContent = 'Löschen';
+  $('daErr').textContent = ''; $('dArea').showModal(); (isNew ? $('daName') : $('daKunde')).focus();
+}
+$('daClose').addEventListener('click', () => $('dArea').close());
+$('daForm').addEventListener('submit', e => {
+  e.preventDefault(); const { o, isNew } = editArea, kunde = $('daKunde').value.trim();
+  if (!kunde) { $('daErr').textContent = 'Bitte einen Kunden eintragen – jede Fläche gehört zu einem Kunden.'; $('daKunde').focus(); return }
+  const name = $('daName').value.trim() || 'Fläche';
+  const base = isNew ? o : (objs[o.id] || o);
+  putObj({ ...base, type: 'area', name, kunde, kind: $('daKind').value, note: $('daNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
+  $('dArea').close();
+  if (isNew) { endDraw(); if ($('aKunde').value && $('aKunde').value !== kunde) $('aKunde').value = '' }
+  note(`Fläche „${name}“ für ${kunde} ${isNew ? 'angelegt' : 'gespeichert'} (${fmtArea(areaOf(base.c))}). Die Fahrer sehen sie sofort.`);
+  if (tab === 'areas') renderAreas();
+});
+$('daShape').addEventListener('click', () => {
+  const { o, isNew } = editArea; $('dArea').close();
+  if (isNew) startShape(o, true); else startShape(objs[o.id] || o, false);
+});
+$('daDel').addEventListener('click', () => {
+  const b = $('daDel'), a = objs[editArea.o.id]; if (!a) return;
+  const inJobs = alive().filter(j => j.type === 'job' && jobAreas(j).some(x => x.id === a.id));
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = inJobs.length ? `Wirklich löschen? Steckt in ${inJobs.length} Auftrag/Aufträgen` : 'Wirklich löschen?'; return }
+  putObj({ id: a.id, type: 'area', deleted: true, by: me.name, byId: me.id, t: Date.now() });
+  $('dArea').close(); note(`Fläche „${a.name || 'Fläche'}“ gelöscht.`);
 });
 
 // ---------- Tabs, Einstellungen ----------
