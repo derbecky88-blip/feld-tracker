@@ -89,6 +89,7 @@ ul.l .a button{min-height:44px;padding:0 10px;font-size:14px}
 .rep b{display:block;overflow-wrap:anywhere}.rep .s{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
 .rep textarea{min-height:70px;margin-bottom:0}
 .rep input{margin-bottom:8px}
+#cDienstW.err label{color:var(--red)}
 .rep.err{border-color:var(--red)}.rep.err textarea{border-color:var(--red)}
 select{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-bottom:14px;min-height:44px}
 pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zone);padding:12px;border-radius:10px;margin:0 0 12px;overflow-wrap:anywhere}
@@ -317,8 +318,12 @@ table.h tfoot td{font-weight:700}
       <p class="info">Aus dem GPS vorausgefüllt – bitte prüfen und bei Bedarf ändern.</p>
       <div id="cBook"></div>
     </div>
+    <div id="cDienstW" hidden>
+      <label>Was hast du gemacht? (Pflicht – antippen, was erledigt wurde)</label>
+      <div class="seg" id="cDienst"></div>
+    </div>
     <div id="cFragen"></div>
-    <label for="cText">Was hast du gemacht? (Pflicht)</label>
+    <label for="cText" id="cTextL">Was hast du gemacht? (Pflicht)</label>
     <textarea id="cText" maxlength="2000"></textarea>
     <label>Diesel getankt?</label>
     <div class="seg" id="cDiesel"><button type="button" data-v="nein">Nein</button><button type="button" data-v="ja">Ja</button></div>
@@ -1300,9 +1305,16 @@ function fragenFor(j, e) {
   if (j?.anfahrt === true) push({ id: 'anfahrt', typ: 'zahl', text: 'Anfahrtszeit', einheit: 'Minuten' }, 'Auftrag');   // Pflicht, wenn Anfahrtskosten berechnet werden
   for (const q of j?.fragen || []) push(q, 'Auftrag');
   for (const n of e?.machines || []) { const m = machByName(n); for (const q of m?.fragen || []) push(q, m.name) }
-  for (const n of einsDienste(j, e)) { const d = dienstByName(n); for (const q of d?.fragen || []) push(q, 'Dienstleistung ' + d.name) }
+  for (const n of dienstChoices(j, e)) { const d = dienstByName(n); for (const q of d?.fragen || []) push({ ...q, dn: n }, 'Dienstleistung ' + d.name) }
   return out;
 }
+// Zur Auswahl beim Einsatz-Ende: Dienstleistungen des Auftrags plus die unterwegs gewählten
+function dienstChoices(j, e) { return [...new Set([...splitList(j?.taet), ...einsDienste(j, e)])] }
+function dienstUi() {
+  const sel = new Set([...$('cDienst').querySelectorAll('button.on')].map(b => b.dataset.v));
+  $('cFragen').querySelectorAll('.fq[data-dn]').forEach(r => { r.hidden = !sel.has(r.dataset.dn) });
+}
+$('cDienst').addEventListener('click', ev => { const b = ev.target.closest('button[data-v]'); if (!b) return; b.classList.toggle('on'); $('cDienstW').classList.remove('err'); dienstUi() });
 // Dienstleistungen, die in diesem Einsatz gemacht wurden (gewählte Tätigkeiten der Spur)
 function einsDienste(j, e) {
   const s = new Set((live?.segs || []).filter(x => x.x === e?.id && x.k).map(x => x.k)); if (e?.taet) s.add(e.taet);
@@ -1312,7 +1324,10 @@ function einsDienste(j, e) {
 function renderFragen(j, e) {
   const qs = fragenFor(j, e);
   $('matList').innerHTML = [...new Set(alive().filter(o => o.type === 'eins').flatMap(x => (x.antw || []).filter(a => a.material).map(a => a.material)).concat(['Streusalz', 'Splitt', 'Sole']))].map(m => `<option value="${esc(m)}">`).join('');
-  $('cFragen').innerHTML = qs.map(q => `<div class="rep fq" data-id="${esc(q.id)}" data-typ="${esc(q.typ)}"><b>${esc(q.text)}</b><span class="s">${esc(q.id === 'anfahrt' ? 'Pflichtangabe: In diesem Auftrag werden Anfahrtskosten berechnet' : q.src === 'Auftrag' ? 'Abfrage aus dem Auftrag' : q.src.startsWith('Dienstleistung ') ? 'Abfrage zur ' + q.src : 'Abfrage zur Maschine ' + q.src)}</span>
+  const ch = dienstChoices(j, e), pre = new Set(einsDienste(j, e));
+  $('cDienstW').hidden = !ch.length; $('cTextL').textContent = ch.length ? 'Bemerkung (optional)' : 'Was hast du gemacht? (Pflicht)';
+  $('cDienst').innerHTML = ch.map(n => `<button type="button" data-v="${esc(n)}" class="${pre.has(n) ? 'on' : ''}">${esc(n)}</button>`).join('');
+  $('cFragen').innerHTML = qs.map(q => `<div class="rep fq" data-id="${esc(q.id)}" data-typ="${esc(q.typ)}"${q.dn ? ` data-dn="${esc(q.dn)}"` : ''}><b>${esc(q.text)}</b><span class="s">${esc(q.id === 'anfahrt' ? 'Pflichtangabe: In diesem Auftrag werden Anfahrtskosten berechnet' : q.src === 'Auftrag' ? 'Abfrage aus dem Auftrag' : q.src.startsWith('Dienstleistung ') ? 'Abfrage zur ' + q.src : 'Abfrage zur Maschine ' + q.src)}</span>
     ${q.typ === 'material' ? `<div class="seg fqh"><button type="button" data-v="uns">Von uns geliefert</button><button type="button" data-v="kunde">Vom Kunden gestellt</button><button type="button" data-v="kein">Kein Material</button></div>
       <div class="fqm" hidden><div class="two"><div><label>Material</label><input class="fmat" list="matList" maxlength="40" value="${esc(/streu/i.test(q.text) ? 'Streusalz' : q.text)}" autocomplete="off"></div>
       <div><label>Menge</label><input class="fmen" inputmode="decimal" maxlength="8" autocomplete="off"></div></div>
@@ -1321,6 +1336,7 @@ function renderFragen(j, e) {
     : q.typ === 'janein' ? `<div class="seg fqh"><button type="button" data-v="ja">Ja</button><button type="button" data-v="nein">Nein</button></div>`
     : `<textarea class="fval" maxlength="500" aria-label="${esc(q.text)}"></textarea>`}</div>`).join('');
   $('cFragen').dataset.q = JSON.stringify(qs);
+  dienstUi();
 }
 $('cFragen').addEventListener('click', e => {
   const b = e.target.closest('.fqh button[data-v]'); if (!b) return; const r = b.closest('.fq');
@@ -1330,7 +1346,7 @@ $('cFragen').addEventListener('click', e => {
 function readFragen() {
   const qs = JSON.parse($('cFragen').dataset.q || '[]'), out = []; let bad = null;
   for (const q of qs) {
-    const r = $('cFragen').querySelector(`.fq[data-id="${CSS.escape(q.id)}"]`); if (!r) continue; r.classList.remove('err');
+    const r = $('cFragen').querySelector(`.fq[data-id="${CSS.escape(q.id)}"]`); if (!r || r.hidden) continue; r.classList.remove('err');
     const sel = r.querySelector('.fqh button.on')?.dataset.v, a = { id: q.id, typ: q.typ, text: q.text, src: q.src };
     if (q.typ === 'material') {
       const menge = num(r.querySelector('.fmen').value), mat = r.querySelector('.fmat').value.trim();
@@ -1365,7 +1381,9 @@ $('cForm').addEventListener('submit', ev => {
   const errs = [];
   const mh = num($('cMhV').value), text = $('cText').value.trim(), liter = num($('cLiter').value);
   if (e.machine && !(mh > 0 && mh < 48)) errs.push('Maschinenstunden');
-  if (text.length < 3) errs.push('was du gemacht hast');
+  const dsel = [...$('cDienst').querySelectorAll('button.on')].map(b => b.dataset.v), hasCh = !$('cDienstW').hidden;
+  if (hasCh && !dsel.length) { errs.push('was du gemacht hast (Dienstleistung antippen)'); $('cDienstW').classList.add('err') }
+  if (!hasCh && text.length < 3) errs.push('was du gemacht hast');
   if (!cDiesel) errs.push('ob Diesel getankt wurde');
   if (cDiesel === 'ja' && !(liter > 0)) errs.push('die Diesel-Menge');
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
@@ -1380,7 +1398,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   $('dClose').close(); dayChanged(); renderObjs();
