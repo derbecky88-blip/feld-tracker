@@ -58,6 +58,7 @@ h3:first-child{margin-top:0}
 ul.l{list-style:none;margin:0 0 10px;padding:0}
 ul.l li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
 ul.l .t{font-weight:600;overflow-wrap:anywhere}
+.mine{display:inline-block;font-size:12px;background:#0d8a4f;color:#fff;border-radius:99px;padding:1px 8px;vertical-align:1px}
 ul.l .s{font-size:13px;color:var(--muted);grid-column:1}
 ul.l .a{grid-row:1/3;grid-column:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
 ul.l .a button{min-height:44px;padding:0 10px;font-size:14px}
@@ -133,6 +134,17 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .trw .day{padding-left:28px;font-weight:400}
 .vx{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #e0262f;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 .vx.m{width:16px;height:16px;margin:3px;opacity:.75;border-width:2px;background:#ffe3e3}
+#bigBtn{position:absolute;left:10px;top:84px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+body.big header,body.big #jobRow,body.big .stats,body.big .ctl{display:none}
+body.big main{min-height:0}
+body.big #bigBtn{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+table.h{border-collapse:collapse;width:100%;font-size:14px;margin-bottom:12px}
+table.h th,table.h td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.h th{font-size:12px;color:var(--muted)}
+table.h td.n,table.h th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.h tfoot td{font-weight:700}
+.korr{display:block;font-size:12px;color:#7a4a00;background:#fff4d6;border-radius:6px;padding:4px 6px;margin-top:4px}
+.korr button{min-height:36px;font-size:13px;margin-top:4px}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt}@page{margin:14mm}}
 @media(prefers-reduced-motion:reduce){.tg input,.tg input::after{transition:none}}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
@@ -147,6 +159,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 <div id="msg"></div>
 <main>
   <div id="map"></div>
+  <button id="bigBtn" aria-label="Karte vergrößern">⛶ Groß</button>
   <div id="trChip" hidden><span id="trChipT"></span><button id="trChipF">Filter</button><button id="trChipX">Beenden</button></div>
   <div id="bar"><p id="barTxt"></p><div class="row" id="barBtns"></div></div>
 </main>
@@ -179,7 +192,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
     <p class="info" id="eInfo"></p>
     <label for="eName">Name</label>
     <input id="eName" maxlength="80" autocomplete="off">
-    <div id="eKindW"><label for="eKind">Art der Fläche</label><select id="eKind"></select></div>
+    <div id="eKindW"><label for="eKunde">Kunde (Pflicht)</label><input id="eKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer"><label for="eKind">Art der Fläche</label><select id="eKind"></select></div>
     <label for="eNote">Notiz</label>
     <textarea id="eNote" maxlength="2000"></textarea>
     <div class="btns">
@@ -193,6 +206,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 <dialog id="dList">
   <div class="dh"><h2>Liste</h2><button id="lClose">Schließen</button></div>
   <div class="db">
+    <div class="btns" style="margin-bottom:6px"><button class="pri" id="hoursBtn">Meine Stunden (Monat)</button></div>
     <h3>Arbeitstage</h3>
     <ul class="l" id="lDays"></ul>
     <div class="btns"><button id="csvAll">Alle Tage als CSV (Excel)</button></div>
@@ -202,7 +216,9 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
       <button id="impBtn" class="pri">Flächen importieren</button>
       <button id="geo">Als GeoJSON exportieren</button>
     </div>
-    <p class="info" style="margin-top:8px">Import: GeoJSON, KML/KMZ-entpackt (Google Earth) oder Shape als ZIP (.shp, .dbf, .prj zusammen gezippt).</p>
+    <label for="impKunde" style="margin-top:10px">Kunde für importierte Flächen (Pflicht)</label>
+    <input id="impKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer">
+    <p class="info" style="margin-top:0">Import: GeoJSON, KML/KMZ-entpackt (Google Earth) oder Shape als ZIP (.shp, .dbf, .prj zusammen gezippt).</p>
     <input type="file" id="imp" accept=".geojson,.json,.kml,.zip" hidden>
   </div>
 </dialog>
@@ -216,8 +232,10 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
     <form id="jForm">
       <label for="jName">Auftrag / Arbeit</label>
       <input id="jName" maxlength="80" placeholder="z.B. Mais häckseln" autocomplete="off">
-      <label for="jKunde">Kunde</label>
-      <input id="jKunde" maxlength="80" autocomplete="off">
+      <label for="jKunde">Kunde (Pflicht)</label>
+      <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
+      <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
+      <div id="jTeam" class="chk"></div>
       <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
       <div id="jAreas" class="chk"></div>
       <label for="jResp">Verantwortlich (holt die Unterschrift des Kunden ein)</label>
@@ -357,7 +375,18 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
   </div>
 </dialog>
 <div id="printDoc"></div>
-<datalist id="jobNames"></datalist>
+<datalist id="jobNames"></datalist><datalist id="kundenList"></datalist>
+
+<dialog id="dHours">
+  <div class="dh"><h2>Meine Stunden</h2><button id="hClose">Schließen</button></div>
+  <div class="db">
+    <div class="btns" style="align-items:center;margin-bottom:10px"><button id="hPrev" aria-label="Vormonat">◀</button><b id="hMonth" style="flex:1;text-align:center;font-size:17px"></b><button id="hNext" aria-label="Nächster Monat">▶</button></div>
+    <div class="sum" id="hSum"></div>
+    <div style="overflow-x:auto"><table class="h"><thead><tr><th>Tag</th><th>Beginn–Ende</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">Pause</th><th class="n">Arbeitszeit</th></tr></thead><tbody id="hRows"></tbody><tfoot id="hFoot"></tfoot></table></div>
+    <p class="info">Arbeitszeit = Arbeit + Fahrt (Pausen zählen nicht). Ändert das Büro einen Tag, siehst du hier das Original, die neue Zeit und den Grund.</p>
+    <div class="btns"><button id="hCsv">Monat als CSV</button></div>
+  </div>
+</dialog>
 
 <dialog id="dTeam">
   <div class="dh"><h2>Team</h2><button id="tClose">Schließen</button></div>
@@ -379,6 +408,15 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
       <div class="btns">
         <button class="pri grow" id="tCopy">Link kopieren</button>
         <button id="tLeave">Team verlassen</button>
+      </div>
+      <h3>Benachrichtigungen</h3>
+      <p class="info" id="nState"></p>
+      <div class="btns" style="margin-bottom:8px"><button id="nAllow">Benachrichtigungen erlauben</button></div>
+      <div id="tOffice">
+        <h3>Büro-Dashboard (PC)</h3>
+        <p class="info">Diesen Link am Büro-PC öffnen: Live-Karte, Aufträge anlegen und Team zuweisen, Stunden auswerten, Abrechnung.</p>
+        <input id="oLink" readonly>
+        <div class="btns" style="margin-bottom:8px"><button id="oCopy">Büro-Link kopieren</button></div>
       </div>
       <h3>Spuren der Kollegen zeigen</h3>
       <div class="seg" id="fDays">
@@ -479,7 +517,7 @@ function drawDay(day, fit) {
   const col = colorOf(me.id), all = [];
   for (const s of day.segs) {
     if (s.pts.length > 1) L.polyline(s.pts.map(p => [p[0], p[1]]), { color: col, weight: 5, opacity: .9, dashArray: s.a === 'fahrt' ? '8 8' : null })
-      .bindTooltip(`${me.name || 'Ich'} · ${ACTS[s.a].n} ${hm(s.s)}–${s.e ? hm(s.e) : 'jetzt'}`, { sticky: true }).addTo(trackLayer);
+      .bindTooltip(esc(`${me.name || 'Ich'} · ${ACTS[s.a].n} ${hm(s.s)}–${s.e ? hm(s.e) : 'jetzt'}`), { sticky: true }).addTo(trackLayer);
     all.push(...s.pts);
   }
   if (all.length) L.marker([all[0][0], all[0][1]], { icon: pin('A', '#0b0d14'), interactive: false }).addTo(trackLayer);
@@ -492,7 +530,9 @@ let objs = load(K.objs, {});
 const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b.t - a.t);
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
-const objInfo = o => o.type === 'area' ? `${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
+const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area').map(o => (o.kunde || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+function fillKunden() { $('kundenList').innerHTML = kunden().map(k => `<option value="${esc(k)}">`).join('') }
+const objInfo = o => o.type === 'area' ? `${o.kunde ? 'Kunde: ' + o.kunde + ' · ' : 'kein Kunde · '}${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
 function popHtml(o) {
   return `<div class="pop"><b>${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</b>
     <br><small>${esc(objInfo(o))}</small>
@@ -504,11 +544,11 @@ function renderObjs() {
   objLayer.clearLayers();
   const aj = live?.eins ? objs[live.eins.job] : null, ord = aj ? jobAreas(aj).map(a => a.id) : [];
   for (const o of marks()) {
-    if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(o.name || 'Punkt', { className: 'nm', direction: 'top', offset: [0, -12] }).addTo(objLayer);
+    if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(esc(o.name || 'Punkt'), { className: 'nm', direction: 'top', offset: [0, -12] }).addTo(objLayer);
     else {
       const n = ord.indexOf(o.id), act = live?.field === o.id;
       L.polygon(o.c, { color: act ? '#0d8a4f' : '#f0a400', weight: act ? 4 : 3, fillOpacity: act ? .32 : .22 }).bindPopup(() => popHtml(o))
-        .bindTooltip(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'} · ${fmtArea(areaOf(o.c))}${aj?.fieldsDone?.[o.id] ? ' ✓' : ''}`, { className: 'nm', sticky: n < 0, permanent: n >= 0, direction: 'center' }).addTo(objLayer);
+        .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${aj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm', sticky: n < 0, permanent: n >= 0, direction: 'center' }).addTo(objLayer);
     }
   }
 }
@@ -518,6 +558,7 @@ function putObj(o, fromNet, quiet) {
   objs[o.id] = o;
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true) }
   if (!fromNet) teamPub('obj/' + o.id, o);
+  else if (o.type === 'job' || o.type === 'korr') scheduleNews();
   return true;
 }
 
@@ -531,13 +572,15 @@ function openEdit(o, isNew) {
   $('eNote').value = o.note || '';
   $('eKindW').hidden = o.type !== 'area';
   $('eKind').innerHTML = KINDS.map(k => `<option>${k}</option>`).join(''); $('eKind').value = o.kind || 'Acker';
+  fillKunden(); $('eKunde').value = o.kunde || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = '';
   $('eDel').hidden = isNew;
   $('dEdit').showModal();
   setTimeout(() => $('eName').focus(), 50);
 }
 $('eForm').addEventListener('submit', e => {
   e.preventDefault(); if (!editing) return;
-  putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), ...(editing.o.type === 'area' ? { kind: $('eKind').value } : {}), by: me.name || 'Ich', byId: me.id, t: Date.now() });
+  if (editing.o.type === 'area' && !$('eKunde').value.trim()) { $('eKunde').style.borderColor = 'var(--red)'; $('eKunde').placeholder = 'Bitte den Kunden eintragen'; $('eKunde').focus(); return }
+  putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), ...(editing.o.type === 'area' ? { kind: $('eKind').value, kunde: $('eKunde').value.trim() } : {}), by: me.name || 'Ich', byId: me.id, t: Date.now() });
   $('dEdit').close(); editing = null; map.closePopup();
 });
 $('eCancel').addEventListener('click', () => { $('dEdit').close(); editing = null });
@@ -573,13 +616,14 @@ function drawBar() {
     $('barBtns').querySelector('[data-b=undo]').disabled = !n;
   }
 }
-function endMode() { mode = null; draft = []; walk = false; shape = null; shapeLayer.clearLayers(); draftLine.setLatLngs([]); setBar(); map.getContainer().style.cursor = '' }
+function endMode() { mode = null; draft = []; walk = false; shape = null; shapeLayer.clearLayers(); draftLine.setLatLngs([]); setBar(); map.getContainer().style.cursor = ''; if (bigAuto) { bigAuto = false; setBig(false) } }
 
 // Kontur-Editor: Ecken ziehen, Zwischenpunkte ziehen = neue Ecke, Ecke antippen = löschen
 let shape = null;
 const shapeLayer = L.layerGroup().addTo(map);
 function startShape(o, isNew) {
   mode = 'shape'; shape = { o, isNew, c: o.c.map(p => p.slice()) }; follow = false;
+  if (small()) setBig(true, true);
   drawShape(); map.fitBounds(L.latLngBounds(shape.c), { padding: [40, 40] });
 }
 function drawShape() {
@@ -768,7 +812,7 @@ function newSeg(a) {
   live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, g, pts: start });
 }
 function ensureDay() { if (!live) { const now = Date.now(); live = { id: now, start: now, segs: [], job: null } } }
-function dayChanged() { save(K.live, live); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
+function dayChanged() { save(K.live, live); pubTag(live); save(K.objs, objs); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
 function switchAct(a) {
   ensureDay();
   const c = cur();
@@ -815,20 +859,36 @@ $('gpsFree').addEventListener('change', () => {
 
 // Auftragsliste
 function renderJobList() {
-  const open = alive().filter(o => o.type === 'job' && !o.done), done = alive().filter(o => o.type === 'job' && o.done).slice(0, 30);
+  const mine = o => (o.assigned || []).includes(me.id);
+  const open = alive().filter(o => o.type === 'job' && !o.done).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done).slice(0, 30);
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
-    return esc([o.kunde, areaTxt(o), o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
-  $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}</span>
+    return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
+  $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
-  $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
+  $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('') : '<li class="empty">Noch keine.</li>';
-  jSel = []; renderJAreas(); $('jResp').value = me.name || '';
+  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); $('jResp').value = me.name || '';
 }
+let jTeam = new Set();
+function knownWorkers() {   // id -> Name (ohne Büro)
+  const w = {};
+  for (const o of alive()) if (o.type === 'eins' && o.byId) w[o.byId] = o.by || w[o.byId];
+  for (const [id, p] of Object.entries(peers)) if (p.name && !id.startsWith('buero')) w[id] = p.name;
+  w[me.id] = (me.name || 'Ich') + ' (ich)';
+  return w;
+}
+function renderJTeam() {
+  const w = knownWorkers();
+  $('jTeam').innerHTML = Object.entries(w).sort((a, b) => a[1].localeCompare(b[1], 'de')).map(([id, n]) => `<button type="button" data-w="${esc(id)}" class="${jTeam.has(id) ? 'on' : ''}"><span class="sw" style="background:${colorOf(id)}"></span>${esc(n)}</button>`).join('');
+}
+$('jTeam').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; const id = b.dataset.w; jTeam.has(id) ? jTeam.delete(id) : jTeam.add(id); renderJTeam() });
+$('jKunde').addEventListener('input', renderJAreas);
 let jSel = [];
 function renderJAreas() {
-  const as = marks().filter(o => o.type === 'area');
-  $('jAreas').innerHTML = as.length ? as.map(o => { const i = jSel.indexOf(o.id); return `<button type="button" data-id="${esc(o.id)}" class="${i >= 0 ? 'on' : ''}">${i >= 0 ? i + 1 + '. ' : ''}${esc(o.name || 'Fläche')} · ${esc(o.kind || '')} ${esc(fmtArea(areaOf(o.c)))}</button>` }).join('')
+  const k = $('jKunde').value.trim().toLowerCase(), rank = o => (o.kunde || '').toLowerCase() === k && k ? 0 : !o.kunde ? 1 : 2;
+  const as = marks().filter(o => o.type === 'area').sort((a, b) => (jSel.includes(b.id) - jSel.includes(a.id)) || rank(a) - rank(b));
+  $('jAreas').innerHTML = as.length ? as.map(o => { const i = jSel.indexOf(o.id); return `<button type="button" data-id="${esc(o.id)}" class="${i >= 0 ? 'on' : ''}">${i >= 0 ? i + 1 + '. ' : ''}${esc(o.name || 'Fläche')} · ${esc(o.kind || '')} ${esc(fmtArea(areaOf(o.c)))}${o.kunde ? ' · ' + esc(o.kunde) : ' · ohne Kunde'}</button>` }).join('')
     : '<p class="info">Noch keine Flächen angelegt.</p>';
 }
 $('jAreas').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; const i = jSel.indexOf(b.dataset.id); i >= 0 ? jSel.splice(i, 1) : jSel.push(b.dataset.id); renderJAreas() });
@@ -847,7 +907,12 @@ $('jForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('jName').value.trim();
   if (!name) { $('jName').focus(); $('jName').placeholder = 'Bitte einen Namen eintragen'; return }
-  const o = { id: rid(12), type: 'job', name, kunde: $('jKunde').value.trim(), areas: jSel.slice(), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  const kunde = $('jKunde').value.trim();
+  if (!kunde) { $('jKunde').focus(); $('jKunde').placeholder = 'Bitte den Kunden eintragen'; return }
+  const w = knownWorkers(), assigned = [...jTeam];
+  jSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name || 'Ich', byId: me.id, t: Date.now() - 1 - i }) });
+  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  seen[o.id] = 1; save('gpstrack.seen', seen);
   putObj(o); $('jForm').reset(); $('dJob').close(); openStart(o.id);
 });
 
@@ -1204,6 +1269,7 @@ $('endForm').addEventListener('submit', e => {
   const now = Date.now(), c = cur(); if (c) c.e = now;
   live.end = now; live.dist = dayDist(live); live.by = me.name || '';
   live.report = { eins: myEins(live).map(e => e.id), none: v.none, extra, note: v.note };
+  pubTag(live); save(K.objs, objs);
   teamTrail(true);
   days.unshift(live); save(K.days, days); save(DRAFT, null);
   const s = sums(live);
@@ -1411,13 +1477,13 @@ function renderPeers() {
     const col = colorOf(id), p = peers[id], name = id === me.id ? (me.name || 'Ich') : (p?.name || '?'), test = scopeTest(id);
     if (test) for (const ln of trailLines(trailPts(id), test)) {
       L.polyline(ln.pts.map(q => [q[0], q[1]]), { color: col, weight: 4, opacity: .85, dashArray: ln.act === 'fahrt' ? '8 8' : null })
-        .bindTooltip(`${name} · ${ACTS[ln.act]?.n || ''} · ${dDate(ln.pts[0][2])} ${hm(ln.pts[0][2])}–${hm(ln.pts.at(-1)[2])}`, { sticky: true }).addTo(peerLayer);
+        .bindTooltip(esc(`${name} · ${ACTS[ln.act]?.n || ''} · ${dDate(ln.pts[0][2])} ${hm(ln.pts[0][2])}–${hm(ln.pts.at(-1)[2])}`), { sticky: true }).addTo(peerLayer);
       bounds.push(...ln.pts.map(q => [q[0], q[1]]));
     }
     if (id === me.id || !p || p.lat == null) continue;
     const old = Date.now() - p.t > 180000;
     L.marker([p.lat, p.lon], { icon: pin((p.name || '?').slice(0, 2).toUpperCase(), col, old ? 'old' : ''), zIndexOffset: 500 })
-      .bindTooltip(`${p.name || '?'}${p.act ? ' · ' + ACTS[p.act]?.n : ''}${p.job ? ' · ' + p.job : ''} · ${ago(p.t)}`, { className: 'nm', direction: 'top', offset: [0, -12] })
+      .bindTooltip(esc(`${p.name || '?'}${p.act ? ' · ' + ACTS[p.act]?.n : ''}${p.job ? ' · ' + p.job : ''} · ${ago(p.t)}`), { className: 'nm', direction: 'top', offset: [0, -12] })
       .addTo(peerLayer);
   }
   meDot.setStyle({ fillColor: colorOf(me.id) });
@@ -1470,6 +1536,8 @@ function renderTeam() {
   $('tOff').hidden = on; $('tOn').hidden = !on;
   if (!on) return;
   $('link').value = teamLink();
+  $('oLink').value = `${location.origin}${location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/')}buero.html#team=${team.room}.${team.key}`;
+  $('tOffice').hidden = !isLeader(); notifUi();
   $('tState').textContent = conn ? 'Verbunden. Schick den Link an deine Kollegen – sie öffnen ihn im Handy-Browser.' : 'Verbinde …';
   $('fDays').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === filt));
   const list = Object.entries(peers).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
@@ -1602,7 +1670,7 @@ function geoToObjs(gj) {
   }
   return { out, bad };
 }
-$('impBtn').addEventListener('click', () => $('imp').click());
+$('impBtn').addEventListener('click', () => { if (!$('impKunde').value.trim()) { $('impKunde').style.borderColor = 'var(--red)'; $('impKunde').focus(); return } $('impKunde').style.borderColor = ''; $('imp').click() });
 $('imp').addEventListener('change', async () => {
   const f = $('imp').files[0]; $('imp').value = ''; if (!f) return;
   const nm = f.name.toLowerCase();
@@ -1615,7 +1683,8 @@ $('imp').addEventListener('change', async () => {
     const { out, bad } = geoToObjs(gj);
     if (!out.length) { note(`In ${f.name} wurden keine Flächen oder Punkte gefunden${bad ? ` (${bad} mit unbekanntem Koordinatensystem übersprungen)` : ''}.`, true); return }
     const now = Date.now();
-    out.forEach((o, i) => putObj({ ...o, by: me.name || 'Import', byId: me.id, t: now + i }, false, true));
+    const kunde = $('impKunde').value.trim();
+    out.forEach((o, i) => putObj({ ...o, ...(o.type === 'area' ? { kunde } : {}), by: me.name || 'Import', byId: me.id, t: now + i }, false, true));
     save(K.objs, objs); renderObjs();
     const na = out.filter(o => o.type === 'area').length, np = out.length - na;
     const ha = out.filter(o => o.type === 'area').reduce((s, o) => s + areaOf(o.c), 0);
@@ -1643,7 +1712,7 @@ function renderList() {
     <span class="a"><button data-o="show" data-id="${esc(o.id)}">Zeigen</button><button data-o="edit" data-id="${esc(o.id)}">Bearbeiten</button></span></li>`).join('')
     : '<li class="empty">Noch nichts markiert. Nutze „+ Punkt“, „+ Fläche“ oder importiere Flächen.</li>';
 }
-$('listBtn').addEventListener('click', () => { renderList(); $('dList').showModal() });
+$('listBtn').addEventListener('click', () => { renderList(); fillKunden(); $('dList').showModal() });
 $('lClose').addEventListener('click', () => $('dList').close());
 $('lObjs').addEventListener('click', e => {
   const b = e.target.closest('button'); const o = b && objs[b.dataset.id]; if (!o) return;
@@ -1667,11 +1736,126 @@ $('lDays').addEventListener('click', e => {
   }
 });
 
+
+// ---------- Große Karte (Handy) ----------
+const small = () => matchMedia('(max-width: 900px)').matches;
+var bigAuto = false;
+function setBig(on, auto) {
+  if (on === document.body.classList.contains('big')) return;
+  document.body.classList.toggle('big', on);
+  $('bigBtn').textContent = on ? '✕ Karte klein' : '⛶ Groß';
+  $('bigBtn').setAttribute('aria-label', on ? 'Karte verkleinern' : 'Karte vergrößern');
+  if (on) { bigAuto = !!auto; if (!history.state?.big) history.pushState({ big: 1 }, '') }
+  setTimeout(() => map.invalidateSize(), 60);
+}
+window.addEventListener('popstate', () => { if (document.body.classList.contains('big')) { bigAuto = false; document.body.classList.remove('big'); $('bigBtn').textContent = '⛶ Groß'; setTimeout(() => map.invalidateSize(), 60) } });
+$('bigBtn').addEventListener('click', e => { e.stopPropagation(); setBig(!document.body.classList.contains('big')) });
+L.DomEvent.disableClickPropagation($('bigBtn'));
+map.on('click', () => { if (!mode && small() && !document.body.classList.contains('big')) setBig(true) });
+['addPt', 'addArea'].forEach(id => $(id).addEventListener('click', () => { if (small()) setBig(true, true) }));
+
+// ---------- Arbeitstage fürs Büro (Stundenauswertung) ----------
+const tagId = d => 'tag_' + me.id + '_' + d.id;
+function tagOf(d) {
+  const x = sums(d);
+  return { id: tagId(d), type: 'tag', day: d.id, start: d.start, end: d.end || null, arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause,
+    segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), note: d.report?.note || '', extra: d.report?.extra || [], km: +(dayDist(d) / 1000).toFixed(1),
+    by: me.name || '', byId: me.id, t: Date.now() };
+}
+function pubTag(d) { if (d) putObj(tagOf(d), false, true) }
+function syncTags() {   // ältere Tage (62 Tage) einmalig ans Büro geben
+  const from = midnight(62);
+  for (const d of days) if (d.start >= from && (!objs[tagId(d)] || objs[tagId(d)].end !== (d.end || null))) putObj(tagOf(d), false, true);
+  save(K.objs, objs);
+}
+const korrOf = d => { const k = objs['korr_' + tagId(d)]; return k && !k.deleted ? k : null };
+function effDay(d) {   // gültige Werte (Korrektur des Büros hat Vorrang)
+  const x = sums(d), k = korrOf(d);
+  if (k) return { start: k.start, end: k.end, pause: k.pause, work: Math.max(0, k.end - k.start - k.pause), arbeit: x.arbeit, fahrt: x.fahrt, korr: k };
+  return { start: d.start, end: d.end || null, pause: x.pause, work: x.arbeit + x.fahrt, arbeit: x.arbeit, fahrt: x.fahrt, korr: null };
+}
+
+// ---------- Meine Stunden ----------
+let hMon = new Date(); hMon.setDate(1); hMon.setHours(0, 0, 0, 0);
+const monName = d => d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+function monthDays() {
+  const a = hMon.getTime(), b = new Date(hMon.getFullYear(), hMon.getMonth() + 1, 1).getTime();
+  return (live ? [live] : []).concat(days).filter(d => d.start >= a && d.start < b).sort((x, y) => x.start - y.start);
+}
+function renderHours() {
+  const ds = monthDays();
+  $('hMonth').textContent = monName(hMon);
+  let tw = 0, ta = 0, tf = 0, tp = 0;
+  $('hRows').innerHTML = ds.length ? ds.map(d => { const e = effDay(d), k = e.korr; tw += e.work; ta += e.arbeit; tf += e.fahrt; tp += e.pause;
+    const open = k && (k.ack || 0) < (k.hist || []).length, last = k?.hist?.at(-1);
+    return `<tr><td>${esc(new Date(d.start).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }))}</td>
+      <td>${hm(e.start)}–${e.end ? hm(e.end) : 'läuft'}${k ? `<span class="korr">Vom Büro geändert (${esc(last?.by || '')}, ${esc(new Date(last?.t || k.t).toLocaleDateString('de-DE'))}): ${esc(last?.reason || '')}<br>Original: ${hm(d.start)}–${d.end ? hm(d.end) : '?'}, Pause ${fmtHM(sums(d).pause)}, Arbeitszeit ${fmtHM(sums(d).arbeit + sums(d).fahrt)}
+        ${open ? `<br><button data-ack="${esc(k.id)}">Zur Kenntnis genommen</button>` : `<br>✓ zur Kenntnis genommen ${k.ackT ? esc(new Date(k.ackT).toLocaleDateString('de-DE')) : ''}`}</span>` : ''}</td>
+      <td class="n">${fmtHM(e.arbeit)}</td><td class="n">${fmtHM(e.fahrt)}</td><td class="n">${fmtHM(e.pause)}</td><td class="n"><b>${fmtHM(e.work)}</b></td></tr>` }).join('')
+    : '<tr><td colspan="6" class="empty">Keine Arbeitstage in diesem Monat.</td></tr>';
+  $('hFoot').innerHTML = ds.length ? `<tr><td colspan="2">Summe (${ds.length} Tage)</td><td class="n">${fmtHM(ta)}</td><td class="n">${fmtHM(tf)}</td><td class="n">${fmtHM(tp)}</td><td class="n">${fmtHM(tw)}</td></tr>` : '';
+  $('hSum').innerHTML = `<div><b>${fmtHM(tw)}</b><span>Arbeitszeit</span></div><div><b>${ds.length}</b><span>Arbeitstage</span></div><div><b>${fmtHM(ds.length ? tw / ds.length : 0)}</b><span>Ø je Tag</span></div><div><b>${ds.filter(d => korrOf(d)).length}</b><span>vom Büro geändert</span></div>`;
+}
+$('hoursBtn').addEventListener('click', () => { $('dList').close(); hMon = new Date(); hMon.setDate(1); hMon.setHours(0, 0, 0, 0); renderHours(); $('dHours').showModal() });
+$('hClose').addEventListener('click', () => $('dHours').close());
+$('hPrev').addEventListener('click', () => { hMon.setMonth(hMon.getMonth() - 1); renderHours() });
+$('hNext').addEventListener('click', () => { hMon.setMonth(hMon.getMonth() + 1); renderHours() });
+$('hRows').addEventListener('click', e => { const b = e.target.closest('button[data-ack]'); const k = b && objs[b.dataset.ack]; if (!k) return;
+  putObj({ ...k, ack: (k.hist || []).length, ackT: Date.now(), ackBy: me.name || '', t: Date.now() }); seenK[k.id] = (k.hist || []).length; save('gpstrack.seenk', seenK); renderHours() });
+$('hCsv').addEventListener('click', () => {
+  const rows = [['Datum', 'Mitarbeiter', 'Beginn', 'Ende', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Pause (Std.)', 'Arbeitszeit (Std.)', 'Geändert vom Büro', 'Grund', 'Original Beginn', 'Original Ende']];
+  for (const d of monthDays()) { const e = effDay(d), k = e.korr;
+    rows.push([new Date(d.start).toLocaleDateString('de-DE'), me.name || '', hm(e.start), e.end ? hm(e.end) : '', de(ms2h(e.arbeit), 2), de(ms2h(e.fahrt), 2), de(ms2h(e.pause), 2), de(ms2h(e.work), 2),
+      k ? (k.hist?.at(-1)?.by || '') + ' ' + new Date(k.hist?.at(-1)?.t || k.t).toLocaleString('de-DE') : '', k?.hist?.at(-1)?.reason || '', k ? hm(d.start) : '', k && d.end ? hm(d.end) : '']) }
+  download(`stunden-${hMon.toLocaleDateString('sv').slice(0, 7)}.csv`, '\ufeff' + rows.map(r => r.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n'), 'text/csv');
+});
+
+// ---------- Benachrichtigungen (neuer Auftrag, Zeitkorrektur) ----------
+let seen = load('gpstrack.seen', null), seenK = load('gpstrack.seenk', {}), swReg = null, newsT = null;
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
+function notify(title, body, tag) {
+  try { navigator.vibrate?.([200, 100, 200]) } catch {}
+  if (window.Notification?.permission === 'granted' && swReg) swReg.showNotification(title, { body, tag, icon: undefined }).catch(() => {});
+}
+function checkNews() {
+  newsT = null;
+  if (!seen) { seen = {}; for (const o of alive()) if (o.type === 'job') seen[o.id] = 1; save('gpstrack.seen', seen) }   // erster Start: alte Aufträge nicht melden
+  const msgs = [];
+  for (const o of alive()) {
+    if (o.type === 'job' && !o.done && (o.assigned || []).includes(me.id) && !seen[o.id]) {
+      seen[o.id] = 1; msgs.push(`Neuer Auftrag für dich: „${o.name}“${o.kunde ? ' bei ' + o.kunde : ''}${o.datum ? ', geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : ''}.`);
+      notify('Neuer Auftrag: ' + o.name, [o.kunde, o.note].filter(Boolean).join(' – ') || 'Du bist im Team eingeteilt.', 'job_' + o.id);
+    }
+    if (o.type === 'korr' && o.worker === me.id) {
+      const n = (o.hist || []).length;
+      if (n > (o.ack || 0) && n > (seenK[o.id] || 0)) {
+        seenK[o.id] = n; const h = o.hist.at(-1);
+        msgs.push(`Deine Arbeitszeit am ${new Date(o.day).toLocaleDateString('de-DE')} wurde vom Büro geändert (${h.by}): ${h.reason}. Bitte unter Liste → Meine Stunden ansehen.`);
+        notify('Arbeitszeit geändert', `${new Date(o.day).toLocaleDateString('de-DE')}: ${h.reason}`, 'korr_' + o.id);
+      }
+    }
+  }
+  save('gpstrack.seen', seen); save('gpstrack.seenk', seenK);
+  if (msgs.length) note(msgs.join(' '));
+}
+const scheduleNews = () => { if (!newsT) newsT = setTimeout(checkNews, 800) };
+function notifUi() {
+  const p = window.Notification ? Notification.permission : 'none';
+  $('nState').textContent = p === 'granted' ? 'Erlaubt. Du bekommst einen Hinweis, wenn du einem Auftrag zugeteilt wirst oder das Büro deine Zeiten ändert – solange die App geöffnet ist oder im Hintergrund läuft.'
+    : p === 'denied' ? 'Blockiert. Erlaube Benachrichtigungen in den Browser-Einstellungen für diese Seite.'
+    : p === 'none' ? 'Dieser Browser kann keine Benachrichtigungen. Neue Aufträge siehst du beim Öffnen der App.'
+    : 'Noch nicht erlaubt. Tippe auf den Knopf, damit du neue Aufträge mitbekommst.';
+  $('nAllow').hidden = p !== 'default';
+}
+$('nAllow').addEventListener('click', async () => { try { await Notification.requestPermission() } catch {} notifUi() });
+$('oCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('oLink').value); $('oCopy').textContent = 'Kopiert ✓' } catch { $('oLink').select() } setTimeout(() => $('oCopy').textContent = 'Büro-Link kopieren', 2500) });
+
 // ---------- Start ----------
 save(K.days, days); if (live) save(K.live, live);
 renderObjs(); renderJob(true);
 if (live) { drawDay(live, true); keepAwake(); note('Laufender Arbeitstag wiederhergestellt.') }
 render();
+syncTags(); if (live) pubTag(live); checkNews();
 const t0 = parseHash(); if (t0) teamJoin(t0); else renderTeam();
 if (t0 && !me.role) { me.role = 'fahrer'; save(K.me, me) }
 if (t0 && !me.name) { $('tName').value = ''; $('dTeam').showModal() }

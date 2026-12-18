@@ -20,3 +20,20 @@ Web-App fürs Handy für Lohnunternehmen und Landwirte. Läuft komplett im Brows
   der Schlüssel steckt nur im Team-Link. Kein Login, keine Garantie für den Gratis-Server.
 - Rollen (Fahrer / Kolonnenführer) sind nur eine Einstellung auf dem Handy, keine echte Rechteverwaltung.
 - Bildschirm und Browser müssen während der Aufzeichnung an bleiben.
+
+## Büro-Dashboard (PC)
+
+`buero.html` – am Büro-PC öffnen. Den Link gibt es in der App unter **Team → Büro-Dashboard (PC)** (nur für Kolonnenführer/Admin sichtbar).
+
+- **Live**: alle Mitarbeiter in ihrer Farbe auf der Karte, Tätigkeit, Auftrag, zuletzt gesehen.
+- **Aufträge**: anlegen mit Kunde (Pflicht), Datum, Verantwortlichem, Flächen in Reihenfolge und **Team**. Die zugewiesenen Mitarbeiter bekommen einen Hinweis in der App und sehen den Auftrag oben als „Dir zugewiesen“.
+- **Abrechnung**: unterschriebene Auftragsberichte, PDF, CSV, „als abgerechnet markieren“.
+- **Stunden**: Monatsübersicht je Mitarbeiter, Hinweise nach Arbeitszeitgesetz (über 10 h, Pausen, 11 h Ruhezeit, Sonntag). Korrekturen nur mit Grund; das Original bleibt erhalten, jede Änderung wird protokolliert, und der Mitarbeiter wird benachrichtigt und bestätigt die Kenntnisnahme. CSV für die Lohnabrechnung.
+- **Einsätze**, **Maschinen**, **Flächen** (Import mit Kunde, Kunde je Fläche änderbar).
+
+## Weitere Punkte in der App
+
+- Jede Fläche gehört zu einem Kunden (Pflichtfeld beim Anlegen und beim Import).
+- **Meine Stunden** (Liste → Meine Stunden): Monatsauswertung der eigenen Arbeitszeit, Änderungen des Büros sichtbar und bestätigbar.
+- Karte groß: auf dem Handy auf die Karte tippen oder „⛶ Groß“; beim Zeichnen automatisch. Zurück mit „✕ Karte klein“ oder der Zurück-Taste.
+- Benachrichtigungen (Team → Benachrichtigungen erlauben) bei neuem Auftrag und Zeitkorrektur, solange die App offen ist oder im Hintergrund läuft. Echte Push-Nachrichten bei geschlossener App brauchen einen Server (geplant mit Firebase).
