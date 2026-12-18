@@ -199,7 +199,7 @@ table.h tfoot td{font-weight:700}
     <p class="info" id="eInfo"></p>
     <label for="eName">Name</label>
     <input id="eName" maxlength="80" autocomplete="off">
-    <div id="eKindW"><label for="eKunde">Kunde (Pflicht)</label><input id="eKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer"><label for="eKind">Art der Fläche</label><select id="eKind"></select></div>
+    <div id="eKindW"><label for="eKunde">Kunde (Pflicht)</label><select class="kSel" data-for="eKunde" aria-label="Kunde wählen"></select><input id="eKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer"><label for="eKind">Art der Fläche</label><select id="eKind"></select></div>
     <label for="eNote">Notiz</label>
     <textarea id="eNote" maxlength="2000"></textarea>
     <div class="btns">
@@ -224,6 +224,7 @@ table.h tfoot td{font-weight:700}
       <button id="geo">Als GeoJSON exportieren</button>
     </div>
     <label for="impKunde" style="margin-top:10px">Kunde für importierte Flächen (Pflicht)</label>
+    <select class="kSel" data-for="impKunde" aria-label="Kunde wählen"></select>
     <input id="impKunde" maxlength="80" list="kundenList" autocomplete="off" placeholder="z.B. Hof Meyer">
     <p class="info" style="margin-top:0">Import: GeoJSON, KML/KMZ-entpackt (Google Earth) oder Shape als ZIP (.shp, .dbf, .prj zusammen gezippt).</p>
     <input type="file" id="imp" accept=".geojson,.json,.kml,.zip" hidden>
@@ -240,13 +241,14 @@ table.h tfoot td{font-weight:700}
       <label for="jName">Auftrag / Arbeit</label>
       <input id="jName" maxlength="80" placeholder="z.B. Mais häckseln" autocomplete="off">
       <label for="jKunde">Kunde (Pflicht)</label>
+      <select class="kSel" data-for="jKunde" aria-label="Kunde wählen"></select>
       <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
       <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
       <div id="jTeam" class="chk"></div>
       <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
       <div id="jAreas" class="chk"></div>
-      <label for="jTaet">Tätigkeit(en) – werden beim Start zur Auswahl angeboten</label>
-      <input id="jTaet" maxlength="120" placeholder="z.B. Räumen, Streuen" autocomplete="off">
+      <label>Tätigkeiten – der Fahrer wählt beim Start eine davon aus</label>
+      <div class="m3" id="jTaet"><input list="taetList" maxlength="60" placeholder="Tätigkeit 1, z.B. Räumen" autocomplete="off" aria-label="Tätigkeit 1"><input list="taetList" maxlength="60" placeholder="Tätigkeit 2, z.B. Streuen" autocomplete="off" aria-label="Tätigkeit 2"><input list="taetList" maxlength="60" placeholder="Tätigkeit 3, z.B. Räumen und Streuen" autocomplete="off" aria-label="Tätigkeit 3"></div>
       <label>Maschinen (Maschine 1 ist Pflicht)</label>
       <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label>
@@ -415,7 +417,7 @@ table.h tfoot td{font-weight:700}
   </div>
 </dialog>
 <div id="printDoc"></div>
-<datalist id="jobNames"></datalist><datalist id="machList"></datalist><datalist id="kundenList"></datalist>
+<datalist id="jobNames"></datalist><datalist id="machList"></datalist><datalist id="taetList"></datalist><datalist id="kundenList"></datalist>
 
 <dialog id="dHours">
   <div class="dh"><h2>Meine Stunden</h2><button id="hClose">Schließen</button></div>
@@ -650,7 +652,27 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-function fillKunden() { $('kundenList').innerHTML = kunden().map(k => `<option value="${esc(k)}">`).join('') }
+// Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
+function fillKunden() {
+  const ks = kunden();
+  $('kundenList').innerHTML = ks.map(k => `<option value="${esc(k)}">`).join('');
+  document.querySelectorAll('select.kSel').forEach(sel => {
+    const inp = $(sel.dataset.for), v = inp.value.trim(), hit = ks.find(k => k.toLowerCase() === v.toLowerCase());
+    sel.innerHTML = '<option value="">– Kunde wählen –</option>' + ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('') + '<option value="+">+ Neuer Kunde …</option>';
+    sel.hidden = !ks.length;
+    if (hit) { sel.value = hit; inp.value = hit; inp.hidden = true }
+    else if (v) { sel.value = '+'; inp.hidden = false }
+    else { sel.value = ''; inp.hidden = !!ks.length }
+    sel.style.borderColor = '';
+  });
+}
+document.querySelectorAll('select.kSel').forEach(sel => sel.addEventListener('change', () => {
+  const inp = $(sel.dataset.for); sel.style.borderColor = '';
+  if (sel.value === '+') { inp.value = ''; inp.hidden = false; inp.placeholder = 'Name des neuen Kunden, z.B. Hof Meyer'; inp.focus() }
+  else { inp.value = sel.value; inp.hidden = true }
+  inp.dispatchEvent(new Event('input'));
+}));
+function kMissing(id) { const sel = document.querySelector(`select.kSel[data-for="${id}"]`), inp = $(id); if (inp.hidden && sel && !sel.hidden) { sel.style.borderColor = 'var(--red)'; sel.focus() } else { inp.style.borderColor = 'var(--red)'; inp.placeholder = 'Bitte den Kunden eintragen'; inp.focus() } }
 const objInfo = o => o.type === 'area' ? `${o.kunde ? 'Kunde: ' + o.kunde + ' · ' : 'kein Kunde · '}${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
 function popHtml(o) {
   return `<div class="pop"><b>${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</b>
@@ -691,14 +713,14 @@ function openEdit(o, isNew) {
   $('eNote').value = o.note || '';
   $('eKindW').hidden = o.type !== 'area';
   $('eKind').innerHTML = KINDS.map(k => `<option>${k}</option>`).join(''); $('eKind').value = o.kind || 'Acker';
-  fillKunden(); $('eKunde').value = o.kunde || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = '';
+  $('eKunde').value = o.kunde || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = ''; fillKunden();
   $('eDel').hidden = isNew;
   $('dEdit').showModal();
   setTimeout(() => $('eName').focus(), 50);
 }
 $('eForm').addEventListener('submit', e => {
   e.preventDefault(); if (!editing) return;
-  if (editing.o.type === 'area' && !$('eKunde').value.trim()) { $('eKunde').style.borderColor = 'var(--red)'; $('eKunde').placeholder = 'Bitte den Kunden eintragen'; $('eKunde').focus(); return }
+  if (editing.o.type === 'area' && !$('eKunde').value.trim()) { kMissing('eKunde'); return }
   putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), ...(editing.o.type === 'area' ? { kind: $('eKind').value, kunde: $('eKunde').value.trim() } : {}), by: me.name || 'Ich', byId: me.id, t: Date.now() });
   $('dEdit').close(); editing = null; map.closePopup();
 });
@@ -991,7 +1013,7 @@ function machEnsure(list) {
   const have = new Set(machines().map(m => m.name.toLowerCase()));
   list.forEach((n, i) => { if (!have.has(n.toLowerCase())) { putObj({ id: rid(12), type: 'machine', name: n, by: me.name || 'Ich', byId: me.id, t: Date.now() + i }); have.add(n.toLowerCase()) } });
 }
-function fillMachList() { $('machList').innerHTML = machines().map(m => `<option value="${esc(m.name)}">`).join('') }
+function fillMachList() { $('machList').innerHTML = machines().map(m => `<option value="${esc(m.name)}">`).join(''); $('taetList').innerHTML = [...new Set(alive().filter(o => o.type === 'job').flatMap(o => splitList(o.taet)))].map(t => `<option value="${esc(t)}">`).join('') }
 // Tätigkeit wählen: hinterlegte Tätigkeiten des Auftrags oder "Sonstige"
 function taetList(j) { const l = splitList(j?.taet); return l.length ? l : [j?.name || 'Arbeit'] }
 function taetSet(p, list, cur) {
@@ -1039,7 +1061,7 @@ function renderJobList() {
     : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('') : '<li class="empty">Noch keine.</li>';
-  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); $('jErr').textContent = ''; $('jResp').value = me.name || '';
+  jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); $('jTaet').querySelectorAll('input').forEach(i => i.value = ''); $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set();
 function knownWorkers() {   // id -> Name (ohne Büro)
@@ -1080,13 +1102,13 @@ $('jForm').addEventListener('submit', e => {
   const name = $('jName').value.trim();
   if (!name) { $('jName').focus(); $('jName').placeholder = 'Bitte einen Namen eintragen'; return }
   const kunde = $('jKunde').value.trim();
-  if (!kunde) { $('jKunde').focus(); $('jKunde').placeholder = 'Bitte den Kunden eintragen'; return }
+  if (!kunde) { kMissing('jKunde'); return }
   const mm = machRead('j');
   if (!mm) { $('jErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('jMach').querySelector('input').focus(); return }
   machEnsure(mm.list);
   const w = knownWorkers(), assigned = [...jTeam];
   jSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name || 'Ich', byId: me.id, t: Date.now() - 1 - i }) });
-  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, taet: splitList($('jTaet').value).join(', '), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
+  const o = { id: rid(12), type: 'job', name, kunde, datum: new Date().toLocaleDateString('sv'), assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, id === me.id ? me.name || '' : w[id] || ''])), areas: jSel.slice(), machines: mm.list, noMach: mm.no, taet: [...new Set([...$('jTaet').querySelectorAll('input')].map(i => i.value.replace(/[,;]/g, ' ').trim()).filter(Boolean))].join(', '), resp: $('jResp').value.trim() || me.name || '', note: $('jNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() };
   seen[o.id] = 1; save('gpstrack.seen', seen);
   putObj(o); $('jForm').reset(); machUi('j'); $('dJob').close(); openStart(o.id);
 });
@@ -1918,7 +1940,7 @@ function geoToObjs(gj) {
   }
   return { out, bad };
 }
-$('impBtn').addEventListener('click', () => { if (!$('impKunde').value.trim()) { $('impKunde').style.borderColor = 'var(--red)'; $('impKunde').focus(); return } $('impKunde').style.borderColor = ''; $('imp').click() });
+$('impBtn').addEventListener('click', () => { if (!$('impKunde').value.trim()) { kMissing('impKunde'); return } $('impKunde').style.borderColor = ''; $('imp').click() });
 $('imp').addEventListener('change', async () => {
   const f = $('imp').files[0]; $('imp').value = ''; if (!f) return;
   const nm = f.name.toLowerCase();

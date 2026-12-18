@@ -244,7 +244,8 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
         <ul class="ord" id="fjAreas"></ul>
         <select id="fjAreaAdd" style="margin-top:8px"></select>
       </div>
-      <label class="full">Tätigkeit(en), durch Komma getrennt – die Fahrer wählen beim Start daraus<input id="fjTaet" maxlength="120" placeholder="z.B. Räumen, Streuen"></label>
+      <div class="full"><label style="margin-bottom:6px">Tätigkeiten – die Fahrer wählen beim Start eine davon aus</label>
+        <div class="m3" id="fjTaet" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="taetList" maxlength="60" placeholder="Tätigkeit 1, z.B. Räumen" autocomplete="off" aria-label="Tätigkeit 1"><input list="taetList" maxlength="60" placeholder="Tätigkeit 2, z.B. Streuen" autocomplete="off" aria-label="Tätigkeit 2"><input list="taetList" maxlength="60" placeholder="Tätigkeit 3, z.B. Räumen und Streuen" autocomplete="off" aria-label="Tätigkeit 3"></div></div>
       <div class="full"><label style="margin-bottom:6px">Maschinen (Maschine 1 ist Pflicht)</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
@@ -326,7 +327,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
     <p class="muted">Das Büro sendet keinen eigenen Standort. Alle Daten sind Ende-zu-Ende verschlüsselt; der Schlüssel steckt nur im Team-Link.</p>
   </div>
 </dialog>
-<datalist id="workerNames"></datalist><datalist id="kundenList"></datalist><datalist id="machList"></datalist>
+<datalist id="workerNames"></datalist><datalist id="kundenList"></datalist><datalist id="machList"></datalist><datalist id="taetList"></datalist>
 <div id="printDoc"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -745,7 +746,7 @@ function openJob(j) {
   $('djTitle').textContent = j ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
   $('fjName').value = j?.name || ''; $('fjKunde').value = j?.kunde || ''; $('fjDate').value = j?.datum || dayStr(Date.now());
   $('fjResp').value = j?.resp || ''; $('fjNote').value = j?.note || ''; $('fjErr').textContent = '';
-  $('fjTaet').value = j?.taet || ''; $('machList').innerHTML = alive().filter(o => o.type === 'machine').map(m => `<option value="${esc(m.name)}">`).join('');
+  { const tl = splitList(j?.taet); $('fjTaet').querySelectorAll('input').forEach((i, n) => { i.value = n < 2 ? tl[n] || '' : tl.slice(2).join(' / ') }) } $('taetList').innerHTML = [...new Set(alive().filter(o => o.type === 'job').flatMap(o => splitList(o.taet)))].map(t => `<option value="${esc(t)}">`).join(''); $('machList').innerHTML = alive().filter(o => o.type === 'machine').map(m => `<option value="${esc(m.name)}">`).join('');
   $('fjMach').querySelectorAll('input').forEach((i, n) => { i.value = j?.machines?.[n] || '' }); $('fjNoM').checked = !!j?.noMach; fjMachUi();
   const w = workers(), sel = new Set(j?.assigned || []);
   fillKunden();
@@ -786,7 +787,7 @@ $('djForm').addEventListener('submit', e => {
   if (!noMach && !mv[0]) { $('fjErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('fjMach').querySelector('input').focus(); return }
   const machinesL = noMach ? [] : [...new Set(mv.filter(Boolean))];
   { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
-  const taet = [...new Set($('fjTaet').value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean))].join(', ');
+  const taet = [...new Set([...$('fjTaet').querySelectorAll('input')].map(i => i.value.replace(/[,;]/g, ' ').trim()).filter(Boolean))].join(', ');
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, resp: $('fjResp').value.trim(),
     assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, taet, note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
