@@ -105,6 +105,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .ck input{width:24px;height:24px;margin:0}
 .bk .two input{margin-bottom:4px}
 .bk .ck{margin:4px 0 0}
+.bkt{width:100%;border-collapse:collapse;margin:6px 0 2px;font-size:14px}.bkt th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:0 4px}.bkt td{padding:2px 4px}.bkt td:first-child{font-weight:600;width:42%}.bkt input{margin:0;padding:8px}
 #gPad{width:100%;height:190px;border:2px dashed #9aa4c8;border-radius:10px;background:#fff;touch-action:none;display:block;margin-bottom:8px}
 .sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .sum div{background:var(--zone);border-radius:10px;padding:8px 10px}
@@ -124,6 +125,8 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .doc .sig{display:flex;gap:24px;flex-wrap:wrap;margin-top:18px}
 .doc .sig div{flex:1 1 200px}
 .doc .sig img{max-width:260px;height:auto;display:block}
+.doc img.beleg{max-width:160px;max-height:160px;display:block;border-radius:6px;cursor:zoom-in}.doc img.beleg.big{max-width:100%;max-height:none;cursor:zoom-out}
+
 .doc .line{border-bottom:1px solid #111;height:60px}
 .doc small{color:#555}
 .docwrap{overflow-x:auto;margin-bottom:12px}
@@ -379,11 +382,32 @@ table.h tfoot td{font-weight:700}
   </div>
 </dialog>
 
+<dialog id="dTank">
+  <div class="dh"><h2>Tanken nachtragen</h2><button id="tkClose">Schließen</button></div>
+  <form class="db" id="tkForm" novalidate>
+    <p class="info" id="tkInfo"></p>
+    <label>Wo getankt?</label>
+    <div class="seg" id="tkOrt"><button type="button" data-v="Hoftankstelle">Hoftankstelle</button><button type="button" data-v="Tankstelle">Tankstelle</button></div>
+    <input id="tkStation" maxlength="60" placeholder="Welche Tankstelle? z.B. Raiffeisen Musterdorf" hidden autocomplete="off">
+    <label for="tkLiter">Menge in Litern</label>
+    <input id="tkLiter" inputmode="decimal" maxlength="7" autocomplete="off" placeholder="z.B. 120">
+    <label for="tkMach">Für welche Maschine?</label>
+    <input id="tkMach" list="machList" maxlength="60" autocomplete="off">
+    <label for="tkFile">Foto vom Beleg <span id="tkNeed"></span></label>
+    <input type="file" id="tkFile" accept="image/*" capture="environment">
+    <img id="tkPrev" alt="Vorschau Beleg" hidden style="max-width:100%;max-height:260px;border-radius:8px;margin-bottom:12px">
+    <p class="info err-t" id="tkErr"></p>
+    <button type="submit" class="pri" style="width:100%" id="tkSave">Tanken speichern</button>
+    <h3>Bereits erfasst</h3>
+    <ul class="l" id="tkList"></ul>
+  </form>
+</dialog>
+
 <dialog id="dDoc">
   <div class="dh"><h2>Auftragsbericht</h2><button id="dcClose">Schließen</button></div>
   <div class="db">
     <div class="docwrap" id="dcView"></div>
-    <div class="btns"><button class="pri grow" id="dcPrint">Als PDF speichern / Drucken</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcEdit">Bearbeiten</button></div>
+    <div class="btns"><button class="pri grow" id="dcPrint">Als PDF speichern / Drucken</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcEdit">Bearbeiten</button><button id="dcTank">Tanken nachtragen</button></div>
     <p class="info" style="margin-top:8px">Am Handy: „Drucken“ → als Drucker „Als PDF speichern“ wählen. Die PDF kannst du dann per WhatsApp oder E-Mail verschicken.</p>
   </div>
 </dialog>
@@ -532,7 +556,7 @@ const ACTS = { fahrt: { n: 'Fahrt', c: '#1240e0' }, arbeit: { n: 'Arbeit', c: '#
 
 // ---------- Speicher & Helfer ----------
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { note('Speicher voll – bitte alte Arbeitstage exportieren und löschen.', true) } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, k === K.objs ? stripImg : undefined)) } catch { note('Speicher voll – bitte alte Arbeitstage exportieren und löschen.', true) } };
 const rid = (n = 9) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = 6371000, rad = x => x * Math.PI / 180;
@@ -670,7 +694,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '18.12.2026 / 6';
+const APP_VER = '18.12.2026 / 8';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -716,7 +740,7 @@ function renderObjs() {
 function putObj(o, fromNet, quiet) {
   const old = objs[o.id];
   if (old && old.t >= o.t) return false;
-  objs[o.id] = o;
+  objs[o.id] = o; if (o.type === 'tank' && okImg(o.img)) imgPut(o.id, o.img);
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true) }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr') scheduleNews();
@@ -1009,13 +1033,15 @@ const machines = () => alive().filter(o => o.type === 'machine').sort((a, b) => 
 const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId).sort((a, b) => a.start - b.start);
 const repOf = jobId => { const r = objs['rep_' + jobId]; return r && !r.deleted ? r : null };
 const firma = () => objs.cfg?.firma || '';
+function fieldActSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') { const k = s.k || d.eins?.taet || 'Arbeit', o = r[s.f] || (r[s.f] = {}); o[k] = (o[k] || 0) + (s.e || now) - s.s } return r }
+function actSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.a === 'arbeit') { const k = s.k || 'Arbeit'; r[k] = +((r[k] || 0) + ((s.e || now) - s.s) / 3600000).toFixed(4) } for (const k in r) r[k] = +r[k].toFixed(2); return r }
 function fieldSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') r[s.f] = (r[s.f] || 0) + (s.e || now) - s.s; return r }
 const splitList = v => [...new Set(String(v || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))];
 const deN = (v, d) => (+v || 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false });
 const haOf = a => areaOf(a.c) / 10000, haTxt = ha => deN(ha, ha < 1 ? 3 : 2);
 // Gebuchte Stunden/ha je Fläche eines Auftrags (Buchung beim Beenden, sonst GPS-Zeit)
 function fieldBook(j, extraLive) {
-  const b = {}, add = (k, v) => { const x = b[k] || (b[k] = { h: 0, ha: 0, k: [] }); x.h += +v.h || 0; x.ha += +v.ha || 0; if (v.cov != null) x.cov = Math.max(x.cov || 0, v.cov); for (const t of splitList(v.k)) if (!x.k.includes(t)) x.k.push(t) };
+  const b = {}, add = (k, v) => { const x = b[k] || (b[k] = { h: 0, ha: 0, k: [] }); x.h += +v.h || 0; x.ha += +v.ha || 0; if (v.cov != null) x.cov = Math.max(x.cov || 0, v.cov); for (const t of splitList(v.k)) if (!x.k.includes(t)) x.k.push(t); const A = x.acts || (x.acts = {}); for (const [t, a] of Object.entries(v.acts || (v.h || v.ha ? { [v.k || 'Arbeit']: v } : {}))) { const y = A[t] || (A[t] = { h: 0, ha: 0 }); y.h += +a.h || 0; y.ha += +a.ha || 0 } };
   for (const e of einsOf(j.id)) { if (e.book) for (const [k, v] of Object.entries(e.book)) add(k, v); else for (const [k, v] of Object.entries(e.fields || {})) add(k, { h: v / 3600000 }) }
   if (extraLive) for (const [k, v] of Object.entries(extraLive)) add(k, { h: v / 3600000 });
   return b;
@@ -1077,10 +1103,10 @@ function renderJobList() {
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + new Date(o.datum + 'T12:00').toLocaleDateString('de-DE') : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
-    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
+    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : '<li class="empty">Keine offenen Aufträge. Leg unten einen an.</li>';
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
-    <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('') : '<li class="empty">Noch keine.</li>';
+    <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
   jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); $('jTaet').querySelectorAll('input').forEach(i => i.value = ''); $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set();
@@ -1116,6 +1142,7 @@ function jobClick(e) {
   if (b.dataset.j === 'rep') openRep(o.id);
   if (b.dataset.j === 'fields') openFields(o.id);
   if (b.dataset.j === 'tracks') openTracks(o.id);
+  if (b.dataset.j === 'tank') openTank(o.id);
 }
 $('jForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1212,15 +1239,14 @@ function openClose(thenEnd) {
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
   segUi(); $('cErr').textContent = '';
-  const j = objs[e.job], as = jobAreas(j), fs = fieldSums(live, e.id);
-  if (as.length === 1 && !fs[as[0].id] && x.arbeit > 0) fs[as[0].id] = x.arbeit;
+  const j = objs[e.job], as = jobAreas(j), ft = fieldActSums(live, e.id);
+  if (as.length === 1 && !ft[as[0].id] && x.arbeit > 0) ft[as[0].id] = { [e.taet || taetList(j)[0]]: x.arbeit };
   $('cBookW').hidden = !as.length;
-  $('cBook').innerHTML = as.map((a, i) => { const h = fs[a.id] ? fs[a.id] / 3600000 : 0, cs = covSegs(live, a.id).filter(s => s.x === e.id), cv = cs.length ? coverage(a, cs) : null, ks = [...new Set(live.segs.filter(s => s.x === e.id && s.f === a.id && s.k).map(s => s.k))];
-    return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-k="${esc(ks.join(', ') || e.taet || '')}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), ks.join(', '), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
-      <div class="two"><div><label>Stunden</label><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off"></div>
-      <div><label>bearbeitet (ha)</label><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="von ${haTxt(haOf(a))} ha" autocomplete="off"></div></div>
-      <label>Erledigte Tätigkeiten (mehrere möglich)</label>
-      <div class="seg bt">${[...new Set([...taetList(j), ...ks])].map(t => `<button type="button" data-v="${esc(t)}" class="${(ks.length ? ks.includes(t) : h && t === e.taet) ? 'on' : ''}" aria-pressed="${(ks.length ? ks.includes(t) : h && t === e.taet) ? 'true' : 'false'}">${esc(t)}</button>`).join('')}</div>
+  $('cBook').innerHTML = as.map((a, i) => { const acts = ft[a.id] || {}, cs = covSegs(live, a.id).filter(s => s.x === e.id), cv = cs.length ? coverage(a, cs) : null;
+    const names = [...new Set([...taetList(j), ...Object.keys(acts)])];
+    return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
+      <table class="bkt"><thead><tr><th>Dienstleistung</th><th>Stunden</th><th>ha</th></tr></thead><tbody>${names.map(t => { const h = acts[t] ? acts[t] / 3600000 : 0;
+        return `<tr data-k="${esc(t)}"><td>${esc(t)}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   $('dClose').showModal();
 }
@@ -1233,17 +1259,19 @@ $('cDiesel').addEventListener('click', e => { const b = e.target.closest('button
 $('cOrt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cOrt = b.dataset.v; segUi(); if (cOrt === 'andere') $('cOrtX').focus() } });
 ['cBhS', 'cBhE'].forEach(id => $(id).addEventListener('input', () => { const a = num($('cBhS').value), b = num($('cBhE').value); if (a != null && b != null && b > a) $('cMhV').value = de(b - a, 2) }));
 $('cBack').addEventListener('click', () => $('dClose').close());
-$('cBook').addEventListener('click', e => { const b = e.target.closest('.bt button[data-v]'); if (!b) return; b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); b.closest('.bk').classList.remove('err') });
-$('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = r.querySelector('.bha'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
-function readBook() {
+$('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = i.closest('tr').querySelector('.bha'); r.classList.remove('err'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
+function readBook() {   // je Fläche und Dienstleistung: Stunden und ha
   const out = {}; let bad = null;
   for (const r of $('cBook').querySelectorAll('.bk')) {
-    const h = num(r.querySelector('.bh').value), ha = num(r.querySelector('.bha').value);
-    r.classList.remove('err');
-    if ((h != null && !(h >= 0 && h < 24)) || (ha != null && !(ha >= 0 && ha < 10000))) { r.classList.add('err'); bad = bad || r; continue }
-    const ks = [...r.querySelectorAll('.bt button.on')].map(b => b.dataset.v);
-    if ((h || ha) && !ks.length) { r.classList.add('err'); bad = bad || r; continue }
-    if (h || ha) out[r.dataset.id] = { h: h || 0, ha: ha || 0, k: ks.join(', '), ...(r.dataset.cov ? { cov: +(+r.dataset.cov).toFixed(3) } : {}) };
+    r.classList.remove('err'); const acts = {}; let err = false;
+    for (const tr of r.querySelectorAll('tr[data-k]')) {
+      const h = num(tr.querySelector('.bh').value), ha = num(tr.querySelector('.bha').value);
+      if ((h != null && !(h >= 0 && h < 24)) || (ha != null && !(ha >= 0 && ha < 10000))) { err = true; continue }
+      if (h || ha) acts[tr.dataset.k] = { h: h || 0, ha: ha || 0 };
+    }
+    if (err) { r.classList.add('err'); bad = bad || r; continue }
+    const v = Object.values(acts); if (!v.length) continue;
+    out[r.dataset.id] = { h: +v.reduce((s, x) => s + x.h, 0).toFixed(2), ha: Math.max(...v.map(x => x.ha)), k: Object.keys(acts).join(', '), acts, ...(r.dataset.cov ? { cov: +(+r.dataset.cov).toFixed(3) } : {}) };
   }
   return { out, bad };
 }
@@ -1259,8 +1287,8 @@ $('cForm').addEventListener('submit', ev => {
   if (cDiesel === 'ja' && !(liter > 0)) errs.push('die Diesel-Menge');
   if (cDiesel === 'ja' && (!cOrt || (cOrt === 'andere' && !$('cOrtX').value.trim()))) errs.push('wo getankt wurde');
   const bk = readBook(), ej = objs[e.job];
-  if (bk.bad) { errs.push('bei den markierten Flächen gültige Stunden/ha und mindestens eine erledigte Tätigkeit'); bk.bad.scrollIntoView({ block: 'center' }) }
-  else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden auf mindestens eine Fläche buchen');
+  if (bk.bad) { errs.push('gültige Stunden/ha bei den Flächen'); bk.bad.scrollIntoView({ block: 'center' }) }
+  else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden bei mindestens einer Fläche und Dienstleistung eintragen');
   if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
   const now = Date.now(), c = cur();
   const a = c?.a || 'arbeit';
@@ -1268,7 +1296,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   $('dClose').close(); dayChanged(); renderObjs();
@@ -1325,7 +1353,7 @@ function totals(rows) {
   for (const r of rows) {
     t.arbeit += +r.arbeit || 0; t.fahrt += +r.fahrt || 0; t.mh += +r.mh || 0; t.liter += +r.liter || 0;
     const w = r.who || '?'; t.who[w] = (t.who[w] || 0) + (+r.arbeit || 0) + (+r.fahrt || 0);
-    if (r.machine) t.mach[r.machine] = (t.mach[r.machine] || 0) + (+r.mh || 0);
+    if (r.machine) for (const m of String(r.machine).split(' + ').map(x => x.trim()).filter(Boolean)) t.mach[m] = (t.mach[m] || 0) + (+r.mh || 0);
   }
   return t;
 }
@@ -1430,6 +1458,22 @@ $('gSave').addEventListener('click', () => {
 });
 
 // Dokument
+// ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
+function stripImg(key, val) { return key === 'img' && this && this.type === 'tank' ? undefined : val }
+const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
+async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
+async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
+const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
+const tanksOf = jobId => alive().filter(o => o.type === 'tank' && o.job === jobId).sort((a, b) => (a.when || 0) - (b.when || 0));
+const machOfJob = j => { const s = new Set(); for (const m of j?.machines || []) s.add(m); for (const e of einsOf(j.id)) for (const m of (e.machines?.length ? e.machines : String(e.machine || '').split(' + '))) if (m) s.add(m); return [...s] };
+function tankDoc(j, d) {
+  const ts = tanksOf(j.id); if (!ts.length) return '';
+  const sum = ts.reduce((s, x) => s + (+x.liter || 0), 0), after = x => d.sign && (x.t || 0) > d.sign.t;
+  return `<h4>Tankbelege${ts.some(after) ? ' (teils nach der Unterschrift erfasst)' : ''}</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th>Wo</th><th class="n">Diesel l</th><th>Beleg</th></tr></thead><tbody>${ts.map(x =>
+    `<tr><td>${esc(new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(x.machine || '')}</td><td>${esc(x.ort || '')}${x.station ? '<br><small>' + esc(x.station) + '</small>' : ''}</td><td class="n">${esc(de(+x.liter || 0, 2))}</td><td>${x.hasImg ? `<img data-beleg="${esc(x.id)}" class="beleg" alt="Tankbeleg">` : '–'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Summe nachgetankt${d.rows.some(r => +r.liter) ? ' · Diesel gesamt mit Bericht: ' + esc(de(sum + d.rows.reduce((s, r) => s + (+r.liter || 0), 0), 2)) + ' l' : ''}</td><td class="n">${esc(de(sum, 2))}</td><td></td></tr></tfoot></table>`;
+}
 function docHtml(jobId) {
   const j = objs[jobId], d = repData(jobId), t = totals(d.rows);
   const ds = d.rows.map(r => r.from).filter(Boolean), from = Math.min(...ds), to = Math.max(...ds);
@@ -1441,6 +1485,7 @@ function docHtml(jobId) {
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
     <tr><th>Auftrag</th><td>${esc(j.name)}</td></tr>
+    ${machOfJob(j).length ? `<tr><th>Maschinen</th><td>${esc(machOfJob(j).join(', '))}</td></tr>` : j.noMach ? '<tr><th>Maschinen</th><td>ohne Maschine</td></tr>' : ''}
     ${j.resp ? `<tr><th>Verantwortlich</th><td>${esc(j.resp)}</td></tr>` : ''}
     ${ds.length ? `<tr><th>Zeitraum</th><td>${esc(new Date(from).toLocaleDateString('de-DE'))}${new Date(to).toDateString() !== new Date(from).toDateString() ? ' – ' + esc(new Date(to).toLocaleDateString('de-DE')) : ''}</td></tr>` : ''}
   </table>
@@ -1450,7 +1495,9 @@ function docHtml(jobId) {
       <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Summe</td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>
+  ${leistTable(j)}
   ${fieldsTable(j)}
+  ${tankDoc(j, d)}
   <h4>Einsatzstunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
@@ -1461,11 +1508,29 @@ function docHtml(jobId) {
   </div>
 </div>`;
 }
+// Leistungen (Dienstleistungen) eines Auftrags: Stunden und ha je Tätigkeit, bei mehreren Tagen auch je Tag
+function leistOf(j) {
+  const tot = {}, days = {};
+  const add = (day, k, h, ha) => { for (const o of [tot, days[day] || (days[day] = {})]) { const x = o[k] || (o[k] = { h: 0, ha: 0 }); x.h += +h || 0; x.ha += +ha || 0 } };
+  for (const e of einsOf(j.id)) {
+    const day = new Date(e.start).toLocaleDateString('de-DE');
+    if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(day, k, a.h, a.ha); else add(day, v.k || e.taet || 'Arbeit', v.h, v.ha) } }
+    else if (e.leist) { for (const [k, h] of Object.entries(e.leist)) add(day, k, h, 0) }
+    else if (e.taet) add(day, e.taet, (e.arbeit || 0) / 3600000, 0);
+  }
+  return { tot, days };
+}
+function leistTable(j) {
+  const { tot, days } = leistOf(j), ks = Object.keys(tot); if (!ks.length) return '';
+  const dk = Object.keys(days), n2 = v => de(v, 2), haC = v => v ? esc(haTxt(v)) : '';
+  return `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td class="n">${n2(tot[k].h)}</td><td class="n">${haC(tot[k].ha)}</td></tr>`).join('')}</tbody></table>
+  ${dk.length > 1 ? `<h4>Leistungen je Tag</h4><table><thead><tr><th>Tag</th><th>Dienstleistung</th><th class="n">Stunden</th><th class="n">ha</th></tr></thead><tbody>${dk.map(d => Object.entries(days[d]).map(([k, x], i) => `<tr><td>${i ? '' : esc(d)}</td><td>${esc(k)}</td><td class="n">${n2(x.h)}</td><td class="n">${haC(x.ha)}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
+}
 function fieldsTable(j) {
   const as = jobAreas(j); if (!as.length) return '';
   const bk = fieldBook(j), tot = as.reduce((s, a) => s + areaOf(a.c), 0), sum = k => as.reduce((s, a) => s + (bk[a.id]?.[k] || 0), 0);
-  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th>Tätigkeit</th><th class="n">Größe</th><th class="n">Arbeit h</th><th class="n">bearbeitet ha</th><th>Status</th></tr></thead><tbody>${as.map((a, i) => { const x = bk[a.id];
-    return `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td>${esc(x?.k.join(', ') || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${x?.h ? de(x.h, 2) : ''}</td><td class="n">${x?.ha ? esc(haTxt(x.ha)) : ''}</td><td>${[j.fieldsDone?.[a.id] ? 'erledigt' : '', x?.cov != null ? 'Abdeckung ' + Math.round(x.cov * 100) + ' %' : ''].filter(Boolean).join(', ')}</td></tr>` }).join('')}</tbody>
+  return `<h4>Flächen</h4><table><thead><tr><th>Nr.</th><th>Fläche</th><th>Art</th><th>Dienstleistung</th><th class="n">Größe</th><th class="n">Arbeit h</th><th class="n">bearbeitet ha</th><th>Status</th></tr></thead><tbody>${as.map((a, i) => { const x = bk[a.id];
+    return `<tr><td>${i + 1}</td><td>${esc(a.name || 'Fläche')}</td><td>${esc(a.kind || '')}</td><td>${x?.acts ? Object.entries(x.acts).map(([t, y]) => `${esc(t)}: ${de(y.h, 2)} h${y.ha ? ' / ' + esc(haTxt(y.ha)) + ' ha' : ''}`).join('<br>') : esc(x?.k.join(', ') || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${x?.h ? de(x.h, 2) : ''}</td><td class="n">${x?.ha ? esc(haTxt(x.ha)) : ''}</td><td>${[j.fieldsDone?.[a.id] ? 'erledigt' : '', x?.cov != null ? 'Abdeckung ' + Math.round(x.cov * 100) + ' %' : ''].filter(Boolean).join(', ')}</td></tr>` }).join('')}</tbody>
     <tfoot><tr><td colspan="4">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(sum('h'), 2)}</td><td class="n">${esc(haTxt(sum('ha')))}</td><td></td></tr></tfoot></table>`;
 }
 let docJob = null;
@@ -1475,20 +1540,83 @@ function showDoc(jobId) {
   $('dDoc').showModal();
 }
 $('dcClose').addEventListener('click', () => $('dDoc').close());
+$('dcView').addEventListener('click', e => { const im = e.target.closest('img.beleg'); if (im) im.classList.toggle('big') });
+new MutationObserver(() => fillImgs($('dcView'))).observe($('dcView'), { childList: true });
 $('dcCsv').addEventListener('click', () => {
   const j = objs[docJob], d = repData(docJob), r = repOf(docJob);
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvTxt, 'text/csv');
 });
 $('dcEdit').addEventListener('click', () => { $('dDoc').close(); openRep(docJob) });
+$('dcTank').addEventListener('click', () => { $('dDoc').close(); openTank(docJob) });
+// ---------- Tanken nachtragen (auch nach der Unterschrift; der Bericht selbst bleibt fest) ----------
+let tkJob = null, tkOrt = null, tkImg = null;
+function openTank(jobId) {
+  const j = objs[jobId]; if (!j) return;
+  if (j.billed) { note('Der Auftrag ist schon abgerechnet – Tanken bitte mit dem Büro klären.', true); return }
+  tkJob = jobId; tkOrt = null; tkImg = null;
+  $('tkInfo').textContent = `${j.name}${j.kunde ? ' · ' + j.kunde : ''}${repOf(jobId)?.sign ? ' · Bericht ist unterschrieben und bleibt unverändert – das Tanken wird als Beleg dazugefügt.' : ''}`;
+  fillMachList(); $('tkLiter').value = ''; $('tkStation').value = ''; $('tkFile').value = ''; $('tkPrev').hidden = true; $('tkPrev').removeAttribute('src'); $('tkErr').textContent = '';
+  const myE = einsOf(jobId).filter(e => e.byId === me.id).at(-1);
+  $('tkMach').value = (myE?.machines?.[0]) || (myE?.machine || '').split(' + ')[0] || j.machines?.[0] || '';
+  tkOrtUi(); renderTankList(); $('dTank').showModal();
+}
+function tkOrtUi() {
+  $('tkOrt').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === tkOrt));
+  $('tkStation').hidden = tkOrt !== 'Tankstelle'; $('tkNeed').textContent = tkOrt === 'Tankstelle' ? '(Pflicht)' : '(empfohlen)';
+}
+function renderTankList() {
+  const ts = tanksOf(tkJob), j = objs[tkJob];
+  $('tkList').innerHTML = ts.length ? ts.map(x => `<li><span class="t">${esc(de(+x.liter || 0, 2))} l · ${esc(x.ort || '')}${x.station ? ' (' + esc(x.station) + ')' : ''}</span>
+    <span class="s">${esc([new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), x.by, x.machine].filter(Boolean).join(' · '))}</span>
+    <span class="a">${x.byId === me.id && !j.billed ? `<button type="button" data-del="${esc(x.id)}">Löschen</button>` : ''}</span></li>`).join('') : '<li class="empty">Noch nichts nachgetankt.</li>';
+}
+$('tkClose').addEventListener('click', () => $('dTank').close());
+$('tkOrt').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; tkOrt = b.dataset.v; tkOrtUi(); if (tkOrt === 'Tankstelle') $('tkStation').focus() });
+$('tkList').addEventListener('click', e => { const b = e.target.closest('button[data-del]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: b.dataset.del, type: 'tank', deleted: true, by: me.name || 'Ich', byId: me.id, t: Date.now() }); renderTankList() });
+async function shrinkPhoto(file) {   // Beleg-Foto verkleinern, damit es schnell übertragen wird (ca. 100–200 KB)
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild lässt sich nicht öffnen')); i.src = url });
+    let max = 1400, q = .72, out = '';
+    for (let n = 0; n < 6; n++) {
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q); if (out.length < 230000) break; max *= .8; q = Math.max(.45, q - .07);
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url) }
+}
+$('tkFile').addEventListener('change', async () => {
+  const f = $('tkFile').files[0]; tkImg = null; $('tkPrev').hidden = true; if (!f) return;
+  $('tkSave').disabled = true; $('tkErr').textContent = 'Foto wird vorbereitet …';
+  try { tkImg = await shrinkPhoto(f); $('tkPrev').src = tkImg; $('tkPrev').hidden = false; $('tkErr').textContent = '' }
+  catch (err) { $('tkErr').textContent = 'Das Foto konnte nicht gelesen werden: ' + err.message }
+  $('tkSave').disabled = false;
+});
+$('tkForm').addEventListener('submit', e => {
+  e.preventDefault(); const j = objs[tkJob]; if (!j) return;
+  const liter = num($('tkLiter').value), errs = [];
+  if (!tkOrt) errs.push('wo getankt wurde');
+  if (tkOrt === 'Tankstelle' && !$('tkStation').value.trim()) errs.push('welche Tankstelle');
+  if (!(liter > 0 && liter < 5000)) errs.push('die Menge in Litern');
+  if (tkOrt === 'Tankstelle' && !tkImg) errs.push('ein Foto vom Beleg');
+  if (errs.length) { $('tkErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
+  const m = $('tkMach').value.trim(); if (m) machEnsure([m]);
+  const now = Date.now();
+  putObj({ id: rid(12), type: 'tank', job: j.id, jobName: j.name, kunde: j.kunde || '', ort: tkOrt, station: tkOrt === 'Tankstelle' ? $('tkStation').value.trim() : '', liter, machine: m, when: now, hasImg: !!tkImg, ...(tkImg ? { img: tkImg } : {}), by: me.name || 'Ich', byId: me.id, t: now });
+  $('dTank').close(); note(`Tanken gespeichert: ${de(liter, 2)} l (${tkOrt}) für „${j.name}“${tkImg ? ' mit Beleg-Foto' : ''}. Das Büro sieht es im Auftragsbericht.`);
+});
 $('dcPrint').addEventListener('click', () => {
-  $('printDoc').innerHTML = docHtml(docJob);
+  $('printDoc').innerHTML = docHtml(docJob); fillImgs($('printDoc'));
   const j = objs[docJob], old = document.title;
   document.title = `Auftragsbericht ${repOf(docJob)?.nr || ''} ${j?.kunde || ''}`.trim();
   $('dDoc').close();
-  setTimeout(() => { window.print(); document.title = old; $('dDoc').showModal() }, 100);
+  setTimeout(() => { window.print(); document.title = old; $('dDoc').showModal() }, 400);
 });
 
 // ---------- Feierabend & Tätigkeitsnachweis ----------
