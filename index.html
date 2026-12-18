@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Feld-Tracker</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ecff);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#d4dbf5,#26304f);--cobalt:#1240e0;--red:#e0262f;--muted:light-dark(#4a5170,#9aa4c8)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:var(--cobalt);color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px}
+h1{font:600 22px/1.05 "Space Grotesk",system-ui,sans-serif;margin:0;flex:1}
+.chip{font:600 13px Inter,sans-serif;padding:0 12px;min-height:34px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;border:0;white-space:nowrap;display:inline-flex;align-items:center}
+#msg{padding:8px 16px;font-size:14px;background:#fff4d6;color:#4a3500;display:none}
+#msg.on{display:block}
+#msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
+main{flex:1;position:relative;min-height:38vh}
+#map{position:absolute;inset:0;background:var(--zone)}
+#bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:1000;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:none}
+#bar.on{display:block}
+#bar p{margin:0 0 8px;font-size:14px}
+#bar .row{display:flex;gap:6px;flex-wrap:wrap}
+#bar button{min-height:44px;font-size:14px;padding:0 12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats div{padding:8px 12px;border-right:1px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font:600 clamp(19px,5vw,28px)/1.1 "Space Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--muted)}
+.ctl{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--zone)}
+.ctl .act{grid-column:span 3}
+.ctl .tool{grid-column:span 4}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.act{border-width:2px}
+.act.on{color:#fff}
+#end{font-size:14px}
+.pri{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);max-height:88vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(5,8,20,.55)}
+.dh{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--cobalt);color:#fff}
+.dh h2{font:600 20px "Space Grotesk",sans-serif;margin:0;flex:1}
+.dh button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);min-height:44px}
+.db{padding:16px;overflow:auto;max-height:72vh}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
+input,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-bottom:14px}
+textarea{min-height:96px;resize:vertical}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .grow{flex:1}
+.info{font-size:14px;color:var(--muted);margin:0 0 14px}
+h3{font:600 17px "Space Grotesk",sans-serif;margin:20px 0 6px}
+h3:first-child{margin-top:0}
+ul.l{list-style:none;margin:0 0 10px;padding:0}
+ul.l li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+ul.l .t{font-weight:600;overflow-wrap:anywhere}
+ul.l .s{font-size:13px;color:var(--muted);grid-column:1}
+ul.l .a{grid-row:1/3;grid-column:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
+ul.l .a button{min-height:44px;padding:0 10px;font-size:14px}
+#lDays .a{grid-row:auto;grid-column:1/-1;justify-content:flex-start;max-width:none}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.seg button{min-height:44px;font-size:14px}
+.seg button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+.bars{margin:4px 0 0;display:flex;height:8px;border-radius:4px;overflow:hidden;grid-column:1}
+.pin{color:#fff;font:600 12px/24px Inter,sans-serif;min-width:24px;height:24px;padding:0 4px;border-radius:12px;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);white-space:nowrap}
+.pin.old{opacity:.5}
+.leaflet-container{font:13px Inter,sans-serif}
+.leaflet-popup-content{margin:12px 14px}
+.pop b{font-size:15px}.pop p{margin:4px 0;white-space:pre-wrap}.pop small{color:#555}
+.pop button{min-height:40px;font-size:14px;padding:0 10px;margin:6px 6px 0 0;background:#fff;color:#111;border-color:#ccd}
+.leaflet-tooltip.nm{font-weight:600;padding:2px 6px}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Feld-Tracker</h1>
+  <span class="chip" id="gps">GPS …</span>
+  <button class="chip" id="teamBtn">Team</button>
+</header>
+<div id="msg"></div>
+<main>
+  <div id="map"></div>
+  <div id="bar"><p id="barTxt"></p><div class="row" id="barBtns"></div></div>
+</main>
+<section class="stats">
+  <div><b id="curT">–</b><span id="curL">keine Tätigkeit</span></div>
+  <div><b id="dayT">0:00:00</b><span>Arbeitstag</span></div>
+  <div><b id="dist">0,00</b><span>km heute</span></div>
+  <div><b id="spd">–</b><span>km/h jetzt</span></div>
+</section>
+<nav class="ctl">
+  <button class="act" data-act="fahrt">Fahrt</button>
+  <button class="act" data-act="arbeit">Arbeit</button>
+  <button class="act" data-act="pause">Pause</button>
+  <button class="act" id="end" disabled>Feierabend</button>
+  <button class="tool" id="addPt">+ Punkt</button>
+  <button class="tool" id="addArea">+ Fläche</button>
+  <button class="tool" id="listBtn">Liste</button>
+</nav>
+
+<dialog id="dEdit">
+  <div class="dh"><h2 id="eTitle">Punkt</h2></div>
+  <form class="db" id="eForm">
+    <p class="info" id="eInfo"></p>
+    <label for="eName">Name</label>
+    <input id="eName" maxlength="80" autocomplete="off">
+    <label for="eNote">Notiz</label>
+    <textarea id="eNote" maxlength="2000"></textarea>
+    <div class="btns">
+      <button type="submit" class="pri grow">Speichern</button>
+      <button type="button" id="eDel">Löschen</button>
+      <button type="button" id="eCancel">Abbrechen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dList">
+  <div class="dh"><h2>Liste</h2><button id="lClose">Schließen</button></div>
+  <div class="db">
+    <h3>Arbeitstage</h3>
+    <ul class="l" id="lDays"></ul>
+    <div class="btns"><button id="csvAll">Alle Tage als CSV (Excel)</button></div>
+    <h3>Punkte und Flächen</h3>
+    <ul class="l" id="lObjs"></ul>
+    <div class="btns">
+      <button id="impBtn" class="pri">Flächen importieren</button>
+      <button id="geo">Als GeoJSON exportieren</button>
+    </div>
+    <p class="info" style="margin-top:8px">Import: GeoJSON, KML/KMZ-entpackt (Google Earth) oder Shape als ZIP (.shp, .dbf, .prj zusammen gezippt).</p>
+    <input type="file" id="imp" accept=".geojson,.json,.kml,.zip" hidden>
+  </div>
+</dialog>
+
+<dialog id="dTeam">
+  <div class="dh"><h2>Team</h2><button id="tClose">Schließen</button></div>
+  <div class="db">
+    <label for="tName">Dein Name (sehen die Kollegen)</label>
+    <input id="tName" maxlength="30" autocomplete="name">
+    <div id="tOff">
+      <p class="info">Erstelle einen Team-Link und schicke ihn deinen Kollegen. Wer den Link öffnet, sieht alle anderen live auf der Karte, dazu ihre Spuren und alle gemeinsamen Punkte und Flächen. Die Daten werden verschlüsselt; der Schlüssel steckt nur im Link.</p>
+      <button class="pri" id="tNew">Team-Link erstellen</button>
+    </div>
+    <div id="tOn" hidden>
+      <p class="info" id="tState"></p>
+      <label for="link">Team-Link</label>
+      <input id="link" readonly>
+      <div class="btns">
+        <button class="pri grow" id="tCopy">Link kopieren</button>
+        <button id="tLeave">Team verlassen</button>
+      </div>
+      <h3>Spuren der Kollegen zeigen</h3>
+      <div class="seg" id="fDays">
+        <button data-d="0">Aus</button><button data-d="1">Heute</button><button data-d="3">3 Tage</button><button data-d="7">7 Tage</button>
+      </div>
+      <h3>Im Team</h3>
+      <ul class="l" id="tPeers"></ul>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const K = { live: 'gpstrack.live', days: 'gpstrack.saved', objs: 'gpstrack.objs', me: 'gpstrack.me', filt: 'gpstrack.filter', hide: 'gpstrack.hide' };
+const MAX_ACC = 40, MIN_STEP = 4, CHUNK = 150;
+const BROKER = new URLSearchParams(location.search).get('broker') || 'wss://broker.hivemq.com:8884/mqtt';
+const SHPJS = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js';
+const COLORS = ['#e0262f', '#b5179e', '#e67700', '#1098ad', '#5f3dc4', '#8f5a00', '#c2255c'];
+const ACTS = { fahrt: { n: 'Fahrt', c: '#1240e0' }, arbeit: { n: 'Arbeit', c: '#0d8a4f' }, pause: { n: 'Pause', c: '#7c8396' } };
+
+// ---------- Speicher & Helfer ----------
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { note('Speicher voll – bitte alte Arbeitstage exportieren und löschen.', true) } };
+const rid = (n = 9) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const R = 6371000, rad = x => x * Math.PI / 180;
+function hav(a, b) {
+  const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const lenOf = pts => pts.reduce((s, p, i) => i ? s + hav(pts[i - 1], p) : 0, 0);
+function areaOf(c) {
+  if (c.length < 3) return 0;
+  let s = 0;
+  for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length]; s += rad(b[1] - a[1]) * (2 + Math.sin(rad(a[0])) + Math.sin(rad(b[0]))) }
+  return Math.abs(s * R * R / 2);
+}
+const perim = c => c.length > 1 ? lenOf(c) + hav(c[c.length - 1], c[0]) : 0;
+const de = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtKm = m => de(m / 1000, 2);
+const fmtLen = m => m < 1000 ? `${Math.round(m)} m` : `${de(m / 1000, 2)} km`;
+const fmtArea = m2 => m2 < 10000 ? `${de(m2, 0)} m²` : `${de(m2 / 10000, 2)} ha`;
+const fmtDur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` };
+const fmtHM = ms => { const m = Math.round(Math.max(0, ms) / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` };
+const fmtKmh = v => v == null || !isFinite(v) ? '–' : de(v, 1);
+const hm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const dDate = t => new Date(t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'gerade eben' : s < 3600 ? `vor ${Math.round(s / 60)} min` : s < 86400 ? `vor ${Math.round(s / 3600)} h` : dDate(t) };
+const midnight = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime() };
+let warnOn = false;
+function note(t, warn) { $('msg').textContent = t || ''; $('msg').classList.toggle('on', !!t); $('msg').classList.toggle('warn', !!warn); warnOn = !!(t && warn) }
+function colorOf(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length] }
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function loadScript(src) {
+  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('Laden fehlgeschlagen: ' + src)); document.head.appendChild(s) });
+}
+
+// ---------- Ich ----------
+const me = load(K.me, null) || { id: rid(), name: '' };
+save(K.me, me);
+
+// ---------- Karte ----------
+const map = L.map('map').setView([51.16, 10.45], 6);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Luftbild © Esri' });
+osm.addTo(map);
+L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'topright' }).addTo(map);
+const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}" style="background:${col}">${esc(txt)}</div>`, iconSize: null, iconAnchor: [12, 12] });
+const objLayer = L.layerGroup().addTo(map);
+const peerLayer = L.layerGroup().addTo(map);
+const trackLayer = L.layerGroup().addTo(map);
+const draftLine = L.polygon([], { color: '#f0a400', weight: 3, dashArray: '6 6', fillOpacity: .15 }).addTo(map);
+const meDot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#1240e0', fillOpacity: 1 });
+const accCircle = L.circle([0, 0], { radius: 0, color: '#1240e0', weight: 1, fillOpacity: .08, interactive: false });
+let follow = true, firstFix = true;
+map.on('dragstart', () => follow = false);
+
+// Spur eines Arbeitstags, je Tätigkeit eingefärbt
+function drawDay(day, fit) {
+  trackLayer.clearLayers();
+  if (!day) return;
+  const all = [];
+  for (const s of day.segs) {
+    if (s.pts.length > 1) L.polyline(s.pts.map(p => [p[0], p[1]]), { color: ACTS[s.a].c, weight: 5, opacity: .85 })
+      .bindTooltip(`${ACTS[s.a].n} ${hm(s.s)}–${s.e ? hm(s.e) : 'jetzt'}`, { sticky: true }).addTo(trackLayer);
+    all.push(...s.pts);
+  }
+  if (all.length) L.marker([all[0][0], all[0][1]], { icon: pin('A', '#0b0d14'), interactive: false }).addTo(trackLayer);
+  if (all.length > 1) L.marker([all.at(-1)[0], all.at(-1)[1]], { icon: pin('B', '#e0262f'), interactive: false }).addTo(trackLayer);
+  if (fit && all.length > 1) map.fitBounds(L.latLngBounds(all.map(p => [p[0], p[1]])), { padding: [30, 30] });
+}
+
+// ---------- Punkte & Flächen ----------
+let objs = load(K.objs, {});
+const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b.t - a.t);
+const objInfo = o => o.type === 'area' ? `${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
+function popHtml(o) {
+  return `<div class="pop"><b>${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</b>
+    <br><small>${esc(objInfo(o))}</small>
+    ${o.note ? `<p>${esc(o.note)}</p>` : ''}
+    <small>${esc(o.by || '')} · ${esc(ago(o.t))}</small><br>
+    <button data-act="edit" data-id="${esc(o.id)}">Bearbeiten</button></div>`;
+}
+function renderObjs() {
+  objLayer.clearLayers();
+  for (const o of alive()) {
+    if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(o.name || 'Punkt', { className: 'nm', direction: 'top', offset: [0, -12] }).addTo(objLayer);
+    else L.polygon(o.c, { color: '#f0a400', weight: 3, fillOpacity: .22 }).bindPopup(() => popHtml(o)).bindTooltip(`${o.name || 'Fläche'} · ${fmtArea(areaOf(o.c))}`, { className: 'nm', sticky: true }).addTo(objLayer);
+  }
+}
+function putObj(o, fromNet, quiet) {
+  const old = objs[o.id];
+  if (old && old.t >= o.t) return false;
+  objs[o.id] = o;
+  if (!quiet) { save(K.objs, objs); renderObjs() }
+  if (!fromNet) teamPub('obj/' + o.id, o);
+  return true;
+}
+
+// ---------- Bearbeiten-Dialog ----------
+let editing = null;
+function openEdit(o, isNew) {
+  editing = { o, isNew };
+  $('eTitle').textContent = isNew ? (o.type === 'area' ? 'Neue Fläche' : 'Neuer Punkt') : (o.type === 'area' ? 'Fläche' : 'Punkt');
+  $('eInfo').textContent = objInfo(o) + (isNew ? '' : ` · zuletzt geändert von ${o.by || '?'}, ${ago(o.t)}`);
+  $('eName').value = o.name || '';
+  $('eNote').value = o.note || '';
+  $('eDel').hidden = isNew;
+  $('dEdit').showModal();
+  setTimeout(() => $('eName').focus(), 50);
+}
+$('eForm').addEventListener('submit', e => {
+  e.preventDefault(); if (!editing) return;
+  putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() });
+  $('dEdit').close(); editing = null; map.closePopup();
+});
+$('eCancel').addEventListener('click', () => { $('dEdit').close(); editing = null });
+$('eDel').addEventListener('click', () => {
+  const b = $('eDel');
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return }
+  putObj({ id: editing.o.id, type: editing.o.type, deleted: true, by: me.name, byId: me.id, t: Date.now() });
+  $('dEdit').close(); editing = null; map.closePopup();
+});
+$('dEdit').addEventListener('close', () => { delete $('eDel').dataset.sure; $('eDel').textContent = 'Löschen' });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pop button[data-act=edit]');
+  if (b && objs[b.dataset.id]) openEdit(objs[b.dataset.id], false);
+});
+
+// ---------- Zeichenmodus (Punkt / Fläche) ----------
+let mode = null, draft = [], walk = false;
+function setBar(txt, btns) {
+  $('bar').classList.toggle('on', !!txt);
+  $('barTxt').textContent = txt || '';
+  $('barBtns').innerHTML = (btns || []).map(([id, label, cls]) => `<button data-b="${id}" class="${cls || ''}">${label}</button>`).join('');
+}
+function drawBar() {
+  if (mode === 'point') setBar('Tippe auf die Karte, wo der Punkt hin soll, oder nimm deinen Standort.', [['here', 'Mein Standort', 'pri'], ['cancel', 'Abbrechen']]);
+  if (mode === 'area') {
+    draftLine.setLatLngs(draft);
+    const n = draft.length;
+    setBar(`Fläche: ${n} Ecke${n === 1 ? '' : 'n'}${n > 2 ? ' · ' + fmtArea(areaOf(draft)) : ''}. ${walk ? 'Ablaufen läuft – geh oder fahr die Grenze entlang.' : 'Tippe Ecken auf die Karte oder lauf die Grenze ab.'}`,
+      [['walk', walk ? 'Ablaufen stoppen' : 'Ablaufen', walk ? 'pri' : ''], ['corner', 'Ecke hier'], ['undo', 'Zurück'], ['done', 'Fertig', 'pri'], ['cancel', 'Abbrechen']]);
+    $('barBtns').querySelector('[data-b=done]').disabled = n < 3;
+    $('barBtns').querySelector('[data-b=undo]').disabled = !n;
+  }
+}
+function endMode() { mode = null; draft = []; walk = false; draftLine.setLatLngs([]); setBar(); map.getContainer().style.cursor = '' }
+$('addPt').addEventListener('click', () => { endMode(); mode = 'point'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
+$('addArea').addEventListener('click', () => { endMode(); mode = 'area'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
+function newPoint(ll) { endMode(); openEdit({ id: rid(12), type: 'point', c: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: '', note: '' }, true) }
+map.on('click', e => {
+  if (mode === 'point') newPoint([e.latlng.lat, e.latlng.lng]);
+  else if (mode === 'area') { draft.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); drawBar() }
+});
+$('barBtns').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.b;
+  if (a === 'cancel') endMode();
+  if (a === 'here') { if (!pos) return note('Noch keine GPS-Position.'); newPoint(pos) }
+  if (a === 'corner') { if (!pos) return note('Noch keine GPS-Position.'); draft.push(pos.slice(0, 2)); drawBar() }
+  if (a === 'undo') { draft.pop(); drawBar() }
+  if (a === 'walk') { walk = !walk; if (walk) { keepAwake(); if (pos) draft.push(pos.slice(0, 2)) } drawBar() }
+  if (a === 'done' && draft.length > 2) { const c = draft.slice(); endMode(); openEdit({ id: rid(12), type: 'area', c, name: '', note: '' }, true) }
+});
+
+// ---------- Arbeitstag & Zeiterfassung ----------
+// day = {id, start, end?, segs:[{a:'fahrt'|'arbeit'|'pause', s, e?, pts:[[lat,lon,ts,alt]]}]}
+function migrateDay(t) {
+  if (t && t.pts && !t.segs) {
+    const segs = [{ a: 'fahrt', s: t.start, e: t.start + (t.dur ?? t.elapsed ?? 0), pts: t.pts }];
+    if (t.resumed !== undefined) {              // alte laufende Aufzeichnung
+      if (t.resumed) delete segs[0].e; else segs.push({ a: 'pause', s: Date.now(), pts: [] });
+      return { id: t.start, start: t.start, segs };
+    }
+    return { id: t.id ?? t.start, start: t.start, end: segs[0].e, segs };
+  }
+  return t;
+}
+let live = migrateDay(load(K.live, null));
+let days = load(K.days, []).map(migrateDay);
+let lastSpeed = null, wake = null, pos = null, lastFix = 0;
+const cur = () => live?.segs.at(-1)?.e ? null : live?.segs.at(-1);
+const recording = () => !!cur() && cur().a !== 'pause';
+const dayDist = d => d ? d.segs.reduce((s, g) => s + lenOf(g.pts), 0) : 0;
+function sums(d) {
+  const r = { fahrt: 0, arbeit: 0, pause: 0 }, now = Date.now();
+  for (const s of d.segs) r[s.a] += (s.e || now) - s.s;
+  return r;
+}
+function render() {
+  const c = cur();
+  $('curT').textContent = c ? fmtDur(Date.now() - c.s) : '–';
+  $('curL').textContent = c ? ACTS[c.a].n + ' (läuft)' : 'keine Tätigkeit';
+  $('dayT').textContent = live ? fmtDur(Date.now() - live.start) : '0:00:00';
+  $('dist').textContent = fmtKm(dayDist(live));
+  $('spd').textContent = fmtKmh(lastSpeed);
+  document.querySelectorAll('.act[data-act]').forEach(b => {
+    const on = c && c.a === b.dataset.act, col = ACTS[b.dataset.act].c;
+    b.classList.toggle('on', !!on);
+    b.style.background = on ? col : ''; b.style.borderColor = col;
+  });
+  $('end').disabled = !live;
+  // GPS-Ausfall-Warnung
+  if (recording() && Date.now() - Math.max(lastFix, cur().s) > 60000) note(`Achtung: Kein GPS-Signal seit ${fmtHM(Date.now() - Math.max(lastFix, cur().s))} (h:min). Spur wird gerade nicht aufgezeichnet.`, true);
+  else if (warnOn) note('');
+}
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null) } } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (live || walk)) keepAwake() });
+
+function switchAct(a) {
+  const now = Date.now();
+  if (!live) live = { id: now, start: now, segs: [] };
+  const c = cur();
+  if (c && c.a === a) return;
+  if (c) c.e = now;
+  const start = a !== 'pause' && pos && now - pos[2] < 30000 ? [[pos[0], pos[1], now, pos[3]]] : [];
+  live.segs.push({ a, s: now, pts: start });
+  save(K.live, live); follow = true; keepAwake();
+  drawDay(live, false); render(); teamPos(true); teamTrail(true);
+}
+document.querySelectorAll('.act[data-act]').forEach(b => b.addEventListener('click', () => switchAct(b.dataset.act)));
+$('end').addEventListener('click', () => {
+  const b = $('end');
+  if (!live) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Feierabend' }, 4000); return }
+  delete b.dataset.sure; b.textContent = 'Feierabend';
+  const now = Date.now(), c = cur(); if (c) c.e = now;
+  live.end = now; live.dist = dayDist(live);
+  teamTrail(true);
+  const s = sums(live);
+  days.unshift(live); save(K.days, days);
+  note(`Feierabend gespeichert: Arbeit ${fmtHM(s.arbeit)} h, Fahrt ${fmtHM(s.fahrt)} h, Pause ${fmtHM(s.pause)} h, ${fmtKm(live.dist)} km.`);
+  const d = live; live = null; save(K.live, null);
+  if (wake && !walk) { wake.release().catch(() => {}); wake = null }
+  drawDay(d, true); render(); teamPos(true);
+});
+
+// ---------- GPS ----------
+function onPos(p) {
+  const { latitude: la, longitude: lo, accuracy: acc, altitude: alt, speed } = p.coords;
+  $('gps').textContent = `GPS ±${Math.round(acc)} m`;
+  accCircle.setLatLng([la, lo]).setRadius(acc); if (!map.hasLayer(accCircle)) accCircle.addTo(map);
+  meDot.setLatLng([la, lo]); if (!map.hasLayer(meDot)) meDot.addTo(map);
+  if (firstFix && !dayDist(live)) { map.setView([la, lo], 16); firstFix = false }
+  if (acc > MAX_ACC) { if (recording() || walk) note(`Warte auf genaueres GPS-Signal (±${Math.round(acc)} m) …`); return }
+  lastFix = Date.now();
+  const np = [+la.toFixed(6), +lo.toFixed(6), p.timestamp, alt == null ? null : Math.round(alt)];
+  if ((recording() || walk) && $('msg').textContent.startsWith('Warte auf')) note('');
+  if (walk && mode === 'area') {
+    const last = draft.at(-1);
+    if (!last || hav(last, np) >= Math.max(MIN_STEP, acc / 3)) { draft.push(np.slice(0, 2)); drawBar() }
+  }
+  const c = cur();
+  if (!recording()) { pos = np; lastSpeed = speed != null ? speed * 3.6 : null; teamPos(false); render(); return }
+  const prev = c.pts.at(-1);
+  if (prev) {
+    const step = hav(prev, np), dt = (np[2] - prev[2]) / 1000;
+    if (step < Math.max(MIN_STEP, acc / 3)) { pos = np; lastSpeed = speed != null ? speed * 3.6 : 0; teamPos(false); render(); return }
+    if (dt > 0 && step / dt > 70) return; // > 250 km/h: Ausreißer
+    lastSpeed = speed != null ? speed * 3.6 : step / dt * 3.6;
+  }
+  pos = np;
+  c.pts.push(np);
+  save(K.live, live);
+  drawDay(live, false);
+  if (follow) map.setView([la, lo], Math.max(map.getZoom(), 16));
+  teamPos(false); teamTrail(false); render();
+}
+function onErr(e) {
+  const m = { 1: 'Standortzugriff verweigert. Bitte in den Browser-Einstellungen für diese Seite erlauben.', 2: 'Position nicht verfügbar – ist GPS eingeschaltet?', 3: 'GPS antwortet nicht, versuche weiter …' };
+  note(m[e.code] || e.message, e.code === 1); $('gps').textContent = 'GPS Fehler';
+}
+if (!('geolocation' in navigator)) note('Dieser Browser kann keinen Standort liefern.', true);
+else {
+  if (!isSecureContext) note('Achtung: GPS funktioniert nur über https://.', true);
+  navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+setInterval(render, 1000);
+
+// ---------- Team (Live-Teilen, Ende-zu-Ende verschlüsselt) ----------
+let team = null, client = null, aesKey = null, base = '', lastPub = null, lastTrail = { t: 0, n: -1, len: 0 };
+const peers = {};   // id -> {name, lat, lon, acc, t, act, chunks:{'day/n':pts}, tail:[]}
+let filt = load(K.filt, 1), hidden = load(K.hide, {});
+const b64u = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function enc(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return b64u(out);
+}
+async function dec(str) {
+  const u = unb64u(str);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, aesKey, u.slice(12))));
+}
+function parseHash() {
+  const m = location.hash.match(/team=([a-z0-9]{8,})\.([A-Za-z0-9_-]{43})/);
+  return m ? { room: m[1], key: m[2] } : null;
+}
+const teamLink = () => `${location.origin}${location.pathname}#team=${team.room}.${team.key}`;
+const peer = id => peers[id] || (peers[id] = { chunks: {}, tail: [] });
+
+async function teamJoin(t) {
+  teamLeave(true);
+  if (!window.mqtt) { note('Team-Funktion konnte nicht geladen werden (keine Verbindung?).', true); return }
+  if (!crypto.subtle) { note('Team-Funktion braucht https://.', true); return }
+  team = t;
+  aesKey = await crypto.subtle.importKey('raw', unb64u(t.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.room + '.' + t.key)));
+  base = 'feldtracker1/' + b64u(h).slice(0, 22);
+  client = mqtt.connect(BROKER, { clientId: 'ft_' + me.id + '_' + rid(4), clean: true, reconnectPeriod: 4000, keepalive: 30, connectTimeout: 15000 });
+  client.on('connect', () => {
+    client.subscribe(base + '/#', { qos: 1 });
+    for (const o of Object.values(objs)) teamPub('obj/' + o.id, o);   // gemeinsamen Stand auffrischen
+    teamPos(true); teamTrail(true, true); renderTeam();
+  });
+  client.on('message', async (topic, payload) => {
+    const s = payload.toString(); if (!s) return;
+    const parts = topic.slice(base.length + 1).split('/');
+    let d; try { d = await dec(s) } catch { return }
+    if (parts[0] === 'pos' && parts[1] !== me.id) {
+      const p = peer(parts[1]);
+      if (p.t && d.t <= p.t) return;
+      Object.assign(p, { name: d.name, lat: d.lat, lon: d.lon, acc: d.acc, t: d.t, act: d.act || null });
+      if (d.act && d.act !== 'pause') { const last = p.tail.at(-1); if (!last || hav(last, [d.lat, d.lon]) > 3) p.tail.push([d.lat, d.lon, d.t]) }
+      schedulePeers();
+    }
+    if (parts[0] === 'trail') {
+      const [, id, day, n] = parts;
+      if (id === me.id) {   // eigene alte Spuren (> 8 Tage) vom Server entfernen
+        if (+day < midnight(8)) client.publish(topic, '', { qos: 1, retain: true });
+        return;
+      }
+      const p = peer(id); if (!p.name) p.name = d.name;
+      p.chunks[day + '/' + n.padStart(4, '0')] = d.pts;
+      const lastT = d.pts.at(-1)?.[2] || 0; p.tail = p.tail.filter(q => q[2] > lastT);
+      schedulePeers();
+    }
+    if (parts[0] === 'obj' && d.id === parts[1]) putObj(d, true);
+  });
+  client.on('close', renderTeam); client.on('reconnect', renderTeam); client.on('offline', renderTeam);
+  renderTeam();
+}
+function teamLeave(silent) {
+  if (client) { client.end(true); client = null }
+  team = null; aesKey = null;
+  for (const k in peers) delete peers[k];
+  renderPeers();
+  if (!silent && location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+function teamPub(sub, obj) {
+  if (!client || !client.connected || !aesKey) return;
+  enc(obj).then(s => client.publish(`${base}/${sub}`, s, { qos: 1, retain: true }));
+}
+function teamPos(force) {
+  if (!team || !pos) return;
+  const now = Date.now();
+  if (!force && lastPub && now - lastPub.t < 5000 && hav(lastPub.p, pos) < 15) return;
+  lastPub = { t: now, p: pos };
+  teamPub('pos/' + me.id, { name: me.name || 'Ohne Name', lat: pos[0], lon: pos[1], acc: Math.round(accCircle.getRadius()), t: now, act: cur()?.a || null });
+}
+// Spur des Tages in Stücken (je CHUNK Punkte) dauerhaft teilen
+function myTrailPts(d) { return d ? d.segs.flatMap(s => s.a === 'pause' ? [] : s.pts.map(p => [p[0], p[1], p[2], s.a])) : [] }
+function teamTrail(force, all) {
+  if (!team || !client?.connected) return;
+  const sendDay = d => {
+    const pts = myTrailPts(d); if (!pts.length) return;
+    const last = Math.floor((pts.length - 1) / CHUNK);
+    for (let n = all ? 0 : last; n <= last; n++) teamPub(`trail/${me.id}/${d.id}/${n}`, { name: me.name || 'Ohne Name', pts: pts.slice(n * CHUNK, (n + 1) * CHUNK) });
+    return pts.length;
+  };
+  if (all) for (const d of days) if (d.start > midnight(7)) sendDay(d);
+  if (!live) return;
+  const len = myTrailPts(live).length, now = Date.now();
+  if (!force && (len === lastTrail.len || (len - lastTrail.len < 10 && now - lastTrail.t < 30000))) return;
+  sendDay(live); lastTrail = { t: now, len };
+}
+let peerTimer = null;
+function schedulePeers() { if (!peerTimer) peerTimer = setTimeout(() => { peerTimer = null; renderPeers() }, 300) }
+function peerTrail(p) {
+  const from = filt ? midnight(filt - 1) : Infinity;
+  const pts = Object.keys(p.chunks).sort().flatMap(k => p.chunks[k]).concat(p.tail.map(q => [q[0], q[1], q[2], p.act]));
+  const lines = []; let cur = [];
+  for (const q of pts) {
+    if (q[2] < from) continue;
+    const prev = cur.at(-1);
+    if (prev && q[2] - prev[2] > 600000) { if (cur.length > 1) lines.push(cur); cur = [] }
+    cur.push(q);
+  }
+  if (cur.length > 1) lines.push(cur);
+  return lines;
+}
+function renderPeers() {
+  peerLayer.clearLayers();
+  for (const [id, p] of Object.entries(peers)) {
+    const col = colorOf(id);
+    if (filt && !hidden[id]) for (const ln of peerTrail(p))
+      L.polyline(ln.map(q => [q[0], q[1]]), { color: col, weight: 4, opacity: .75, dashArray: null })
+        .bindTooltip(`${p.name || '?'} · ${dDate(ln[0][2])} ${hm(ln[0][2])}–${hm(ln.at(-1)[2])}`, { sticky: true }).addTo(peerLayer);
+    if (p.lat == null) continue;
+    const old = Date.now() - p.t > 180000;
+    L.marker([p.lat, p.lon], { icon: pin((p.name || '?').slice(0, 2).toUpperCase(), col, old ? 'old' : ''), zIndexOffset: 500 })
+      .bindTooltip(`${p.name || '?'}${p.act ? ' · ' + ACTS[p.act]?.n : ''} · ${ago(p.t)}`, { className: 'nm', direction: 'top', offset: [0, -12] })
+      .addTo(peerLayer);
+  }
+  renderTeam();
+}
+function renderTeam() {
+  const on = !!team, conn = client?.connected;
+  const n = Object.values(peers).filter(p => p.t && Date.now() - p.t < 180000).length;
+  $('teamBtn').textContent = on ? (conn ? `Team · ${n + 1}` : 'Team …') : 'Team';
+  $('tOff').hidden = on; $('tOn').hidden = !on;
+  if (!on) return;
+  $('link').value = teamLink();
+  $('tState').textContent = conn ? 'Verbunden. Schick den Link an deine Kollegen – sie öffnen ihn im Handy-Browser.' : 'Verbinde …';
+  $('fDays').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === filt));
+  const list = Object.entries(peers).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+  $('tPeers').innerHTML = `<li><span class="t"><span class="sw" style="background:#1240e0"></span>${esc(me.name || 'Ich')} (du)</span><span class="s">${cur() ? ACTS[cur().a].n : 'keine Tätigkeit'} · ${pos ? 'Standort wird geteilt' : 'noch kein GPS'}</span></li>` +
+    list.map(([id, p]) => `<li><span class="t"><span class="sw" style="background:${colorOf(id)}"></span>${esc(p.name || '?')}</span>
+      <span class="s">${p.t ? esc(ago(p.t)) : 'nur Spur'}${p.act ? ' · ' + esc(ACTS[p.act]?.n || '') : ''}</span>
+      <span class="a"><button data-peer="${esc(id)}" data-do="show">Zeigen</button><button data-peer="${esc(id)}" data-do="hide">${hidden[id] ? 'Spur an' : 'Spur aus'}</button></span></li>`).join('');
+}
+$('fDays').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.d; save(K.filt, filt); renderPeers() });
+$('tPeers').addEventListener('click', e => {
+  const b = e.target.closest('button[data-peer]'); const id = b?.dataset.peer, p = id && peers[id];
+  if (!p) return;
+  if (b.dataset.do === 'hide') { hidden[id] = !hidden[id]; save(K.hide, hidden); renderPeers(); return }
+  const lines = peerTrail(p);
+  $('dTeam').close(); follow = false;
+  if (p.lat != null) map.setView([p.lat, p.lon], 17);
+  else if (lines.length) map.fitBounds(L.latLngBounds(lines.flat().map(q => [q[0], q[1]])), { padding: [30, 30] });
+});
+$('teamBtn').addEventListener('click', () => { $('tName').value = me.name; renderTeam(); $('dTeam').showModal() });
+$('tClose').addEventListener('click', () => $('dTeam').close());
+$('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); teamPos(true); renderTeam() });
+$('tNew').addEventListener('click', () => {
+  me.name = $('tName').value.trim(); save(K.me, me);
+  if (!me.name) { $('tName').focus(); $('tName').placeholder = 'Bitte zuerst deinen Namen eintragen'; return }
+  const t = { room: rid(10), key: b64u(crypto.getRandomValues(new Uint8Array(32))) };
+  history.replaceState(null, '', `#team=${t.room}.${t.key}`);
+  teamJoin(t);
+});
+$('tCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(teamLink()); $('tCopy').textContent = 'Kopiert ✓' }
+  catch { $('link').select(); $('tCopy').textContent = 'Markiert – bitte kopieren' }
+  setTimeout(() => $('tCopy').textContent = 'Link kopieren', 2500);
+});
+$('tLeave').addEventListener('click', () => { teamLeave(); $('dTeam').close() });
+window.addEventListener('hashchange', () => { const t = parseHash(); if (t && (!team || t.room !== team.room)) teamJoin(t) });
+setInterval(renderPeers, 30000);
+
+// ---------- Export ----------
+function gpx(d) {
+  const iso = ms => new Date(ms).toISOString();
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Feld-Tracker" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><name>Arbeitstag ${esc(dDate(d.start))}</name><time>${iso(d.start)}</time></metadata>
+${d.segs.filter(s => s.pts.length).map(s => `<trk><name>${esc(ACTS[s.a].n)} ${hm(s.s)}–${hm(s.e || Date.now())}</name><type>${s.a}</type><trkseg>
+${s.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[3] != null ? `<ele>${p[3]}</ele>` : ''}<time>${iso(p[2])}</time></trkpt>`).join('\n')}
+</trkseg></trk>`).join('\n')}
+</gpx>`;
+}
+function csv(list) {
+  const rows = [['Datum', 'Mitarbeiter', 'Tätigkeit', 'Beginn', 'Ende', 'Dauer (h:mm)', 'Dauer (Std.)', 'km']];
+  for (const d of list) for (const s of d.segs) {
+    const e = s.e || Date.now(), ms = e - s.s;
+    rows.push([new Date(s.s).toLocaleDateString('de-DE'), me.name || '', ACTS[s.a].n, hm(s.s), hm(e), fmtHM(ms), de(ms / 3600000, 2), de(lenOf(s.pts) / 1000, 2)]);
+  }
+  return '\ufeff' + rows.map(r => r.map(v => /[;"\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
+}
+$('csvAll').addEventListener('click', () => {
+  const list = (live ? [live] : []).concat(days);
+  if (!list.length) return note('Noch keine Arbeitstage.');
+  download(`arbeitszeiten-${new Date().toLocaleDateString('sv')}.csv`, csv(list.slice().reverse()), 'text/csv');
+});
+$('geo').addEventListener('click', () => {
+  const fc = { type: 'FeatureCollection', features: alive().map(o => ({
+    type: 'Feature',
+    properties: { name: o.name, notiz: o.note, von: o.by, geaendert: new Date(o.t).toISOString(), ...(o.type === 'area' ? { flaeche_m2: Math.round(areaOf(o.c)), umfang_m: Math.round(perim(o.c)) } : {}) },
+    geometry: o.type === 'area'
+      ? { type: 'Polygon', coordinates: [[...o.c, o.c[0]].map(p => [p[1], p[0]])] }
+      : { type: 'Point', coordinates: [o.c[1], o.c[0]] }
+  })) };
+  download(`markierungen-${new Date().toLocaleDateString('sv')}.geojson`, JSON.stringify(fc, null, 1), 'application/geo+json');
+});
+
+// ---------- Import (GeoJSON, KML, Shape-ZIP) ----------
+const NAME_KEYS = ['name', 'bezeichnung', 'schlagname', 'schlag', 'feldname', 'feld', 'title', 'label', 'flik', 'id'];
+const NOTE_KEYS = ['notiz', 'note', 'description', 'beschreibung', 'bemerkung', 'kommentar'];
+function pick(props, keys) {
+  const low = Object.fromEntries(Object.entries(props || {}).map(([k, v]) => [k.toLowerCase(), v]));
+  for (const k of keys) if (low[k] != null && String(low[k]).trim()) return String(low[k]).trim();
+  return '';
+}
+function kmlToGeo(txt) {
+  const doc = new DOMParser().parseFromString(txt, 'text/xml'), feats = [];
+  const coords = el => el.textContent.trim().split(/\s+/).map(s => s.split(',').map(Number)).filter(c => c.length >= 2 && c.every(isFinite));
+  for (const pm of doc.getElementsByTagName('Placemark')) {
+    const nm = pm.getElementsByTagName('name')[0]?.textContent?.trim() || '';
+    const ds = pm.getElementsByTagName('description')[0]?.textContent || '';
+    const props = { name: nm, notiz: new DOMParser().parseFromString(ds, 'text/html').body.textContent.trim() };
+    for (const pg of pm.getElementsByTagName('Polygon')) {
+      const c = (pg.getElementsByTagName('outerBoundaryIs')[0] || pg).getElementsByTagName('coordinates')[0];
+      if (c) feats.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [coords(c)] } });
+    }
+    for (const pt of pm.getElementsByTagName('Point')) {
+      const c = pt.getElementsByTagName('coordinates')[0];
+      if (c && coords(c)[0]) feats.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: coords(c)[0] } });
+    }
+  }
+  return { type: 'FeatureCollection', features: feats };
+}
+function geoToObjs(gj) {
+  const list = (Array.isArray(gj) ? gj : [gj]).flatMap(x => x.type === 'FeatureCollection' ? x.features : x.type === 'Feature' ? [x] : [{ type: 'Feature', properties: {}, geometry: x }]);
+  const out = []; let bad = 0;
+  const ll = c => [+(+c[1]).toFixed(6), +(+c[0]).toFixed(6)];
+  const ok = c => Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180;
+  for (const f of list) {
+    const g = f?.geometry; if (!g) continue;
+    const props = f.properties || {};
+    let name = pick(props, NAME_KEYS), nt = pick(props, NOTE_KEYS);
+    if (!nt) nt = Object.entries(props).filter(([k, v]) => v != null && v !== '' && typeof v !== 'object' && !NAME_KEYS.includes(k.toLowerCase())).slice(0, 8).map(([k, v]) => `${k}: ${v}`).join('\n');
+    const rings = g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map(p => p[0]) : [];
+    const points = g.type === 'Point' ? [g.coordinates] : g.type === 'MultiPoint' ? g.coordinates : [];
+    rings.forEach((r, i) => {
+      let c = (r || []).map(ll);
+      if (c.length > 1 && c[0][0] === c.at(-1)[0] && c[0][1] === c.at(-1)[1]) c.pop();
+      if (c.length < 3 || !c.every(ok)) { bad++; return }
+      out.push({ id: rid(12), type: 'area', c, name: name + (rings.length > 1 ? ` (${i + 1})` : ''), note: nt });
+    });
+    for (const p of points) { const c = ll(p); if (ok(c)) out.push({ id: rid(12), type: 'point', c, name, note: nt }); else bad++ }
+  }
+  return { out, bad };
+}
+$('impBtn').addEventListener('click', () => $('imp').click());
+$('imp').addEventListener('change', async () => {
+  const f = $('imp').files[0]; $('imp').value = ''; if (!f) return;
+  const nm = f.name.toLowerCase();
+  try {
+    note(`Lese ${f.name} …`);
+    let gj;
+    if (nm.endsWith('.zip')) { if (!window.shp) await loadScript(SHPJS); gj = await shp(await f.arrayBuffer()) }
+    else if (nm.endsWith('.kml')) gj = kmlToGeo(await f.text());
+    else gj = JSON.parse(await f.text());
+    const { out, bad } = geoToObjs(gj);
+    if (!out.length) { note(`In ${f.name} wurden keine Flächen oder Punkte gefunden${bad ? ` (${bad} mit unbekanntem Koordinatensystem übersprungen)` : ''}.`, true); return }
+    const now = Date.now();
+    out.forEach((o, i) => putObj({ ...o, by: me.name || 'Import', byId: me.id, t: now + i }, false, true));
+    save(K.objs, objs); renderObjs();
+    const na = out.filter(o => o.type === 'area').length, np = out.length - na;
+    const ha = out.filter(o => o.type === 'area').reduce((s, o) => s + areaOf(o.c), 0);
+    note(`Importiert: ${na} Flächen (${fmtArea(ha)}) und ${np} Punkte aus ${f.name}.${bad ? ` ${bad} übersprungen.` : ''}${team ? ' Das Team sieht sie jetzt auch.' : ''}`);
+    $('dList').close(); follow = false;
+    map.fitBounds(L.latLngBounds(out.flatMap(o => o.type === 'area' ? o.c : [o.c])), { padding: [30, 30] });
+  } catch (err) { note(`Import fehlgeschlagen: ${err.message}`, true) }
+});
+
+// ---------- Liste ----------
+function dayBar(d) {
+  const s = sums(d), tot = s.fahrt + s.arbeit + s.pause || 1;
+  return `<span class="bars">${['arbeit', 'fahrt', 'pause'].map(a => `<i style="width:${s[a] / tot * 100}%;background:${ACTS[a].c}"></i>`).join('')}</span>`;
+}
+function renderList() {
+  const ds = (live ? [live] : []).concat(days);
+  $('lDays').innerHTML = ds.length ? ds.map(d => { const s = sums(d); return `<li><span class="t">${esc(dDate(d.start))}, ${hm(d.start)}–${d.end ? hm(d.end) : 'läuft'}</span>
+    <span class="s">Arbeit ${fmtHM(s.arbeit)} · Fahrt ${fmtHM(s.fahrt)} · Pause ${fmtHM(s.pause)} · ${fmtKm(dayDist(d))} km</span>
+    ${dayBar(d)}
+    <span class="a"><button data-d="show" data-id="${d.id}">Zeigen</button><button data-d="csv" data-id="${d.id}">CSV</button><button data-d="gpx" data-id="${d.id}">GPX</button>${d.end ? `<button data-d="del" data-id="${d.id}">Löschen</button>` : ''}</span></li>` }).join('')
+    : '<li class="empty">Noch keine Arbeitstage. Tippe unten auf Fahrt oder Arbeit, um zu starten.</li>';
+  const os = alive();
+  $('lObjs').innerHTML = os.length ? os.map(o => `<li><span class="t">${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span>
+    <span class="s">${o.type === 'area' ? 'Fläche' : 'Punkt'} · ${esc(objInfo(o))} · ${esc(o.by || '')}${o.note ? ' · ' + esc(o.note.slice(0, 60)) : ''}</span>
+    <span class="a"><button data-o="show" data-id="${esc(o.id)}">Zeigen</button><button data-o="edit" data-id="${esc(o.id)}">Bearbeiten</button></span></li>`).join('')
+    : '<li class="empty">Noch nichts markiert. Nutze „+ Punkt“, „+ Fläche“ oder importiere Flächen.</li>';
+}
+$('listBtn').addEventListener('click', () => { renderList(); $('dList').showModal() });
+$('lClose').addEventListener('click', () => $('dList').close());
+$('lObjs').addEventListener('click', e => {
+  const b = e.target.closest('button'); const o = b && objs[b.dataset.id]; if (!o) return;
+  $('dList').close();
+  if (b.dataset.o === 'show') { follow = false; o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) }
+  else openEdit(o, false);
+});
+$('lDays').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +b.dataset.id, d = live?.id === id ? live : days.find(x => x.id === id); if (!d) return;
+  if (b.dataset.d === 'show') {
+    $('dList').close(); follow = false; drawDay(d, true);
+    if (d !== live) note(`Angezeigt: Arbeitstag ${dDate(d.start)} – ${fmtKm(dayDist(d))} km. Mit dem nächsten Tätigkeits-Knopf geht's zurück zur aktuellen Spur.`);
+  }
+  if (b.dataset.d === 'csv') download(`arbeitstag-${new Date(d.start).toLocaleDateString('sv')}.csv`, csv([d]), 'text/csv');
+  if (b.dataset.d === 'gpx') download(`arbeitstag-${new Date(d.start).toLocaleDateString('sv')}.gpx`, gpx(d), 'application/gpx+xml');
+  if (b.dataset.d === 'del') {
+    if (b.dataset.sure) { days = days.filter(x => x.id !== id); save(K.days, days); renderList() }
+    else { b.dataset.sure = 1; b.textContent = 'Wirklich?' }
+  }
+});
+
+// ---------- Start ----------
+save(K.days, days); if (live) save(K.live, live);
+renderObjs();
+if (live) { drawDay(live, true); keepAwake(); note('Laufender Arbeitstag wiederhergestellt.') }
+render();
+const t0 = parseHash(); if (t0) teamJoin(t0); else renderTeam();
+if (t0 && !me.name) { $('tName').value = ''; $('dTeam').showModal() }
+}
+</script>
+</body>
+</html>
