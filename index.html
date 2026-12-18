@@ -1944,7 +1944,8 @@ async function teamJoin(t) {
   teamLeave(true);
   if (!window.mqtt) { note('Team-Funktion konnte nicht geladen werden (keine Verbindung?).', true); return }
   if (!crypto.subtle) { note('Team-Funktion braucht https://.', true); return }
-  team = t;
+  team = t; save('gpstrack.team', t);   // Team merken, auch wenn die App später ohne Link geöffnet wird
+  if (!parseHash()) history.replaceState(null, '', `${location.pathname}${location.search}#team=${t.room}.${t.key}`);
   aesKey = await crypto.subtle.importKey('raw', unb64u(t.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.room + '.' + t.key)));
   base = 'feldtracker1/' + b64u(h).slice(0, 22);
@@ -1989,7 +1990,7 @@ function teamLeave(silent) {
   team = null; aesKey = null;
   for (const k in peers) delete peers[k];
   renderPeers();
-  if (!silent && location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (!silent) { try { localStorage.removeItem('gpstrack.team') } catch {} if (location.hash) history.replaceState(null, '', location.pathname + location.search) }
 }
 function teamPub(sub, obj) {
   if (FB) { if (fbOn) FTFB.pub(sub, obj); return }
@@ -2544,7 +2545,7 @@ render();
 syncTags(); if (live) pubTag(live); checkNews();
 if (FB) fbBoot();
 else {
-  const t0 = parseHash(); if (t0) teamJoin(t0); else renderTeam();
+  const t0 = parseHash() || load('gpstrack.team', null); if (t0) teamJoin(t0); else renderTeam();
   if (t0 && !me.role) { me.role = 'fahrer'; save(K.me, me) }
   if (t0 && !me.name) { $('tName').value = ''; $('dTeam').showModal() }
 }
