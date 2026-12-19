@@ -167,6 +167,7 @@ body.mapBig #drawBtns button{min-height:44px}
   body.paneBig main{grid-template-rows:minmax(0,1fr)!important}
   body.paneBig #paneBig{background:var(--cobalt)!important;color:#fff!important}
 }
+.klinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.klink{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #c9cfe0;background:#fff;color:#1240e0}.klink.knav{background:#1240e0;color:#fff;border-color:#1240e0}.klink.ktel{background:#e3f5ec;color:#0d6b3d;border-color:#9fd8b8}table.kcard{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.kcard th{text-align:left;color:#555;font-weight:500;padding:3px 8px 3px 0;width:120px;vertical-align:top}table.kcard td{padding:3px 0}
 </style>
 </head>
 <body>
@@ -332,8 +333,10 @@ body.mapBig #drawBtns button{min-height:44px}
   <form class="db" id="dkuForm" novalidate>
     <div class="form">
       <label class="full">Name *<input id="kuName" maxlength="80"></label>
-      <label class="full">Adresse<input id="kuAdr" maxlength="160"></label>
+      <label class="full">Ansprechpartner<input id="kuPerson" maxlength="80"></label>
+      <label class="full">Adresse (Hof)<input id="kuAdr" maxlength="160" placeholder="Straße Nr., PLZ Ort"></label>
       <label>Telefon<input id="kuTel" maxlength="40" type="tel"></label>
+      <label>Telefon 2<input id="kuTel2" maxlength="40" type="tel"></label>
       <label>E-Mail<input id="kuMail" maxlength="80" type="email"></label>
       <label class="full">Notiz<textarea id="kuNote" maxlength="1000"></textarea></label>
     </div>
@@ -701,6 +704,7 @@ function docHtml(jobId, full) {
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
+  ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
   <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>Auftragsbericht</h2><small>Regiebericht / Lieferschein</small></div>
@@ -1125,7 +1129,7 @@ function renderJobDetail() {
   if (!j || j.deleted) { $('jobDetail').innerHTML = ''; return }
   const es = einsOf(j.id), [c, l] = jobStatus(j), r = repOf(j.id), w = workers();
   $('jobDetail').innerHTML = `<div class="detail"><h3>${esc(j.name)} <span class="st ${c}">${l}</span></h3>
-    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => (w[id] || j.assignedNames?.[id] || '?') + (j.plan?.[id] ? ' (' + [...j.plan[id].dienste, ...j.plan[id].machines].join(', ') + ')' : '')).join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
+    <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => (w[id] || j.assignedNames?.[id] || '?') + (j.plan?.[id] ? ' (' + [...j.plan[id].dienste, ...j.plan[id].machines].join(', ') + ')' : '')).join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>${(l => l ? `<div class="klinks">${l}</div>` : '')(kLinks(j.kunde))}
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
     ${(xs => xs.length ? `<p><b>An-/Abfahrt gestempelt:</b> ${xs.length} · ${esc(de(xs.reduce((s, x) => s + (+x.h || 0), 0), 2))} h – siehe Bericht</p>` : '')(abfOf(j.id))}
     ${(fs => { if (!fs.length) return ''; const g = {}; fs.forEach(x => (g[x.area || ''] ||= []).push(x)); return `<p><b>Fuhren:</b> ${Object.entries(g).map(([ar, xs]) => `${esc(ar ? objs[ar]?.name || 'Fläche' : 'allgemein')}: ${esc(fuhrenTxt(xs))}`).join(' · ')}</p>` })(fuhrenOf(j.id))}
@@ -1345,20 +1349,38 @@ $('eCsv').addEventListener('click', () => {
 });
 
 // ---------- Kunden ----------
+// ---------- Kundendaten: Ansprechpartner, Adresse (Navigation zum Hof), Telefon, E-Mail ----------
+const kundeOf = n => { const s = String(n || '').trim().toLowerCase(); return s ? alive().find(o => o.type === 'kunde' && (o.name || '').trim().toLowerCase() === s) || null : null };
+const telHref = t => 'tel:' + String(t || '').replace(/[^\d+]/g, '');
+const kNavUrl = k => k?.hof?.length === 2 ? `https://www.google.com/maps/dir/?api=1&destination=${(+k.hof[0]).toFixed(6)},${(+k.hof[1]).toFixed(6)}` : k?.adresse ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(k.adresse)}` : '';
+function kLinks(n, cls = 'klink') {
+  const k = kundeOf(n); if (!k) return '';
+  const u = kNavUrl(k), out = [];
+  if (u) out.push(`<a class="${cls} knav" href="${esc(u)}" target="_blank" rel="noopener">➜ Zum Hof</a>`);
+  if (k.tel) out.push(`<a class="${cls} ktel" href="${esc(telHref(k.tel))}">📞 ${esc(k.person ? k.person : 'Anrufen')}</a>`);
+  if (k.tel2) out.push(`<a class="${cls} ktel" href="${esc(telHref(k.tel2))}">📞 ${esc(k.tel2)}</a>`);
+  if (k.email) out.push(`<a class="${cls} kmail" href="mailto:${esc(k.email)}">✉ E-Mail</a>`);
+  return out.join('');
+}
+function kCard(k, name) {
+  if (!k) return `<p class="info">Für „${esc(name)}“ sind noch keine Kundendaten hinterlegt.</p>`;
+  const rows = [['Ansprechpartner', esc(k.person || '')], ['Adresse', esc(k.adresse || '') + (k.hof ? '<br><small>Hof-Standort gespeichert</small>' : '')], ['Telefon', [k.tel, k.tel2].filter(Boolean).map(t => `<a href="${esc(telHref(t))}">${esc(t)}</a>`).join('<br>')], ['E-Mail', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''], ['Notiz', esc(k.note || '')]].filter(r => r[1]);
+  return (rows.length ? `<table class="kcard">${rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>` : '<p class="info">Noch keine Kontaktdaten hinterlegt.</p>') + `<div class="klinks">${kLinks(k.name)}</div>`;
+}
 let editKunde = null;
 function renderKunden() {
   const q = $('kSearch').value.trim().toLowerCase(), objsK = alive().filter(o => o.type === 'kunde');
   const names = kunden().filter(n => !q || (n + ' ' + (objsK.find(k => k.name === n)?.adresse || '')).toLowerCase().includes(q));
   const as = marks().filter(o => o.type === 'area'), js = alive().filter(o => o.type === 'job');
   $('kRows').innerHTML = names.length ? names.map(n => { const k = objsK.find(x => x.name === n);
-    return `<tr><td><b>${esc(n)}</b>${k?.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</td><td>${esc(k?.adresse || '')}</td><td>${esc([k?.tel, k?.email].filter(Boolean).join(' · '))}</td>
+    return `<tr><td><b>${esc(n)}</b>${k?.note ? `<br><span class="muted">${esc(k.note)}</span>` : ''}</td><td>${esc(k?.adresse || '')}${k?.person ? `<br><span class="muted">${esc(k.person)}</span>` : ''}</td><td>${esc([k?.tel, k?.tel2, k?.email].filter(Boolean).join(' · '))}${(l => l ? `<div class="klinks">${l}</div>` : '')(kLinks(n))}</td>
     <td class="n">${as.filter(a => a.kunde === n).length}</td><td class="n">${js.filter(j => j.kunde === n).length}</td><td><button data-ku="${esc(n)}">${k ? 'Bearbeiten' : 'Daten ergänzen'}</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Kunden.</td></tr>';
 }
 function openKunde(name) {
   editKunde = alive().find(o => o.type === 'kunde' && o.name === name) || null;
   $('dkuTitle').textContent = editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde';
-  $('kuName').value = editKunde?.name || name || ''; $('kuAdr').value = editKunde?.adresse || ''; $('kuTel').value = editKunde?.tel || ''; $('kuMail').value = editKunde?.email || ''; $('kuNote').value = editKunde?.note || '';
+  $('kuName').value = editKunde?.name || name || ''; $('kuPerson').value = editKunde?.person || ''; $('kuTel2').value = editKunde?.tel2 || ''; $('kuAdr').value = editKunde?.adresse || ''; $('kuTel').value = editKunde?.tel || ''; $('kuMail').value = editKunde?.email || ''; $('kuNote').value = editKunde?.note || '';
   $('kuErr').textContent = ''; $('kuDel').hidden = !editKunde; delete $('kuDel').dataset.sure; $('kuDel').textContent = 'Löschen';
   $('dKunde').showModal();
 }
@@ -1371,7 +1393,7 @@ $('dkuForm').addEventListener('submit', e => {
   if (!name) { $('kuErr').textContent = 'Bitte den Namen eintragen.'; return }
   if (alive().some(o => o.type === 'kunde' && o.name.toLowerCase() === name.toLowerCase() && o.id !== editKunde?.id)) { $('kuErr').textContent = 'Diesen Kunden gibt es schon.'; return }
   const old = editKunde?.name;
-  putObj({ ...(editKunde || { id: rid(12), type: 'kunde' }), name, adresse: $('kuAdr').value.trim(), tel: $('kuTel').value.trim(), email: $('kuMail').value.trim(), note: $('kuNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
+  putObj({ ...(editKunde || { id: rid(12), type: 'kunde' }), name, person: $('kuPerson').value.trim(), adresse: $('kuAdr').value.trim(), tel: $('kuTel').value.trim(), tel2: $('kuTel2').value.trim(), email: $('kuMail').value.trim(), note: $('kuNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
   if (old && old !== name) { let i = 1; for (const o of alive()) if ((o.type === 'job' || o.type === 'area') && o.kunde === old) putObj({ ...o, kunde: name, by: me.name, byId: me.id, t: Date.now() + i++ }) }
   $('dKunde').close();
 });

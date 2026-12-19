@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const HELP = `Befehle:
   kunden | maschinen | auftraege | mitarbeiter | flaechen     Liste ausgeben (JSON, ohne weitere Angaben)
-  kunde       --name "Hof Meyer" [--adresse ".."] [--tel ".."] [--email ".."] [--notiz ".."]
+  kunde       --name "Hof Meyer" [--ansprechpartner ".."] [--adresse ".."] [--tel ".."] [--tel2 ".."] [--email ".."] [--notiz ".."]
+              (gibt es den Kunden schon, werden nur die genannten Angaben ergänzt/geändert)
   maschine    --name "Fendt 724"
   mitarbeiter --name "Ben" --email ben@firma.de [--rolle fahrer|leiter]
               (legt das Konto an und schickt eine E-Mail, mit der er sein Passwort selbst setzt)
@@ -88,7 +89,7 @@ const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').
 async function kunde(o) {
   const name = need(o, 'name', 'Name des Kunden');
   const old = (await objs('kunde')).find(k => same(k.name, name));
-  const k = await putObj({ ...(old || { id: rid(), type: 'kunde' }), name, adresse: o.adresse ?? old?.adresse ?? '', tel: o.tel ?? old?.tel ?? '', email: o.email ?? old?.email ?? '', note: o.notiz ?? old?.note ?? '' });
+  const k = await putObj({ ...(old || { id: rid(), type: 'kunde' }), name, person: o.ansprechpartner ?? old?.person ?? '', adresse: o.adresse ?? old?.adresse ?? '', tel: o.tel ?? old?.tel ?? '', tel2: o.tel2 ?? old?.tel2 ?? '', email: o.email ?? old?.email ?? '', note: o.notiz ?? old?.note ?? '' });
   return { ok: true, aktion: old ? 'aktualisiert' : 'angelegt', kunde: k.name, id: k.id };
 }
 async function maschine(o) {
@@ -134,7 +135,7 @@ async function auftrag(o) {
   return { ok: true, aktion: 'angelegt', auftrag: j.name, kunde: j.kunde, datum: j.datum, team: team.map(m => m.name), flaechen: fl.map(a => a.name), maschinen: noMach ? 'ohne Maschine' : machs, taetigkeit: j.taet, id: j.id };
 }
 const lists = {
-  kunden: async () => (await objs('kunde')).map(k => ({ name: k.name, adresse: k.adresse, tel: k.tel, email: k.email, notiz: k.note, id: k.id })),
+  kunden: async () => (await objs('kunde')).map(k => ({ name: k.name, ansprechpartner: k.person, adresse: k.adresse, tel: k.tel, tel2: k.tel2, email: k.email, notiz: k.note, id: k.id })),
   maschinen: async () => (await objs('machine')).map(m => ({ name: m.name, id: m.id })),
   auftraege: async () => (await objs('job')).map(j => ({ name: j.name, kunde: j.kunde, datum: j.datum, erledigt: !!j.done, abgerechnet: !!j.billed, team: Object.values(j.assignedNames || {}), id: j.id })),
   flaechen: async () => (await objs('area')).map(a => ({ name: a.name, kunde: a.kunde || '', art: a.kind, id: a.id })),
