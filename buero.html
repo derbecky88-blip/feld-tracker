@@ -309,12 +309,12 @@ body.mapBig #drawBtns button{min-height:44px}
         <select id="fjAreaAdd"></select>
       </div>
       <div class="full"><label style="margin-bottom:6px">Mitarbeiter zuweisen (sie werden in der App benachrichtigt)</label><div class="chk" id="fjWorkers"></div></div>
-      <div class="full"><label style="margin-bottom:6px">Dienstleistungen im Auftrag – Liste aufklappen und Häkchen setzen</label>
+      <div class="full" id="fjTaetW"><label style="margin-bottom:6px">Dienstleistungen (nur nötig, wenn kein Mitarbeiter eingeteilt ist – sonst wählst du sie je Mitarbeiter)</label>
         <div id="fjTaet" class="tp pk"></div></div>
       <div class="full" id="fjMachW" hidden><label style="margin-bottom:6px">Maschinen im Auftrag</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
         <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
-      <div class="full" id="fjPlanW" hidden><label style="margin-bottom:6px">Einteilung je Mitarbeiter – Dienstleistung und Maschine (Maschine ist Pflicht; der Fahrer kann es beim Start noch ändern)</label><div id="fjPlan"></div></div>
+      <div class="full" id="fjPlanW" hidden><label style="margin-bottom:6px">Einteilung je Mitarbeiter – jeder bekommt seine Dienstleistung und Maschine (beides Pflicht; der Fahrer kann es beim Start noch ändern)</label><div id="fjPlan"></div></div>
       <label class="full">Anfahrtskosten *<select id="fjAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select></label>
       <div class="full"><label style="margin-bottom:6px">Abfragen beim Abschluss (werden beim Beenden des Einsatzes abgefragt)</label><div id="fjFragen"></div></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
@@ -1042,12 +1042,13 @@ document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('
 document.addEventListener('click', e => { if (!e.target.closest('details.dd')) document.querySelectorAll('details.dd[open]').forEach(d => d.open = false) });
 function renderFjPlan() {
   const w = workers(), ids = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
-  const jd = fjTp ? fjTp.sel() : [], dl = jd.length ? jd : dienste().map(d => d.name);
+  const dl = dienste().map(d => d.name);
+  $('fjTaetW').hidden = ids.length > 0;
   const ml = [...new Set([...alive().filter(o => o.type === 'machine').map(m => m.name).sort((a, b) => a.localeCompare(b, 'de')), ...ids.flatMap(id => fjPlan[id]?.machines || [])])];
   $('fjPlanW').hidden = !ids.length;
   $('fjPlan').innerHTML = ids.map(id => { const pl = fjPlan[id] || {}, d = pl.dienste || [], m = pl.machines || [];
     return `<div class="plan"><b><span class="sw" style="background:${colorOf(id)}"></span>${esc(w[id] || '?')}</b>
-      <div class="pr"><small>Dienstleistung</small>${ddChk('pd:' + id, [...new Set([...dl, ...d])], d, { ph: 'Dienstleistung wählen …', empty: 'Erst Dienstleistungen anlegen.' })}</div>
+      <div class="pr"><small>Dienstleistung *</small>${ddChk('pd:' + id, [...new Set([...dl, ...d])], d, { ph: 'Dienstleistung wählen (Pflicht) …', num: true, err: pl.err && !d.length, empty: 'Noch keine Dienstleistung angelegt.', extra: `<button type="button" class="ddadd" data-addd="${esc(id)}">+ Neue Dienstleistung anlegen</button>` })}</div>
       <div class="pr"><small>Maschine *</small>${ddChk('pm:' + id, pl.noMach ? [] : ml, m, { ph: 'Maschine wählen (Pflicht) …', err: pl.err && !m.length && !pl.noMach, sum: pl.noMach ? 'Ohne Maschine tätig' : null, empty: pl.noMach ? '' : 'Noch keine Maschine angelegt.',
         extra: `<label><input type="checkbox" data-nom="${esc(id)}" ${pl.noMach ? 'checked' : ''}>Ohne Maschine tätig</label>${pl.noMach ? '' : `<button type="button" class="ddadd" data-addm="${esc(id)}">+ Neue Maschine anlegen</button>`}` })}</div></div>` }).join('');
 }
@@ -1055,7 +1056,8 @@ $('fjPlan').addEventListener('change', e => { const c = e.target;
   if (c.dataset.nom) { const pl = fjPlan[c.dataset.nom] ||= {}; pl.noMach = c.checked; if (c.checked) pl.machines = []; return renderFjPlan() }
   if (!c.dataset.dd) return; const [k, id] = [c.dataset.dd.slice(0, 2), c.dataset.dd.slice(3)], pl = fjPlan[id] ||= {}, l = pl[k === 'pd' ? 'dienste' : 'machines'] ||= [], i = l.indexOf(c.value);
   if (c.checked && i < 0) l.push(c.value); if (!c.checked && i >= 0) l.splice(i, 1); renderFjPlan() });
-$('fjPlan').addEventListener('click', e => { const b = e.target.closest('button[data-addm]'); if (!b) return; const id = b.dataset.addm; ddClose(); openMach(null, n => { const pl = fjPlan[id] ||= {}; (pl.machines ||= []).includes(n) || pl.machines.push(n); renderFjPlan() }) });
+$('fjPlan').addEventListener('click', e => { const bd = e.target.closest('button[data-addd]'); if (bd) { const id = bd.dataset.addd; ddClose(); openDienst(null, n => { const pl = fjPlan[id] ||= {}; (pl.dienste ||= []).includes(n) || pl.dienste.push(n); renderFjPlan() }); return }
+  const b = e.target.closest('button[data-addm]'); if (!b) return; const id = b.dataset.addm; ddClose(); openMach(null, n => { const pl = fjPlan[id] ||= {}; (pl.machines ||= []).includes(n) || pl.machines.push(n); renderFjPlan() }) });
 $('fjWorkers').addEventListener('change', renderFjPlan);
 $('fjTaet').addEventListener('click', () => setTimeout(renderFjPlan));
 $('fjTaet').addEventListener('change', () => setTimeout(renderFjPlan));
@@ -1092,15 +1094,15 @@ $('djForm').addEventListener('submit', e => {
   if ($('fjDateEnd').value && $('fjDate').value && $('fjDateEnd').value < $('fjDate').value) { $('fjErr').textContent = 'Das geplante Enddatum liegt vor dem Startdatum.'; $('fjDateEnd').focus(); return }
   const kunde = $('fjKunde').value.trim();
   if (!kunde) { $('fjErr').textContent = 'Bitte den Kunden eintragen.'; $('fjKunde').focus(); return }
-  const w0 = workers(), as0 = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value), miss = as0.filter(id => !fjPlan[id]?.noMach && !(fjPlan[id]?.machines || []).length);
-  if (miss.length) { miss.forEach(id => (fjPlan[id] ||= {}).err = true); renderFjPlan(); $('fjErr').textContent = `Bitte für ${miss.map(id => w0[id] || '?').join(', ')} eine Maschine wählen – oder „Ohne Maschine tätig“ ankreuzen.`; $('fjPlanW').scrollIntoView({ block: 'center' }); return }
+  const w0 = workers(), as0 = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value), miss = as0.filter(id => !(fjPlan[id]?.dienste || []).length || (!fjPlan[id]?.noMach && !(fjPlan[id]?.machines || []).length));
+  if (miss.length) { miss.forEach(id => (fjPlan[id] ||= {}).err = true); renderFjPlan(); $('fjErr').textContent = `Bitte für ${miss.map(id => w0[id] || '?').join(', ')} die Dienstleistung und die Maschine wählen (oder „Ohne Maschine tätig“ ankreuzen).`; $('fjPlanW').scrollIntoView({ block: 'center' }); return }
   if (!['ja', 'nein'].includes($('fjAnf').value)) { $('fjErr').textContent = 'Bitte auswählen, ob Anfahrtskosten berechnet werden.'; $('fjAnf').focus(); return }
   const noMach = as0.length > 0 && as0.every(id => fjPlan[id]?.noMach), machinesL = as0.length ? [] : (editJob?.machines || []).slice();
   { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   // Einteilung nur für zugewiesene Mitarbeiter; deren Dienstleistungen/Maschinen gehören auch zum Auftrag
   const plan = {}; for (const id of assigned) { const pl = fjPlan[id] || {}, d = (pl.dienste || []).filter(Boolean), m = pl.noMach ? [] : (pl.machines || []).filter(Boolean); plan[id] = { dienste: d, machines: m, noMach: !!pl.noMach } }
-  const taetL = fjTp.get(); for (const p of Object.values(plan)) for (const d of p.dienste) if (!taetL.includes(d)) taetL.push(d);
+  const taetL = as0.length ? [] : fjTp.get(); for (const p of Object.values(plan)) for (const d of p.dienste) if (!taetL.includes(d)) taetL.push(d);
   for (const p of Object.values(plan)) for (const m of p.machines) if (!machinesL.includes(m)) machinesL.push(m);
   ensureDienste(taetL); const taet = taetL.join(', ');
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, datumBis: $('fjDateEnd').value || null, resp: $('fjResp').value.trim(),
