@@ -1387,15 +1387,15 @@ function machLog(name) {
   return allEins().filter(e => machsOfE(e).includes(name)).sort((a, b) => b.start - a.start).map(e => {
     const first = machsOfE(e)[0] === name, s = e.bh?.[name] ?? (first ? e.bhS : null), en = e.bhEndM?.[name] ?? (first && !e.bh ? e.bhE : null);
     const h = e.mhM?.[name] ?? (s != null && en != null ? +(en - s).toFixed(2) : e.mh ?? null);
-    return { e, start: e.start, end: e.end, s, en, h, zaehler: s != null && en != null, job: e.jobName || objs[e.job]?.name || '', kunde: e.kunde || objs[e.job]?.kunde || '', by: e.by || '', taet: e.taet || '', mit: machsOfE(e).filter(x => x !== name).join(', ') };
+    return { e, start: e.start, end: e.end, s, en, h, zaehler: s != null && en != null, src: e.mhSrc?.[name] || '', job: e.jobName || objs[e.job]?.name || '', kunde: e.kunde || objs[e.job]?.kunde || '', by: e.by || '', taet: e.taet || '', mit: machsOfE(e).filter(x => x !== name).join(', ') };
   });
 }
-const mlRows = (name, xs) => xs.map(r => [name, new Date(r.start).toLocaleDateString('de-DE'), hm(r.start), r.end ? hm(r.end) : '', r.s != null ? de(r.s, 1) : '', r.en != null ? de(r.en, 1) : '', r.h != null ? de(r.h, 2) : '', r.zaehler ? 'Zähler' : 'ohne Zähler (Einsatz-Std.)', r.job, r.kunde, r.taet, r.by, r.mit]);
+const mlRows = (name, xs) => xs.map(r => [name, new Date(r.start).toLocaleDateString('de-DE'), hm(r.start), r.end ? hm(r.end) : '', r.s != null ? de(r.s, 1) : '', r.en != null ? de(r.en, 1) : '', r.h != null ? de(r.h, 2) : '', r.zaehler ? 'Zähler' : r.src === 'manuell' ? 'ohne Zähler – von Hand eingetragen' : 'ohne Zähler – gestempelte Stunden', r.job, r.kunde, r.taet, r.by, r.mit]);
 const ML_HEAD = ['Maschine', 'Datum', 'Beginn', 'Ende', 'Zähler Start', 'Zähler Ende', 'Stunden', 'Quelle', 'Auftrag', 'Kunde', 'Tätigkeit', 'Fahrer', 'Zusammen mit'];
 let mlName = '';
 function renderMl() {
   const f = $('mlFrom').value, t = $('mlTo').value, xs = machLog(mlName).filter(r => { const d = new Date(r.start).toLocaleDateString('sv'); return (!f || d >= f) && (!t || d <= t) });
-  $('mlRows').innerHTML = xs.length ? xs.map(r => `<tr><td>${esc(new Date(r.start).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(hm(r.start) + '–' + (r.end ? hm(r.end) : ''))}</span></td><td>${esc(r.job)}<br><span class="muted">${esc(r.kunde)}</span></td><td>${esc(r.by)}</td><td class="n">${r.s != null ? esc(de(r.s, 1)) : '–'}</td><td class="n">${r.en != null ? esc(de(r.en, 1)) : '–'}</td><td class="n"><b>${r.h != null ? esc(de(r.h, 2)) : '–'}</b>${r.zaehler ? '' : '<br><span class="muted">ohne Zähler</span>'}</td></tr>`).join('')
+  $('mlRows').innerHTML = xs.length ? xs.map(r => `<tr><td>${esc(new Date(r.start).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(hm(r.start) + '–' + (r.end ? hm(r.end) : ''))}</span></td><td>${esc(r.job)}<br><span class="muted">${esc(r.kunde)}</span></td><td>${esc(r.by)}</td><td class="n">${r.s != null ? esc(de(r.s, 1)) : '–'}</td><td class="n">${r.en != null ? esc(de(r.en, 1)) : '–'}</td><td class="n"><b>${r.h != null ? esc(de(r.h, 2)) : '–'}</b>${r.zaehler ? '' : `<br><span class="muted">${r.src === 'manuell' ? 'von Hand eingetragen' : 'gestempelt'}</span>`}</td></tr>`).join('')
     : '<tr><td colspan="6" class="empty">Keine Einsätze im Zeitraum.</td></tr>';
   $('mlSum').textContent = `${xs.length} Einsätze · ${de(xs.reduce((s, r) => s + (+r.h || 0), 0), 2)} Std.`;
   return xs;

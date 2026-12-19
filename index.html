@@ -355,7 +355,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <form class="db" id="cForm" novalidate>
     <p class="info" id="cInfo"></p>
     <div id="cBhList"></div>
-    <div id="cMh">
+    <div id="cMhList"></div>
+    <div id="cMh" hidden>
       <div class="two">
         <div><label for="cBhS">Zähler Start</label><input id="cBhS" inputmode="decimal" maxlength="9" autocomplete="off"></div>
         <div><label for="cBhE">Zähler Ende</label><input id="cBhE" inputmode="decimal" maxlength="9" autocomplete="off"></div>
@@ -760,7 +761,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 8';
+const APP_VER = '19.12.2026 / 9';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1345,7 +1346,7 @@ function sBreiteFill() {
 }
 $('sMach').querySelectorAll('input').forEach(i => { i.addEventListener('change', sBreiteFill); i.addEventListener('input', sBhFill) }); $('sNoM').addEventListener('change', () => { sBreiteFill(); sBhFill() });
 // Betriebsstundenzähler: bei Maschinen mit Zähler (Büro: Haken bei der Maschine), sonst bei Maschine 1
-const needBh = (n, i) => { const m = machByName(n); return m?.bhz === true || (m?.bhz == null && i === 0) };
+const needBh = (n, i) => { const m = machByName(n); return m ? m.bhz !== false : i === 0 };
 function sBhFill() {
   const old = {}; $('sBhW').querySelectorAll('input[data-m]').forEach(i => old[i.dataset.m] = i.value);
   const list = $('sNoM').checked ? [] : [...$('sMach').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
@@ -1399,7 +1400,9 @@ function openClose(thenEnd) {
   const x = segSums(live, e.id);
   $('cInfo').textContent = `${e.jobName}${e.kunde ? ' · ' + e.kunde : ''}${e.machine ? ' · ' + e.machine : ''} · ${hm(e.start)}–${hm(Date.now())} · Arbeit ${fmtHM(x.arbeit)} h, Fahrt ${fmtHM(x.fahrt)} h, ${de(x.km, 1)} km`;
   const bhN = [...new Set([...Object.keys(e.bh || {}), ...(e.machines || []).filter(needBh)])];
-  $('cMh').hidden = !e.machine || bhN.length > 0;
+  $('cMh').hidden = true;
+  const stH = +((x.arbeit + x.fahrt) / 3600000).toFixed(2), noBh = (e.machines?.length ? e.machines : e.machine ? [e.machine] : []).filter(n => !bhN.includes(n));
+  $('cMhList').innerHTML = noBh.map(n => `<div class="rep cmr" data-m="${esc(n)}" data-st="${stH}"><b>${esc(n)}</b> <span class="s">ohne Betriebsstundenzähler – es zählen die gestempelten Stunden</span><label>Maschinenstunden (nur ändern, wenn nötig)</label><input class="cmh" inputmode="decimal" maxlength="6" autocomplete="off" value="${esc(de(stH, 2))}"></div>`).join('');
   $('cBhList').innerHTML = bhN.map(n => `<div class="rep cbr" data-m="${esc(n)}"><b>${esc(n)}</b><div class="two"><div><label>Zähler Start${e.bh?.[n] == null ? ' (Pflicht)' : ''}</label><input class="cbs" inputmode="decimal" maxlength="9" autocomplete="off" value="${e.bh?.[n] != null ? esc(de(e.bh[n], 1).replace(/\./g, '')) : ''}" placeholder="${machByName(n)?.bhLast != null ? 'zuletzt ' + esc(de(machByName(n).bhLast, 1)) : 'Stand bei Beginn'}"></div><div><label>Zähler Ende (Pflicht)</label><input class="cbe" inputmode="decimal" maxlength="9" autocomplete="off"></div></div><span class="s cbh">Maschinenstunden: –</span></div>`).join('');
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
@@ -1523,8 +1526,11 @@ $('cForm').addEventListener('submit', ev => {
   for (const r of rowsBh) { const a = num(r.querySelector('.cbs').value), b = num(r.querySelector('.cbe').value); r.classList.remove('err');
     if (a == null || b == null || b < a || b - a >= 48) { r.classList.add('err'); errs.push(`Zählerstand Ende bei ${r.dataset.m} (nicht kleiner als Start)`); continue }
     mhM[r.dataset.m] = +(b - a).toFixed(2); bhEnd[r.dataset.m] = b; bhSt[r.dataset.m] = a }
-  if (rowsBh.length) mh = Object.values(mhM)[0] ?? null;
-  else if (e.machine && !(mh > 0 && mh < 48)) errs.push('Maschinenstunden');
+  const mhSrc = {};
+  for (const r of $('cMhList').querySelectorAll('.cmr')) { const st = +r.dataset.st, v = r.querySelector('.cmh').value.trim(), h = v ? num(v) : st; r.classList.remove('err');
+    if (h == null || h < 0 || h >= 48) { r.classList.add('err'); errs.push(`Maschinenstunden bei ${r.dataset.m}`); continue }
+    mhM[r.dataset.m] = +h.toFixed(2); mhSrc[r.dataset.m] = Math.abs(h - st) > 0.005 ? 'manuell' : 'gestempelt' }
+  { const ms = e.machines?.length ? e.machines : e.machine ? [e.machine] : []; mh = ms.length ? mhM[ms[0]] ?? null : null }
   const dsel = [...$('cDienst').querySelectorAll('button.on')].map(b => b.dataset.v), hasCh = !$('cDienstW').hidden;
   if (hasCh && !dsel.length) { errs.push('was du gemacht hast (Dienstleistung antippen)'); $('cDienstW').classList.add('err') }
   if (!hasCh && text.length < 3) errs.push('was du gemacht hast');
@@ -1542,7 +1548,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: rowsBh.length ? mhM : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: Object.keys(mhM).length ? mhM : undefined, mhSrc: Object.keys(mhSrc).length ? mhSrc : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   for (const [n, v] of Object.entries(bhEnd)) { const m = machByName(n); if (m) putObj({ ...m, bhLast: v, by: me.name || 'Ich', byId: me.id, t: now + 1 }) }
