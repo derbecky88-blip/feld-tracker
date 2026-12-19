@@ -868,7 +868,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 21';
+const APP_VER = '19.12.2026 / 22';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1167,6 +1167,7 @@ $('barBtns').addEventListener('click', e => {
   if (a === 'pLeave') { clearPrompt(); switchAct('fahrt') }
   if (a === 'pJob') { clearPrompt(); openStart(pr.job, pr.id) }
   if (a === 'pDetect') { clearPrompt(); detectField(pos) }
+  if (a === 'pMem') { clearPrompt(); $('teamBtn').click() }
   if (a === 'pNextNav' && pr?.id && objs[pr.id]) { window.open(navUrl(objs[pr.id]), '_blank', 'noopener'); clearPrompt() }
   if (a === 'pNextStart' && pr?.id) { clearPrompt(); openFieldStart(pr.id) }
 });
@@ -2691,6 +2692,18 @@ $('tPeers').addEventListener('click', e => {
   if (p.lat != null) map.setView([p.lat, p.lon], 17);
   else if (lines.length) map.fitBounds(L.latLngBounds(lines.flat().map(q => [q[0], q[1]])), { padding: [30, 30] });
 });
+// Kolonnenführer: Hinweis und Push-Meldung, wenn sich jemand neu registriert hat und auf Freigabe wartet
+function newMembers(m) {
+  const seenM = load('gpstrack.seenm.' + fbTid, null), first = !seenM, sm = seenM || {};
+  const neu = Object.entries(m).filter(([id, x]) => x.role === 'neu' && !sm[id]);
+  for (const [id] of neu) sm[id] = 1; save('gpstrack.seenm.' + fbTid, sm);
+  const wait = Object.values(m).filter(x => x.role === 'neu');
+  if (!neu.length && !(first && wait.length)) return;
+  const names = (neu.length ? neu.map(([, x]) => x) : wait).map(x => x.name || 'Ohne Name').join(', ');
+  const txt = `${names} ${(neu.length || wait.length) > 1 ? 'haben' : 'hat'} sich angemeldet und ${(neu.length || wait.length) > 1 ? 'warten' : 'wartet'} auf Freigabe.`;
+  notify('Neuer Mitarbeiter', txt + ' Bitte unter Team freigeben und die Rolle wählen.', 'neu_' + names);
+  if (mode) note(txt, true); else ask('member', txt, [['pMem', 'Jetzt freigeben', 'pri'], ['pNo', 'Später']], {});
+}
 $('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tFirma').value = firma(); $('tRole').value = me.role || 'leiter'; renderTeam(); $('dTeam').showModal() });
 $('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me) });
 $('tFirma').addEventListener('change', () => putObj({ id: 'cfg', type: 'cfg', firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
@@ -2949,7 +2962,7 @@ function fbGo() {
     onErr: m => note('Datenbank: ' + m, true)
   }, { since: since ? since - 86400000 : 0, leader: isLeader(), trailFrom: filt ? midnight(filt - 1) : 0 });
   FTFB.watchTeam(fbTid, t => { fbTeamName = t?.name || ''; renderTeam() });
-  if (isLeader()) fbMemUnsub = FTFB.watchMembers(fbTid, m => { fbMembers = m; renderTeam() });
+  if (isLeader()) fbMemUnsub = FTFB.watchMembers(fbTid, m => { fbMembers = m; renderTeam(); newMembers(m) });
   syncTags(); if (live) pubTag(live);
   teamPos(true); teamTrail(true, true); renderTeam(); renderObjs(); renderJob(true);
 }
