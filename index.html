@@ -172,6 +172,9 @@ form.db > .btns:last-child button{min-height:52px}
 #jNewBtn{width:100%;min-height:52px;margin:4px 0 12px}
 details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}details.dn summary{font:600 17px "Space Grotesk",sans-serif;padding:10px 0;cursor:pointer;min-height:44px}
 #jList li,#jDone li{grid-template-columns:minmax(0,1fr)}
+#jSigned li{grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+#jSigned .a{grid-row:auto;grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:none;margin-top:8px}
+#jSigned .a button{min-height:48px;font-size:14px;padding:0 4px}#jSigned .a .pri2{border:2px solid var(--cobalt);color:var(--cobalt)}
 #jList li,#jDone li{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 #jList .a,#jDone .a{grid-row:auto;grid-column:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:none;margin-top:8px}
 #jList .a button,#jDone .a button{min-height:44px;font-size:13px;padding:0 4px;line-height:1.15}
@@ -273,6 +276,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
     <h3 id="jOpenH">Offene Aufträge</h3>
     <ul class="l" id="jList"></ul>
+    <div id="jSignedW" hidden><h3>Unterschrieben – Tanken oder Abfahrt nachtragen</h3><ul class="l" id="jSigned"></ul></div>
     <button type="button" id="jNewBtn">+ Neuer Auftrag</button>
     <div id="jNewW">
     <h3 id="jNewH">Neuer Auftrag</h3>
@@ -736,7 +740,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 3';
+const APP_VER = '19.12.2026 / 4';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1182,13 +1186,16 @@ function renderJobs() {
   $('jOpenH').textContent = kd ? `2. Offene Aufträge von ${$('jKunde').value.trim()}` : 'Offene Aufträge (alle Kunden)';
   $('jNewH').textContent = kd ? `Oder: neuer Auftrag für ${$('jKunde').value.trim()}` : 'Neuer Auftrag';
   const mine = o => (o.assigned || []).includes(me.id);
-  const open = alive().filter(o => o.type === 'job' && !o.done && ofK(o)).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), done = alive().filter(o => o.type === 'job' && o.done && ofK(o)).slice(0, 30);
+  const open = alive().filter(o => o.type === 'job' && !o.done && ofK(o)).sort((a, b) => mine(b) - mine(a) || (a.datum || '9').localeCompare(b.datum || '9')), doneAll = alive().filter(o => o.type === 'job' && o.done && ofK(o)).sort((a, b) => (b.t || 0) - (a.t || 0)), signed = doneAll.filter(o => !o.billed).slice(0, 30), done = doneAll.filter(o => o.billed).slice(0, 30);
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
-  $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgeschlossene Aufträge (${done.length})`;
+  $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgerechnete Aufträge (${done.length})`;
+  $('jSignedW').hidden = !signed.length;
+  $('jSigned').innerHTML = signed.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${repOf(o.id)?.sign ? ' · unterschrieben' : ' · abgeschlossen'}</span>
+    <span class="a"><button class="pri2" data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button><button class="pri2" data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('');
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
 }
@@ -1220,7 +1227,7 @@ function renderJAreas() {
 $('jAreas').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; const i = jSel.indexOf(b.dataset.id); i >= 0 ? jSel.splice(i, 1) : jSel.push(b.dataset.id); renderJAreas() });
 $('jobBtn').addEventListener('click', () => { renderJobList(); $('dJob').showModal() });
 $('jClose').addEventListener('click', () => $('dJob').close());
-$('jList').addEventListener('click', jobClick); $('jDone').addEventListener('click', jobClick);
+$('jList').addEventListener('click', jobClick); $('jDone').addEventListener('click', jobClick); $('jSigned').addEventListener('click', jobClick);
 function jobClick(e) {
   const b = e.target.closest('button[data-j]'); const o = b && objs[b.dataset.id]; if (!o) return;
   $('dJob').close();
