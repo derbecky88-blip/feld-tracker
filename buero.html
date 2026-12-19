@@ -21,6 +21,7 @@ header .sp{flex:1}
 #msg{padding:8px 20px;font-size:14px;background:#fff4d6;color:#4a3500;display:none}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
+.mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .kpis div{padding:10px 16px;border-right:1px solid var(--line)}
 .kpis div:last-child{border-right:0}
@@ -277,7 +278,7 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Auftrag</th><th>Maschine</th><th>Zeit</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead><tbody id="einsRows"></tbody><tfoot id="einsFoot"></tfoot></table></div>
     </div>
     <div class="pane" id="p-mach" hidden>
-      <div class="bar"><button class="pri" id="machAdd">+ Neue Maschine</button><button id="mlAll">Maschinenbuch aller Maschinen (CSV)</button><span class="muted">„Einsätze“ zeigt je Maschine jeden Einsatz mit Zählerstand Start/Ende, Stunden, Auftrag und Datum.</span></div>
+      <div class="bar"><button class="pri" id="machAdd">+ Neue Maschine</button><button id="mlAll">Maschinenbuch aller Maschinen (CSV)</button><button id="miAll">Mietmaschinen-Export</button><span class="muted">„Einsätze“ zeigt je Maschine jeden Einsatz mit Zählerstand Start/Ende, Stunden, Auftrag und Datum.</span></div>
       <table><thead><tr><th>Maschine</th><th class="n">Einsätze</th><th class="n">Masch.-Std. gesamt</th><th class="n">Diesel l</th><th>Arbeitsbreite m</th><th></th></tr></thead><tbody id="machRows"></tbody></table>
     </div>
     <div class="pane" id="p-dienst" hidden>
@@ -369,11 +370,23 @@ body.mapBig #drawBtns button{min-height:44px}
   </div>
 </dialog>
 
+<dialog id="dMiet">
+  <div class="dh"><h2 id="miTitle">Mietmaschine – Export</h2><button id="miClose">Schließen</button></div>
+  <div class="db">
+    <div class="bar"><label>Maschine<select id="miMach"></select></label><label>Aufteilen<select id="miMode"><option value="day">pro Tag</option><option value="job">pro Auftrag</option></select></label><label>Von<input type="date" id="miFrom"></label><label>Bis<input type="date" id="miTo"></label></div>
+    <div class="bar"><label style="flex:1">An E-Mail<input type="email" id="miMail" placeholder="ihre@adresse.de" style="width:100%"></label><label><input type="checkbox" id="miOpen" checked> nur noch nicht versendete</label></div>
+    <p class="muted" id="miSum"></p>
+    <div id="miList"></div>
+  </div>
+</dialog>
+
 <dialog id="dMachQ">
   <div class="dh"><h2 id="mqTitle">Neue Maschine</h2><button id="mqClose">Abbrechen</button></div>
   <div class="db">
     <label for="mqName" style="display:block">Name / Kennzeichen *</label><input id="mqName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Fendt 724, Salzstreuer, Feldhäcksler">
     <label style="display:block;margin-top:10px"><input type="checkbox" id="mqBhz"> Hat Betriebsstundenzähler – Zählerstand bei Start und Ende abfragen</label>
+    <label style="display:block;margin-top:10px"><input type="checkbox" id="mqMiet"> Mietmaschine (gehört nicht uns)</label>
+    <div id="mqMietW" hidden style="margin:6px 0 0 24px"><label for="mqVerm" style="display:block">Vermieter – von wem ist die Maschine? *</label><input id="mqVerm" style="width:100%" maxlength="80" autocomplete="off" placeholder="z.B. Maschinenring Unterallgäu"></div>
     <label for="mqBreite" style="display:block;margin-top:10px">Arbeitsbreite in m (für die Abdeckung auf der Fläche)</label><input id="mqBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3" style="max-width:160px">
     <h3 style="margin:16px 0 4px">Abfragepunkte beim Einsatz-Ende</h3>
     <p class="muted" style="margin-top:0">Kommen bei jedem Einsatz mit dieser Maschine – egal in welchem Auftrag. Beispiel Salzstreuer: Streumittel, Feldhäcksler: Siliermittel (von uns geliefert mit Menge oder vom Kunden gestellt).</p>
@@ -588,7 +601,7 @@ function totals(rows) {
   return t;
 }
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-const IMG_T = ['tank', 'fnote'];
+const IMG_T = ['tank', 'fnote', 'fill'];
 function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
@@ -623,6 +636,12 @@ function tankDoc(j, d) {
   return `<h4>Tankbelege${ts.some(after) ? ' (teils nach der Unterschrift erfasst)' : ''}</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th>Wo</th><th class="n">Diesel l</th><th>Beleg</th></tr></thead><tbody>${ts.map(x =>
     `<tr><td>${esc(new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(x.machine || '')}</td><td>${esc(x.ort || '')}${x.station ? '<br><small>' + esc(x.station) + '</small>' : ''}</td><td class="n">${esc(de(+x.liter || 0, 2))}</td><td>${x.hasImg ? `<img data-beleg="${esc(x.id)}" class="beleg" alt="Tankbeleg">` : '–'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="4">Summe nachgetankt${d.rows.some(r => +r.liter) ? ' · Diesel gesamt mit Bericht: ' + esc(de(sum + d.rows.reduce((s, r) => s + (+r.liter || 0), 0), 2)) + ' l' : ''}</td><td class="n">${esc(de(sum, 2))}</td><td></td></tr></tfoot></table>`;
+}
+// Füllstand Diesel / AdBlue bei Einsatz-Start
+function fillDoc(j) {
+  const es = einsOf(j.id).filter(e => e.fill).sort((a, b) => a.start - b.start); if (!es.length) return '';
+  const fl = v => v === 'kein' ? 'kein AdBlue' : esc(v || '–');
+  return `<h4>Füllstand bei Start</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th>Diesel</th><th>AdBlue</th><th>Foto</th></tr></thead><tbody>${es.map(e => `<tr><td>${esc(new Date(e.start).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(e.by || '')}</td><td>${esc(e.machine || '')}</td><td>${fl(e.fill.diesel)}</td><td>${fl(e.fill.adblue)}</td><td>${e.fill.foto ? `<img data-beleg="fill_${esc(e.id)}" class="beleg" alt="Tankanzeige">` : '–'}</td></tr>`).join('')}</tbody></table>`;
 }
 // ---------- Abfragepunkte: zusätzliche Fragen beim Abschluss eines Einsatzes (z.B. Streumittel) ----------
 const FR_T = { material: 'Material / Streumittel', zahl: 'Zahl mit Einheit', janein: 'Ja / Nein', text: 'Freitext' };
@@ -715,6 +734,7 @@ function docHtml(jobId, full) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${fillDoc(j)}
   ${abfDoc(j, d, 'anf')}
   ${abfDoc(j, d)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
@@ -1583,6 +1603,66 @@ function machLog(name) {
 const mlRows = (name, xs) => xs.map(r => [name, new Date(r.start).toLocaleDateString('de-DE'), hm(r.start), r.end ? hm(r.end) : '', r.s != null ? de(r.s, 1) : '', r.en != null ? de(r.en, 1) : '', r.h != null ? de(r.h, 2) : '', r.zaehler ? 'Zähler' : r.src === 'manuell' ? 'ohne Zähler – von Hand eingetragen' : 'ohne Zähler – gestempelte Stunden', r.job, r.kunde, r.taet, r.by, r.mit]);
 const ML_HEAD = ['Maschine', 'Datum', 'Beginn', 'Ende', 'Zähler Start', 'Zähler Ende', 'Stunden', 'Quelle', 'Auftrag', 'Kunde', 'Tätigkeit', 'Fahrer', 'Zusammen mit'];
 let mlName = '';
+// ---------- Mietmaschinen: Export pro Tag oder pro Auftrag ----------
+function mexpOf(id) { return objs[id] && !objs[id].deleted ? objs[id] : null }
+const mietMachs = () => alive().filter(o => o.type === 'machine' && o.miet).sort((a, b) => a.name.localeCompare(b.name));
+const mexpId = (name, key) => 'mexp_' + String(name).replace(/[^\w-]+/g, '_').slice(0, 40) + '_' + String(key).replace(/[^\w-]+/g, '_').slice(0, 60);
+function eLeist(e) {   // Leistungen eines Einsatzes: [[Tätigkeit, h, ha]]
+  const o = {}, add = (k, h, ha) => { const x = o[k || 'Arbeit'] || (o[k || 'Arbeit'] = [0, 0]); x[0] += +h || 0; x[1] += +ha || 0 };
+  if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(k, a.h, a.ha); else add(v.k || e.taet, v.h, v.ha) } }
+  else if (e.leist || e.dienste) { for (const k of new Set([...Object.keys(e.leist || {}), ...(e.dienste || [])])) add(k, (e.leist || {})[k], +(e.antw || []).find(a => a.id === 'ha_' + k)?.wert || 0) }
+  else if (e.taet) add(e.taet, (e.arbeit || 0) / 3600000, 0);
+  return Object.entries(o).map(([k, [h, ha]]) => [k, h, ha]);
+}
+function mietGroups(name, mode, f, t) {
+  const g = {};
+  for (const r of machLog(name)) { const d = new Date(r.start).toLocaleDateString('sv'); if ((f && d < f) || (t && d > t)) continue;
+    const key = mode === 'job' ? 'job_' + (r.e.job || r.job || '-') : 'day_' + d;
+    const x = g[key] || (g[key] = { key, id: mexpId(name, key), title: mode === 'job' ? `Auftrag ${r.job || '–'}${r.kunde ? ' · ' + r.kunde : ''}` : `Tag ${new Date(r.start).toLocaleDateString('de-DE')}`, rows: [], h: 0, ha: 0 });
+    const ls = eLeist(r.e), ha = ls.reduce((s, l) => s + l[2], 0); x.rows.push({ ...r, ls, ha, st: (r.e.arbeit || 0) / 3600000 + (r.e.fahrt || 0) / 3600000 }); x.h += +r.h || 0; x.ha += ha }
+  return Object.values(g).sort((a, b) => Math.max(...b.rows.map(r => r.start)) - Math.max(...a.rows.map(r => r.start)));
+}
+function mietOpen(name) { return mietGroups(name, 'day').filter(x => !mexpOf(x.id) && x.rows.every(r => r.end)).length }
+const MI_HEAD = ['Maschine', 'Vermieter', 'Datum', 'Beginn', 'Ende', 'Auftrag', 'Kunde', 'Fahrer', 'Zähler Start', 'Zähler Ende', 'Maschinenstunden', 'Arbeitszeit h (gestempelt)', 'Hektar', 'Leistungen', 'Abfragen / Notiz'];
+function miRows(m, x) { return x.rows.map(r => [m.name, m.vermieter || '', new Date(r.start).toLocaleDateString('de-DE'), hm(r.start), r.end ? hm(r.end) : '', r.job, r.kunde, r.by, r.s != null ? de(r.s, 1) : '', r.en != null ? de(r.en, 1) : '', r.h != null ? de(r.h, 2) : '', de(r.st, 2), r.ha ? de(r.ha, 2) : '', r.ls.map(l => `${l[0]}: ${de(l[1], 2)} h${l[2] ? ' / ' + de(l[2], 2) + ' ha' : ''}`).join('; '), [...(r.e.antw || []).map(a => `${a.text}: ${a.wert ?? ''}${a.einheit ? ' ' + a.einheit : ''}`), r.e.text || ''].filter(Boolean).join('; ')]) }
+function miText(m, x) {
+  const L = [`Mietmaschine: ${m.name}`, `Vermieter: ${m.vermieter || '–'}`, x.title, ''];
+  for (const r of x.rows) { L.push(`${new Date(r.start).toLocaleDateString('de-DE')} ${hm(r.start)}–${r.end ? hm(r.end) : 'läuft'} · ${r.by}`, `  Auftrag: ${r.job || '–'}${r.kunde ? ' (Kunde ' + r.kunde + ')' : ''}`);
+    if (r.s != null || r.en != null) L.push(`  Zähler: ${r.s != null ? de(r.s, 1) : '?'} → ${r.en != null ? de(r.en, 1) : '?'}`);
+    L.push(`  Maschinenstunden: ${r.h != null ? de(r.h, 2) : '–'} h · gestempelt ${de(r.st, 2)} h${r.ha ? ' · ' + de(r.ha, 2) + ' ha' : ''}`);
+    for (const l of r.ls) L.push(`  ${l[0]}: ${de(l[1], 2)} h${l[2] ? ' / ' + de(l[2], 2) + ' ha' : ''}`);
+    for (const a of r.e.antw || []) L.push(`  ${a.text}: ${a.wert ?? ''}${a.einheit ? ' ' + a.einheit : ''}`);
+    if (r.e.text) L.push('  Notiz: ' + r.e.text); L.push('') }
+  L.push(`Summe: ${de(x.h, 2)} Maschinenstunden${x.ha ? ' · ' + de(x.ha, 2) + ' ha' : ''}`, '', firma() ? 'Gesendet von ' + firma() + ' (Feld-Tracker)' : 'Gesendet mit Feld-Tracker');
+  return L.join('\n');
+}
+let miRes = [];
+function renderMiet() {
+  const m = objs[$('miMach').value]; if (!m) { $('miList').innerHTML = '<p class="empty">Noch keine Mietmaschine. Bei einer Maschine unter „Bearbeiten“ das Häkchen „Mietmaschine“ setzen.</p>'; $('miSum').textContent = ''; return }
+  miRes = mietGroups(m.name, $('miMode').value, $('miFrom').value, $('miTo').value).filter(x => !$('miOpen').checked || !mexpOf(x.id));
+  $('miSum').textContent = `${m.name} – Vermieter: ${m.vermieter || '?'} · ${miRes.length} ${$('miMode').value === 'job' ? 'Aufträge' : 'Tage'}`;
+  $('miList').innerHTML = miRes.length ? miRes.map((x, i) => { const sent = mexpOf(x.id);
+    return `<div class="card" style="margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px"><b>${esc(x.title)}</b> · ${de(x.h, 2)} Masch.-Std.${x.ha ? ' · ' + esc(de(x.ha, 2)) + ' ha' : ''} · ${x.rows.length} Einsätze ${sent ? `<span class="muted">· versendet ${esc(new Date(sent.t).toLocaleString('de-DE'))}</span>` : x.rows.some(r => !r.end) ? '<span class="muted">· läuft noch</span>' : '<b style="color:var(--red)">· noch nicht versendet</b>'}
+    <table style="margin-top:6px"><thead><tr><th>Datum</th><th>Auftrag / Kunde</th><th>Fahrer</th><th class="n">Masch.-Std.</th><th class="n">ha</th><th>Leistungen</th></tr></thead><tbody>${x.rows.map(r => `<tr><td>${esc(new Date(r.start).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(hm(r.start) + '–' + (r.end ? hm(r.end) : ''))}</span></td><td>${esc(r.job)}<br><span class="muted">${esc(r.kunde)}</span></td><td>${esc(r.by)}</td><td class="n">${r.h != null ? esc(de(r.h, 2)) : ''}</td><td class="n">${r.ha ? esc(de(r.ha, 2)) : ''}</td><td>${esc(r.ls.map(l => l[0] + ' ' + de(l[1], 2) + ' h').join(', '))}</td></tr>`).join('')}</tbody></table>
+    <div class="bar" style="margin-top:6px"><button class="pri" data-mi="mail" data-i="${i}">Per E-Mail senden</button><button data-mi="csv" data-i="${i}">CSV (Excel)</button>${sent ? `<button data-mi="unsent" data-i="${i}">als nicht versendet markieren</button>` : `<button data-mi="sent" data-i="${i}">als versendet markieren</button>`}</div></div>` }).join('')
+    : '<p class="empty">Nichts offen im Zeitraum. Häkchen „nur noch nicht versendete“ abnehmen, um alles zu sehen.</p>';
+}
+function openMiet(name) {
+  const ms = mietMachs(); $('miMach').innerHTML = ms.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (von ${esc(m.vermieter || '?')})</option>`).join('');
+  const m = ms.find(x => x.name === name); if (m) $('miMach').value = m.id;
+  $('miMail').value = localStorage.getItem('ft.mietMail') || objs.cfg?.mietMail || ''; renderMiet(); $('dMiet').showModal();
+}
+const miMark = (m, x, on) => on ? putObj({ id: x.id, type: 'mexp', mach: m.name, key: x.key, by: me.name, byId: me.id, t: Date.now() }) : putObj({ ...mexpOf(x.id), id: x.id, type: 'mexp', deleted: true, by: me.name, byId: me.id, t: Date.now() });
+$('miAll').addEventListener('click', () => openMiet(''));
+$('miClose').addEventListener('click', () => $('dMiet').close());
+for (const id of ['miMach', 'miMode', 'miFrom', 'miTo', 'miOpen']) $(id).addEventListener('change', renderMiet);
+$('miMail').addEventListener('change', () => { const v = $('miMail').value.trim(); localStorage.setItem('ft.mietMail', v); if (v !== (objs.cfg?.mietMail || '')) putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), mietMail: v, by: me.name, byId: me.id, t: Date.now() }) });
+$('miList').addEventListener('click', e => { const b = e.target.closest('button[data-mi]'); if (!b) return; const m = objs[$('miMach').value], x = miRes[+b.dataset.i]; if (!m || !x) return;
+  if (b.dataset.mi === 'csv') download(`miete-${m.name.replace(/[^\w-]+/g, '_')}-${x.key.replace(/[^\w-]+/g, '_')}.csv`, csvOf([MI_HEAD, ...miRows(m, x)]), 'text/csv');
+  else if (b.dataset.mi === 'mail') { const to = $('miMail').value.trim(); if (!to) { note('Bitte oben die E-Mail-Adresse eintragen.', true); $('miMail').focus(); return }
+    let body = miText(m, x); if (body.length > 1800) body = body.slice(0, 1750) + '\n… (gekürzt – vollständige Daten als CSV im Büro-Dashboard)';
+    location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`Mietmaschine ${m.name} (${m.vermieter || ''}) – ${x.title}`)}&body=${encodeURIComponent(body)}`; miMark(m, x, true); setTimeout(renderMiet, 300) }
+  else { miMark(m, x, b.dataset.mi === 'sent'); setTimeout(renderMiet, 100) } });
 function renderMl() {
   const f = $('mlFrom').value, t = $('mlTo').value, xs = machLog(mlName).filter(r => { const d = new Date(r.start).toLocaleDateString('sv'); return (!f || d >= f) && (!t || d <= t) });
   $('mlRows').innerHTML = xs.length ? xs.map(r => `<tr><td>${esc(new Date(r.start).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(hm(r.start) + '–' + (r.end ? hm(r.end) : ''))}</span></td><td>${esc(r.job)}<br><span class="muted">${esc(r.kunde)}</span></td><td>${esc(r.by)}</td><td class="n">${r.s != null ? esc(de(r.s, 1)) : '–'}</td><td class="n">${r.en != null ? esc(de(r.en, 1)) : '–'}</td><td class="n"><b>${r.h != null ? esc(de(r.h, 2)) : '–'}</b>${r.zaehler ? '' : `<br><span class="muted">${r.src === 'manuell' ? 'von Hand eingetragen' : 'gestempelt'}</span>`}</td></tr>`).join('')
@@ -1595,9 +1675,9 @@ function openMl(m) { mlName = m.name; $('mlTitle').textContent = 'Maschinenbuch:
 function renderMach() {
   const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name)), es = allEins();
   $('machRows').innerHTML = ms.length ? ms.map(m => { const x = machLog(m.name);
-    return `<tr><td><b>${esc(m.name)}</b>${m.bhLast != null ? `<br><span class="muted">Zähler zuletzt ${esc(de(m.bhLast, 1))}</span>` : ''}</td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, r) => s + (+r.h || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
+    return `<tr><td><b>${esc(m.name)}</b>${m.miet ? `<br><span class="mietb">Mietmaschine</span> <span class="muted">von ${esc(m.vermieter || '?')}</span>` : ''}${m.bhLast != null ? `<br><span class="muted">Zähler zuletzt ${esc(de(m.bhLast, 1))}</span>` : ''}</td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, r) => s + (+r.h || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
-    <td><button data-m="log" data-id="${esc(m.id)}">Einsätze</button> <button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
+    <td><button data-m="log" data-id="${esc(m.id)}">Einsätze</button> ${m.miet ? `<button data-m="miet" data-id="${esc(m.id)}">Miet-Export${mietOpen(m.name) ? ' · ' + mietOpen(m.name) + ' offen' : ''}</button> ` : ''}<button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
 }
 $('mlClose').addEventListener('click', () => $('dMachLog').close());
@@ -1612,6 +1692,7 @@ function openMach(m, after) {
   mqAfter = after || null; mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
   $('mqTitle').textContent = m ? 'Maschine bearbeiten' : 'Neue Maschine';
   $('mqName').value = m?.name || ''; $('mqBhz').checked = m ? m.bhz !== false : true; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
+  $('mqMiet').checked = !!m?.miet; $('mqVerm').value = m?.vermieter || ''; $('mqMietW').hidden = !m?.miet;
   frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); if (!m) $('mqName').focus();
 }
 $('machAdd').addEventListener('click', () => openMach(null));
@@ -1623,16 +1704,20 @@ $('machRows').addEventListener('change', e => { const i = e.target.closest('inpu
   if (v !== null && !(v > 0 && v <= 60)) { note('Bitte eine Arbeitsbreite zwischen 0 und 60 m eintragen.', true); i.value = m.breite ? String(m.breite).replace('.', ',') : ''; return }
   putObj({ ...m, breite: v, by: me.name, byId: me.id, t: Date.now() }); note(`Arbeitsbreite von ${m.name}: ${v ? String(v).replace('.', ',') + ' m' : 'keine'}. Die Fahrer bekommen sie beim nächsten Start vorgeschlagen.`) });
 $('mqClose').addEventListener('click', () => $('dMachQ').close());
+$('mqMiet').addEventListener('change', () => { $('mqMietW').hidden = !$('mqMiet').checked; if ($('mqMiet').checked) $('mqVerm').focus() });
 $('mqSave').addEventListener('click', () => {
   const m = mqM && objs[mqM], name = $('mqName').value.trim(), bt = $('mqBreite').value.trim(), breite = bt ? parseFloat(bt.replace(',', '.')) : null;
   if (!name) { $('mqErr').textContent = 'Bitte einen Namen eintragen.'; $('mqName').focus(); return }
   if (alive().some(o => o.type === 'machine' && o.id !== mqM && o.name.toLowerCase() === name.toLowerCase())) { $('mqErr').textContent = `Die Maschine „${name}“ gibt es schon.`; return }
   if (breite !== null && !(breite > 0 && breite <= 60)) { $('mqErr').textContent = 'Arbeitsbreite bitte zwischen 0 und 60 m.'; return }
-  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  const miet = $('mqMiet').checked, vermieter = miet ? $('mqVerm').value.trim() : '';
+  if (miet && !vermieter) { $('mqErr').textContent = 'Bei einer Mietmaschine bitte eintragen, von wem sie ist (Vermieter).'; $('mqVerm').focus(); return }
+  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, miet, vermieter, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
   note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close(); if (mqAfter) { const f = mqAfter; mqAfter = null; f(name) }
 });
 $('machRows').addEventListener('click', e => {
   const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (m) openMach(m); return }
+  const mb = e.target.closest('button[data-m=miet]'); if (mb) { const m = objs[mb.dataset.id]; if (m) openMiet(m.name); return }
   const lb = e.target.closest('button[data-m=log]'); if (lb) { const m = objs[lb.dataset.id]; if (m) openMl(m); return }
   const b = e.target.closest('button[data-m]'); const m = b && objs[b.dataset.id]; if (!m) return;
   if (b.dataset.m === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: m.id, type: 'machine', deleted: true, by: me.name, byId: me.id, t: Date.now() }) }

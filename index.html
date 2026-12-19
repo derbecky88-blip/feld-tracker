@@ -201,6 +201,9 @@ table.h tfoot td{font-weight:700}
 form.db > .btns:last-child{position:sticky;bottom:-16px;z-index:2;background:var(--bg);box-shadow:0 -10px 12px -8px rgba(0,0,0,.18);margin:8px -16px -16px;padding:10px 16px max(12px,env(safe-area-inset-bottom))}
 form.db > button.pri:last-child{position:sticky;bottom:0;z-index:2;min-height:56px;font-size:17px;margin-top:8px;box-shadow:0 0 0 10px var(--bg),0 -12px 16px rgba(0,0,0,.18)}
 .seg button{min-width:76px}
+.devc{border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}.devc .s{display:block}.devc button{margin-top:6px}
+.devwarn{border:2px solid #f0a400;background:light-dark(#fff6df,#2e2306);border-radius:10px;padding:10px;margin:6px 0}
+.fillr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fillr>b{min-width:64px}.fillr .seg{margin-bottom:4px}.fillr .seg button{min-width:56px}
 form.db > .btns:last-child button{min-height:52px}
 #jNewBtn{width:100%;min-height:52px;margin:4px 0 12px}
 details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}details.dn summary{font:600 17px "Space Grotesk",sans-serif;padding:10px 0;cursor:pointer;min-height:44px}
@@ -287,6 +290,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
         <button id="listBtn">🕒 Liste &amp; Stunden</button>
         <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
       </div>
+      <div id="devW" hidden><h3 style="margin:14px 0 4px">Meine anderen Geräte</h3><p class="s" style="margin:0 0 6px">Mit demselben Zugang angemeldet. Vergessen abzumelden? Hier dort beenden.</p><div id="devList"></div></div>
       <div class="gpsrow"><span>GPS-Spur auch ohne Auftrag aufzeichnen</span><label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label></div>
     </div>
   </div>
@@ -402,6 +406,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <div class="dh"><h2>Einsatz starten</h2><button id="sClose">Abbrechen</button></div>
   <form class="db" id="sForm" novalidate>
     <p class="info" id="sInfo"></p>
+    <div id="sOther" class="devwarn" hidden></div>
     <label for="sField">Auf welcher Fläche startest du?</label>
     <select id="sField"></select>
     <label>Tätigkeit</label>
@@ -413,6 +418,13 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <label for="sBreite">Arbeitsbreite in Metern (kommt von der Maschine, wird dort gespeichert)</label>
     <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
     <div id="sBhW"></div>
+    <div id="sFillW">
+      <label>Füllstand Tankanzeige bei Start (Pflicht)</label>
+      <div class="fillr"><b>Diesel</b><div class="seg" id="sFD"><button type="button" data-v="voll">voll</button><button type="button" data-v="¾">¾</button><button type="button" data-v="½">½</button><button type="button" data-v="¼">¼</button></div></div>
+      <div class="fillr"><b>AdBlue</b><div class="seg" id="sFA"><button type="button" data-v="voll">voll</button><button type="button" data-v="¾">¾</button><button type="button" data-v="½">½</button><button type="button" data-v="¼">¼</button><button type="button" data-v="kein">hat kein AdBlue</button></div></div>
+      <label for="sFFile">Foto der Tankanzeige (optional – Kamera oder Galerie)</label><input type="file" id="sFFile" accept="image/*">
+      <img id="sFPrev" alt="Foto der Tankanzeige" hidden style="max-width:100%;max-height:200px;margin-top:6px;border-radius:8px">
+    </div>
     <p class="info err-t" id="sErr"></p>
     <button type="submit" class="pri" style="width:100%">Einsatz starten</button>
   </form>
@@ -540,7 +552,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <label for="tkMach">Für welche Maschine?</label>
     <input id="tkMach" list="machList" maxlength="60" autocomplete="off">
     <label for="tkFile">Foto vom Beleg <span id="tkNeed"></span></label>
-    <input type="file" id="tkFile" accept="image/*" capture="environment">
+    <input type="file" id="tkFile" accept="image/*">
     <img id="tkPrev" alt="Vorschau Beleg" hidden style="max-width:100%;max-height:260px;border-radius:8px;margin-bottom:12px">
     <p class="info err-t" id="tkErr"></p>
     <button type="submit" class="pri" style="width:100%" id="tkSave">Tanken speichern</button>
@@ -596,7 +608,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <ul class="l" id="nfFList" style="margin-top:8px"></ul>
     <h3>Notizen (Text und Foto)</h3>
     <label for="nfText">Notiz</label><textarea id="nfText" maxlength="1000" placeholder="z.B. Zufahrt nur über den Feldweg, Stein an der Nordecke"></textarea>
-    <label for="nfFile">Foto (optional)</label><input type="file" id="nfFile" accept="image/*" capture="environment">
+    <label for="nfFile">Foto (optional)</label><input type="file" id="nfFile" accept="image/*">
     <img id="nfPrev" alt="Vorschau Foto" hidden style="max-width:100%;max-height:240px;border-radius:8px;margin-bottom:10px">
     <p class="info err-t" id="nfErr"></p>
     <button type="button" class="pri2" id="nfSave" style="width:100%">Notiz speichern</button>
@@ -898,7 +910,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 32';
+const APP_VER = '19.12.2026 / 33';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -965,6 +977,7 @@ function putObj(o, fromNet, quiet) {
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr') scheduleNews();
+  if (o.type === 'kick' || o.type === 'dev') try { if (o.type === 'kick') devKickCheck(o); renderDevs() } catch {}
   return true;
 }
 
@@ -1547,7 +1560,7 @@ function openStart(jobId, fieldId) {
   if (pl?.machines?.length) machSet('s', pl.machines, false);
   else if (pl?.noMach) machSet('s', [], true);
   else machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
-  $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill();
+  $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill(); fillReset(); renderDevs();
   $('dStart').showModal();
 }
 $('sClose').addEventListener('click', () => $('dStart').close());
@@ -1564,7 +1577,19 @@ function sBreiteFill() {
   const b = $('sNoM').checked ? null : m ? m.breite : me.lastBreite?.[(list[0] || '').toLowerCase()];
   $('sBreite').value = b ? deN(b, 2) : '';
 }
-$('sMach').querySelectorAll('input').forEach(i => { i.addEventListener('change', sBreiteFill); i.addEventListener('input', sBhFill) }); $('sNoM').addEventListener('change', () => { sBreiteFill(); sBhFill() });
+$('sMach').querySelectorAll('input').forEach(i => { i.addEventListener('change', sBreiteFill); i.addEventListener('input', sBhFill) }); $('sNoM').addEventListener('change', () => { sBreiteFill(); sBhFill(); fillUi() });
+// Füllstand Diesel / AdBlue bei Einsatz-Start (+ optionales Foto der Anzeige)
+let sFImg = null;
+const fillVal = id => $(id).querySelector('button.on')?.dataset.v || '';
+function fillUi() { $('sFillW').hidden = $('sNoM').checked }
+function fillReset() { for (const id of ['sFD', 'sFA']) $(id).querySelectorAll('button').forEach(b => b.classList.remove('on')); sFImg = null; $('sFFile').value = ''; $('sFPrev').hidden = true; fillUi() }
+for (const id of ['sFD', 'sFA']) $(id).addEventListener('click', ev => { const b = ev.target.closest('button[data-v]'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('sErr').textContent = '' });
+$('sFFile').addEventListener('change', async () => {
+  const f = $('sFFile').files[0]; sFImg = null; $('sFPrev').hidden = true; if (!f) return;
+  $('sErr').textContent = 'Foto wird vorbereitet …';
+  try { sFImg = await shrinkPhoto(f); $('sFPrev').src = sFImg; $('sFPrev').hidden = false; $('sErr').textContent = '' }
+  catch (err) { $('sErr').textContent = 'Das Foto konnte nicht gelesen werden: ' + err.message }
+});
 // Betriebsstundenzähler: bei Maschinen mit Zähler (Büro: Haken bei der Maschine), sonst bei Maschine 1
 const needBh = (n, i) => { const m = machByName(n); return m ? m.bhz !== false : i === 0 };
 function sBhFill() {
@@ -1595,13 +1620,16 @@ $('sForm').addEventListener('submit', e => {
   const mm = machRead('s');
   if (!mm) { $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
   const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return } bh[i.dataset.m] = v }
+  const fD = fillVal('sFD'), fA = fillVal('sFA');
+  if (!mm.no && (!fD || !fA)) { $('sErr').textContent = `Bitte den Füllstand bei Start antippen: ${[!fD && 'Diesel', !fA && 'AdBlue'].filter(Boolean).join(' und ')} (voll, ¾, ½ oder ¼).`; $('sFillW').scrollIntoView({ block: 'center' }); return }
   machEnsure(mm.list);
   const br = num($('sBreite').value);
   if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
   const j = objs[startJob], mName = mm.list.join(' + '), fld = $('sField').value || null;
   let anfSt = null; if (live?.abf) { const k = live.abf.kind, jb = live.abf.job, r = endAbf(); if (k === 'anf' && jb === j.id) anfSt = r }
   ensureDay();
-  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null, anfMs: anfSt ? anfSt.ms : undefined };
+  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null, anfMs: anfSt ? anfSt.ms : undefined, fill: mm.no ? undefined : { diesel: fD, adblue: fA, foto: !!sFImg } };
+  if (!mm.no && sFImg) { const now = Date.now(); putObj({ id: 'fill_' + live.eins.id, type: 'fill', eins: live.eins.id, job: j.id, jobName: j.name, machine: mName, diesel: fD, adblue: fA, img: sFImg, hasImg: true, when: now, by: me.name || 'Ohne Name', byId: me.id, t: now }) }
   live.job = j.id; live.field = fld; live.taet = taet;
   saveMachWidth(mm.list, br || null); me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
   const anf = !anfSt && !fld && (jobAreas(j).length || j.anfahrt === true);   // Anfahrt wird gestempelt, bis „Arbeit“ gedrückt wird oder die Fläche erreicht ist
@@ -2122,7 +2150,7 @@ $('gSave').addEventListener('click', () => {
 
 // Dokument
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-const IMG_T = ['tank', 'fnote'];
+const IMG_T = ['tank', 'fnote', 'fill'];
 function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
@@ -2157,6 +2185,12 @@ function tankDoc(j, d) {
   return `<h4>Tankbelege${ts.some(after) ? ' (teils nach der Unterschrift erfasst)' : ''}</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th>Wo</th><th class="n">Diesel l</th><th>Beleg</th></tr></thead><tbody>${ts.map(x =>
     `<tr><td>${esc(new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(x.machine || '')}</td><td>${esc(x.ort || '')}${x.station ? '<br><small>' + esc(x.station) + '</small>' : ''}</td><td class="n">${esc(de(+x.liter || 0, 2))}</td><td>${x.hasImg ? `<img data-beleg="${esc(x.id)}" class="beleg" alt="Tankbeleg">` : '–'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="4">Summe nachgetankt${d.rows.some(r => +r.liter) ? ' · Diesel gesamt mit Bericht: ' + esc(de(sum + d.rows.reduce((s, r) => s + (+r.liter || 0), 0), 2)) + ' l' : ''}</td><td class="n">${esc(de(sum, 2))}</td><td></td></tr></tfoot></table>`;
+}
+// Füllstand Diesel / AdBlue bei Einsatz-Start
+function fillDoc(j) {
+  const es = einsOf(j.id).filter(e => e.fill).sort((a, b) => a.start - b.start); if (!es.length) return '';
+  const fl = v => v === 'kein' ? 'kein AdBlue' : esc(v || '–');
+  return `<h4>Füllstand bei Start</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th>Diesel</th><th>AdBlue</th><th>Foto</th></tr></thead><tbody>${es.map(e => `<tr><td>${esc(new Date(e.start).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td><td>${esc(e.by || '')}</td><td>${esc(e.machine || '')}</td><td>${fl(e.fill.diesel)}</td><td>${fl(e.fill.adblue)}</td><td>${e.fill.foto ? `<img data-beleg="fill_${esc(e.id)}" class="beleg" alt="Tankanzeige">` : '–'}</td></tr>`).join('')}</tbody></table>`;
 }
 // ---------- Abfragepunkte: zusätzliche Fragen beim Abschluss eines Einsatzes (z.B. Streumittel) ----------
 const FR_T = { material: 'Material / Streumittel', zahl: 'Zahl mit Einheit', janein: 'Ja / Nein', text: 'Freitext' };
@@ -2249,6 +2283,7 @@ function docHtml(jobId, full) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${fillDoc(j)}
   ${abfDoc(j, d, 'anf')}
   ${abfDoc(j, d)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
@@ -2739,6 +2774,7 @@ function teamPub(sub, obj) {
   enc(obj).then(s => client.publish(`${base}/${sub}`, s, { qos: 1, retain: true }));
 }
 function teamPos(force) {
+  devBeat(force);
   if (!team) return;
   const now = Date.now();
   if (!gpsOn()) {
@@ -3232,6 +3268,69 @@ function tagOf(d) {
   return { id: tagId(d), type: 'tag', day: d.id, start: d.start, end: d.end || null, arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause,
     segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), note: d.report?.note || '', extra: d.report?.extra || [], acts: d.report?.acts || [], jobs: (d.report?.eins || []).map(id => objs[id]?.jobName).filter(Boolean), km: +(dayDist(d) / 1000).toFixed(1),
     by: me.name || '', byId: me.id, t: Date.now() };
+}
+// ---------- Mehrere Geräte mit demselben Zugang (z.B. Tablet im Schlepper + Handy) ----------
+const DEV = (() => { let d = load('ft.dev', null); if (!d) { d = rid(8); save('ft.dev', d) } return d })();
+const devLabel = () => { const u = navigator.userAgent; return (/iPad|Tablet/i.test(u) || (/Android/i.test(u) && !/Mobile/i.test(u)) ? 'Tablet' : /Android|iPhone|Mobile/i.test(u) ? 'Handy' : 'PC') + (/Android/i.test(u) ? ' (Android' + (NATIVE ? '-App' : '') + ')' : /iPhone|iPad/i.test(u) ? ' (iPhone/iPad)' : '') };
+const devMine = () => FB && fbOn && FTFB.user()?.uid === me.id;
+let devLast = null, devScanned = false;
+const kickOf = o => objs['kick_' + o.uid + '_' + o.dev];
+function devBeat(force) {
+  if (!devMine()) return;
+  if (!devScanned) { devScanned = true; for (const k of Object.values(objs)) if (k.type === 'kick') devKickCheck(k) }
+  const now = Date.now(), st = { act: cur()?.a || null, job: live?.job ? jobName(live.job) : null, eins: !!live?.eins };
+  if (!force && devLast && devLast.act === st.act && devLast.job === st.job && now - devLast.t < 600000) return;
+  devLast = { ...st, t: now }; const id = 'dev_' + me.id + '_' + DEV, old = objs[id];
+  putObj({ id, type: 'dev', uid: me.id, dev: DEV, label: devLabel(), name: me.name || '', ...st, seen: now, t: Math.max(now, (old?.t || 0) + 1) }, false, true);
+}
+const devOthers = () => Object.values(objs).filter(o => o.type === 'dev' && !o.deleted && o.uid === me.id && o.dev !== DEV && !o.out && Date.now() - (o.seen || 0) < 7 * 864e5).sort((a, b) => b.seen - a.seen);
+const agoTxt = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'gerade eben' : m < 90 ? `vor ${m} Min.` : m < 2880 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen` };
+const devAct = o => o.act && o.act !== 'pause' && Date.now() - o.seen < 3 * 3600000;
+function devCard(o) {
+  const k = kickOf(o), pend = k && !k.deleted && (o.seen || 0) <= k.t;
+  return `<div class="devc"><b>${esc(o.label || 'Gerät')}</b> <span class="s">${devAct(o) ? `zeichnet auf: ${o.act === 'fahrt' ? 'Fahrt' : 'Arbeit'}${o.job ? ' – ' + esc(o.job) : ''}` : o.act === 'pause' ? 'Pause' : 'keine Aufzeichnung'} · zuletzt ${esc(agoTxt(o.seen))}</span>
+  ${pend ? `<span class="s">⏳ Wird beendet, sobald das Gerät online ist (angefordert ${esc(agoTxt(k.t))}).</span>` : `<button type="button" class="danger" data-kick="${esc(o.id)}">Dort beenden &amp; abmelden</button>`}</div>`;
+}
+function renderDevs() {
+  const xs = devMine() ? devOthers() : [];
+  $('devW').hidden = !xs.length; $('devList').innerHTML = xs.map(devCard).join('');
+  const act = xs.filter(devAct); $('sOther').hidden = !act.length;
+  $('sOther').innerHTML = act.length ? `<b>Achtung: Du bist noch auf einem anderen Gerät angemeldet und es zeichnet auf.</b>${act.map(devCard).join('')}` : '';
+}
+document.addEventListener('click', ev => { const b = ev.target.closest('button[data-kick]'); if (!b) return; const o = objs[b.dataset.kick]; if (!o) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich dort beenden?'; return }
+  const now = Date.now(), id = 'kick_' + o.uid + '_' + o.dev; putObj({ id, type: 'kick', uid: o.uid, dev: o.dev, by: DEV, from: devLabel(), t: Math.max(now, (objs[id]?.t || 0) + 1) });
+  note(`${o.label || 'Das andere Gerät'} wird beendet: laufender Einsatz wird gespeichert, Feierabend gestempelt und das Gerät abgemeldet. Ist es gerade offline, passiert das, sobald es wieder Netz hat.`); renderDevs() });
+function devKickCheck(k) {
+  if (k.deleted || k.dev !== DEV || k.by === DEV || k.uid !== me.id || !devMine()) return;
+  if ((k.t || 0) <= load('ft.kickT', 0)) return;
+  save('ft.kickT', k.t); setTimeout(() => devFinish(k), 0);
+}
+function devFinish(k) {
+  const now = Date.now(), why = `Vom anderen Gerät (${k.from || '?'}) beendet und abgemeldet`, did = 'dev_' + me.id + '_' + DEV;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  try {
+    if (live?.abf) endAbf();
+    if (live?.eins) {
+      const done = live.eins, ms = done.machines?.length ? done.machines : done.machine ? [done.machine] : [], a = cur()?.a;
+      live.job = null; live.field = null; live.taet = null; live.eins = null; newSeg('pause');
+      const x = segSums(live, done.id), st = +((x.arbeit + x.fahrt) / 3600000).toFixed(2), mhM = {}, mhSrc = {}, ej = objs[done.job];
+      for (const n of ms) if (done.bh?.[n] == null) { mhM[n] = st; mhSrc[n] = 'gestempelt' }
+      putObj({ ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km,
+        mhM: Object.keys(mhM).length ? mhM : undefined, mhSrc: Object.keys(mhSrc).length ? mhSrc : undefined, mh: ms.length ? mhM[ms[0]] ?? null : null,
+        text: why + '. Zählerstand Ende, Diesel und Flächen bitte prüfen.', remoteEnd: { t: now, from: k.from || '' }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now });
+    }
+    if (live) {
+      const c = cur(); if (c) c.e = now;
+      live.end = now; live.dist = dayDist(live); live.by = me.name || '';
+      live.report = { eins: myEins(live).map(e => e.id), acts: [], none: '', extra: [], note: why };
+      pubTag(live); save(K.objs, objs); teamTrail(true);
+      days.unshift(live); save(K.days, days); save(DRAFT, null); live = null; save(K.live, null);
+    }
+  } catch (err) { console.error(err) }
+  putObj({ ...(objs[did] || { id: did, type: 'dev', uid: me.id, dev: DEV, label: devLabel() }), act: null, job: null, eins: false, out: now, seen: now, t: Math.max(now, (objs[did]?.t || 0) + 1) });
+  note(why + '.', true);
+  setTimeout(() => FTFB.logout().then(() => location.reload(), () => location.reload()), 1500);
 }
 function pubTag(d) { if (d) putObj(tagOf(d), false, true) }
 function syncTags() {   // ältere Tage (62 Tage) einmalig ans Büro geben
