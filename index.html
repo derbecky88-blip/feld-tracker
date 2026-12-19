@@ -891,7 +891,9 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 27';
+const APP_VER = '19.12.2026 / 28';
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
+if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -2566,9 +2568,31 @@ function onErr(e) {
   note(m[e.code] || e.message, e.code === 1); $('gps').textContent = 'GPS Fehler';
 }
 if (!('geolocation' in navigator)) note('Dieser Browser kann keinen Standort liefern.', true);
+else if (NATIVE) nativeGeo();
 else {
   if (!isSecureContext) note('Achtung: GPS funktioniert nur über https://.', true);
   navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+// Android-App (Capacitor): Hintergrund-Ortung, läuft auch bei ausgeschaltetem Bildschirm weiter.
+// Während aufgezeichnet wird, zeigt Android dafür eine feste Benachrichtigung; sonst nur Ortung im Vordergrund.
+function nativeGeo() {
+  const BG = window.Capacitor.registerPlugin('BackgroundGeolocation');
+  let wid = null, bgOn = null, busy = false;
+  const cb = (l, err) => {
+    if (err) { if (err.code === 'NOT_AUTHORIZED') { note('Standort nicht erlaubt. Bitte in den Einstellungen „Standort: Beim Verwenden der App“ und „Genauer Standort“ erlauben.', true); if (confirm('Feld-Tracker braucht deinen Standort. Einstellungen jetzt öffnen?')) BG.openSettings() } else onErr({ code: 2, message: err.message }); return }
+    if (!l) return;
+    onPos({ coords: { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, altitude: l.altitude, speed: l.speed, heading: l.bearing }, timestamp: l.time || Date.now() });
+  };
+  async function sync() {
+    const want = !!recording(); if (busy || want === bgOn) return; busy = true;
+    try {
+      if (wid != null) await BG.removeWatcher({ id: wid });
+      wid = await BG.addWatcher(want ? { backgroundTitle: 'Feld-Tracker zeichnet auf', backgroundMessage: 'GPS-Spur läuft auch bei ausgeschaltetem Bildschirm.', requestPermissions: true, stale: false, distanceFilter: 0 } : { requestPermissions: true, stale: false, distanceFilter: 0 }, cb);
+      bgOn = want;
+    } catch (e) { note('GPS konnte nicht gestartet werden: ' + (e?.message || e), true) } finally { busy = false }
+  }
+  sync(); setInterval(sync, 3000);
+  try { const LN = window.Capacitor.registerPlugin('LocalNotifications'); LN.requestPermissions?.().catch(() => {}) } catch { }
 }
 setInterval(render, 1000);
 

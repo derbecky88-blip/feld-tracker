@@ -1,0 +1,12 @@
+{
+  "appId": "de.feldtracker.app",
+  "appName": "Feld-Tracker",
+  "webDir": "www",
+  "server": {
+    "url": "https://derbecky88-blip.github.io/feld-tracker/",
+    "cleartext": false
+  },
+  "android": {
+    "useLegacyBridge": true
+  }
+}
