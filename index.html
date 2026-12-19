@@ -638,7 +638,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 {
 const $ = id => document.getElementById(id);
 const K = { live: 'gpstrack.live', days: 'gpstrack.saved', objs: 'gpstrack.objs', me: 'gpstrack.me', filt: 'gpstrack.filter', hide: 'gpstrack.hide' };
-const MAX_ACC = 40, MIN_STEP = 4, CHUNK = 150;
+const MAX_ACC = 40, REC_ACC = 20, MIN_STEP = 3, CHUNK = 150;
 const BROKER = new URLSearchParams(location.search).get('broker') || 'wss://broker.hivemq.com:8884/mqtt';
 const SHPJS = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js';
 const COLORS = ['#1240e0', '#e0262f', '#0d8a4f', '#b5179e', '#1098ad', '#5f3dc4', '#8f5a00', '#d9480f', '#495057', '#a61e4d', '#5c940d', '#7048e8'];
@@ -786,7 +786,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 11';
+const APP_VER = '19.12.2026 / 12';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -2184,13 +2184,41 @@ $('rCopy').addEventListener('click', async () => {
 });
 
 // ---------- GPS ----------
+// GPS-Glättung (Kalman-Filter): gute Messungen werden fast direkt übernommen, ungenaue nur abgeschwächt –
+// so verschwinden Zacken und Ausreißer, ohne dass die Spur hinterherhinkt.
+const KF = { la: null, lo: null, v: 0, t: 0, skip: 0 }, accHist = [];
+let badSince = 0, rawFix = null;
+function kfStep(la, lo, acc, t, speed) {
+  if (KF.la == null || t - KF.t > 30000) { Object.assign(KF, { la, lo, v: acc * acc, t }); return [la, lo] }
+  const dt = Math.max(0, (t - KF.t) / 1000), q = Math.max(1.5, (speed || 0) * 0.8);   // erwartete Bewegung in m/s
+  KF.v += dt * q * q;
+  const k = KF.v / (KF.v + acc * acc);
+  KF.la += k * (la - KF.la); KF.lo += k * (lo - KF.lo); KF.v = (1 - k) * KF.v; KF.t = t;
+  return [KF.la, KF.lo];
+}
 function onPos(p) {
-  const { latitude: la, longitude: lo, accuracy: acc, altitude: alt, speed } = p.coords;
+  const { accuracy: acc, altitude: alt, speed } = p.coords;
+  let { latitude: la, longitude: lo } = p.coords;
+  rawFix = [la, lo, acc, p.timestamp];
+  accHist.push(acc); if (accHist.length > 20) accHist.shift();
+  // Ungenauer Standort über längere Zeit: meist ist für den Browser nur „ungefährer Standort“ erlaubt
+  if (acc > 150) { if (!badSince) badSince = Date.now(); if (Date.now() - badSince > 20000 && (recording() || walk)) note('GPS sehr ungenau (±' + Math.round(acc) + ' m). Bitte am Handy für Chrome „Genauer Standort“ erlauben und GPS/Standort auf „hohe Genauigkeit“ stellen.', true); }
+  else badSince = 0;
   $('gps').textContent = `GPS ±${Math.round(acc)} m`;
   accCircle.setLatLng([la, lo]).setRadius(acc); if (!map.hasLayer(accCircle)) accCircle.addTo(map);
   meDot.setLatLng([la, lo]); if (!map.hasLayer(meDot)) meDot.addTo(map);
   if (firstFix && !dayDist(live)) { map.setView([la, lo], 16); firstFix = false }
-  if (acc > MAX_ACC) { if (recording() || walk) note(`Warte auf genaueres GPS-Signal (±${Math.round(acc)} m) …`); return }
+  // Bei laufender Aufzeichnung nur gute Messungen; kommt länger keine, wird die Grenze gelockert, damit nichts fehlt
+  const lim = (recording() || walk) && Date.now() - lastFix < 30000 ? REC_ACC : MAX_ACC;
+  if (acc > lim) { if (recording() || walk) note(`Warte auf genaueres GPS-Signal (±${Math.round(acc)} m) …`); return }
+  // Ausreißer: Sprung, der nicht zur Geschwindigkeit passt (z.B. kurz Mobilfunk-Ortung statt GPS)
+  if (KF.la != null && p.timestamp - KF.t < 30000) {
+    const d = hav([KF.la, KF.lo], [la, lo]), dt = Math.max(1, (p.timestamp - KF.t) / 1000), vmax = Math.max(15, (speed || 0) * 2.5);
+    if (d > acc * 2 + Math.sqrt(KF.v) * 2 + vmax * dt && ++KF.skip < 5) return;
+  }
+  KF.skip = 0;
+  [la, lo] = kfStep(la, lo, acc, p.timestamp, speed);
+  meDot.setLatLng([la, lo]); accCircle.setLatLng([la, lo]);
   lastFix = Date.now();
   const np = [+la.toFixed(6), +lo.toFixed(6), p.timestamp, alt == null ? null : Math.round(alt)];
   if ((recording() || walk) && $('msg').textContent.startsWith('Warte auf')) note('');
