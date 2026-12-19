@@ -588,11 +588,11 @@ function fuhrenDoc(j) {
   return `<h4>Fuhren</h4><table><thead><tr><th>Fläche</th><th class="n">Fuhren</th><th class="n">Menge</th></tr></thead><tbody>${Object.entries(groups).map(([a, g]) => { const s = fuhrenSum(g);
     return `<tr><td>${esc(a ? objs[a]?.name || 'Fläche' : 'Auftrag allgemein')}</td><td class="n">${s.n}</td><td class="n">${Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => esc(de(b.m, 2) + ' ' + u)).join('<br>') || '–'}</td></tr>` }).join('')}</tbody></table>`;
 }
-function abfDoc(j, d) {
-  const xs = abfOf(j.id); if (!xs.length) return '';
+function abfDoc(j, d, kind) {
+  const xs = abfOf(j.id).filter(x => kind === 'anf' ? x.kind === 'anf' : x.kind !== 'anf'); if (!xs.length) return '';
   const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
   const tm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  return `<h4>Abfahrt / Rückfahrt (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
+  return `<h4>${kind === 'anf' ? 'Anfahrt' : 'Abfahrt / Rückfahrt'} (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
     `<tr><td>${esc(new Date(x.start).toLocaleDateString('de-DE'))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(tm(x.start) + '–' + tm(x.end))}</td><td class="n">${esc(de(+x.h || 0, 2))}</td><td class="n">${esc(de(+x.km || 0, 1))}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Summe Abfahrt</td><td class="n">${esc(de(sh, 2))}</td><td class="n">${esc(de(sk, 1))}</td></tr></tfoot></table>`;
 }
@@ -674,6 +674,7 @@ function docHtml(jobId) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${abfDoc(j, d, 'anf')}
   ${abfDoc(j, d)}
   ${fuhrenDoc(j)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
@@ -1021,7 +1022,7 @@ function renderJobDetail() {
   $('jobDetail').innerHTML = `<div class="detail"><h3>${esc(j.name)} <span class="st ${c}">${l}</span></h3>
     <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => (w[id] || j.assignedNames?.[id] || '?') + (j.plan?.[id] ? ' (' + [...j.plan[id].dienste, ...j.plan[id].machines].join(', ') + ')' : '')).join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
-    ${(xs => xs.length ? `<p><b>Abfahrt gestempelt:</b> ${xs.length} · ${esc(de(xs.reduce((s, x) => s + (+x.h || 0), 0), 2))} h – siehe Bericht</p>` : '')(abfOf(j.id))}
+    ${(xs => xs.length ? `<p><b>An-/Abfahrt gestempelt:</b> ${xs.length} · ${esc(de(xs.reduce((s, x) => s + (+x.h || 0), 0), 2))} h – siehe Bericht</p>` : '')(abfOf(j.id))}
     ${(fs => { if (!fs.length) return ''; const g = {}; fs.forEach(x => (g[x.area || ''] ||= []).push(x)); return `<p><b>Fuhren:</b> ${Object.entries(g).map(([ar, xs]) => `${esc(ar ? objs[ar]?.name || 'Fläche' : 'allgemein')}: ${esc(fuhrenTxt(xs))}`).join(' · ')}</p>` })(fuhrenOf(j.id))}
     ${(ns => ns.length ? `<details class="notes" open><summary><b>Notizen der Fahrer (${ns.length})</b></summary><ul class="nl">${ns.map(x => `<li><b>${esc(x.area ? objs[x.area]?.name || 'Fläche' : 'Auftrag allgemein')}</b> <span class="muted">${esc([new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), x.by].filter(Boolean).join(' · '))}</span>${x.text ? `<div style="white-space:pre-wrap">${esc(x.text)}</div>` : ''}${x.hasImg || x.img ? `<img data-beleg="${esc(x.id)}" alt="Foto zur Notiz" style="max-width:320px;max-height:240px;border-radius:8px;margin-top:4px;cursor:zoom-in" onclick="window.open(this.src)">` : ''}</li>`).join('')}</ul></details>` : '')(fnotesOf(j.id))}
     ${(ts => ts.length ? `<p><b>Tankbelege:</b> ${ts.length} · ${esc(de(ts.reduce((s, x) => s + (+x.liter || 0), 0), 2))} l Diesel – siehe Bericht</p>` : '')(tanksOf(j.id))}
@@ -1209,7 +1210,7 @@ $('dcCsv').addEventListener('click', () => {
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of fuhrenOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', '', '', '', '', '', '', `Fuhre${x.area ? ' ' + (objs[x.area]?.name || 'Fläche') : ''}${x.menge ? ' ' + de(+x.menge, 2) + ' ' + (x.einheit || '') : ''}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
-  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `${x.kind === 'anf' ? 'Anfahrt' : 'Abfahrt'} gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvOf(rows), 'text/csv');
 });

@@ -31,8 +31,32 @@ main{flex:1;position:relative;min-height:38vh}
 .stats div:last-child{border-right:0}
 .stats b{display:block;font:600 clamp(19px,5vw,28px)/1.1 "Space Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--muted)}
-.ctl{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--zone)}
-.ctl .act{grid-column:span 3}
+.ctl{display:flex;gap:8px;padding:10px 16px;background:var(--zone)}.ctl button{flex:1 1 0;min-width:0}
+#panel{background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.ptabs{display:flex;justify-content:center;gap:4px;padding:6px 8px 0}
+.ptabs button{flex:1;max-width:150px;min-height:34px;font-size:14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font-weight:600}
+.ptabs button.on{color:var(--cobalt);border-bottom-color:var(--cobalt)}
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s}
+.pages::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0}
+.mini{margin:0;padding:0 16px 4px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pinfo{margin:8px 16px;font-size:14px;color:var(--muted)}.pinfo b{display:block;color:var(--ink);font-size:16px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 16px 12px}.pgrid button{min-height:52px;font-size:15px}
+.ctl .act[data-act=fahrt]{background:#e8eeff;color:#1240e0}.ctl .act[data-act=arbeit]{background:#e3f5ec;color:#0b6e40}.ctl .act[data-act=pause]{background:#eef0f4;color:#4b5263}
+.ctl .act.on{color:#fff!important}
+#end{background:#fff1e6;border-color:#c2410c;color:#9a3412}
+#jobEnd{background:#c2410c;border-color:#c2410c;color:#fff}
+#anfGo,#abfEnd{background:#fff4d6;border:2px solid #d99a00;color:#6b4a00}#anfGo{background:#d99a00;color:#fff}
+.pgrid button[hidden],.job button[hidden]{display:none}
+.pgrid button{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:0 14px;border-left-width:6px}
+#jobFields{border-left-color:#0d8a4f;background:#f1faf5}#jobNf{border-left-color:#d99a00;background:#fffaeb}#jobWidth{border-left-color:#7c8396;background:#f6f7f9}
+#jobTank{border-left-color:#c2410c;background:#fff5ef}#jobRep{border-left-color:#1240e0;background:#f2f5ff}
+#kuBtn{border-left-color:#0e7490;background:#effafc}#listBtn{border-left-color:#7c3aed;background:#f6f2ff}#teamBtn2{border-left-color:#7c8396;background:#f6f7f9}
+#jobPick{border-left-width:1px;justify-content:center}
+#jList button[data-j=anf],#jList button[data-j=abf],#jSigned button[data-j=abf]{background:#fff4d6;border:2px solid #d99a00;color:#6b4a00}
+#jList button[data-j=tank],#jSigned button[data-j=tank],#jDone button[data-j=tank]{background:#fff5ef;border-color:#c2410c;color:#9a3412}
+#jList button[data-j=nf]{background:#fffaeb;border-color:#d99a00}#jList button[data-j=fields]{background:#f1faf5;border-color:#0d8a4f}
+.gpsrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 16px 14px;font-size:14px}
 .ctl .tool{grid-column:span 4}.ctl .tool2{grid-column:span 6}
 .pkl{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}.pkl li{display:flex;align-items:center;gap:8px;background:var(--zone);border-radius:10px;padding:2px 4px 2px 12px;font-weight:600;font-size:15px}.pkl li span{flex:1;overflow-wrap:anywhere}.pkl button{min-height:40px;min-width:44px;border:0;background:transparent;font-size:18px;color:var(--muted)}
 .pks{margin-bottom:6px}.tpx{display:flex;gap:6px;margin-bottom:8px}.tpx input{flex:1;margin:0}.tpx[hidden]{display:none}
@@ -160,7 +184,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 body.noNames .leaflet-tooltip.fl{display:none}
 #locBtn{position:absolute;left:10px;top:132px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 #bigBtn{position:absolute;left:10px;top:84px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
-body.big header,body.big #jobRow,body.big .stats,body.big .ctl{display:none}
+body.big header,body.big #panel{display:none}
 body.big main{min-height:0}
 body.big #bigBtn{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
 table.h{border-collapse:collapse;width:100%;font-size:14px;margin-bottom:12px}
@@ -209,35 +233,57 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <main>
   <div id="map"></div>
   <button id="bigBtn" aria-label="Karte vergrößern">⛶ Groß</button>
-  <button id="locBtn" aria-label="Mein Standort">◎ Mein Standort</button>
+  <button id="locBtn" aria-label="Mein Standort">◎ Standort</button>
   <button id="nameBtn" aria-label="Flächennamen aus- oder einblenden">Namen aus</button>
   <div id="trChip" hidden><span id="trChipT"></span><button id="trChipF">Filter</button><button id="trChipX">Beenden</button></div>
   <div id="bar"><p id="barTxt"></p><div class="row" id="barBtns"></div></div>
 </main>
-<section class="job" id="jobRow">
-  <span class="jt" id="jobTxt"><b>Kein Auftrag</b>GPS-Spur ohne Auftrag</span>
-  <label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label>
-  <button id="jobBtn" class="pri">Auftrag wählen</button>
-  <button id="jobFields" hidden>Flächen</button>
-  <button id="jobNf" hidden>Notizen &amp; Fuhren</button>
-  <button id="jobWidth" hidden>Arbeitsbreite</button>
-  <button id="jobEnd" class="pri" hidden>Einsatz beenden</button>
-  <button id="abfEnd" class="pri" hidden>Ankunft stempeln</button>
+<section id="panel">
+  <div class="ptabs" id="pTabs" role="tablist"><button data-p="0" class="on" role="tab">Arbeit</button><button data-p="1" role="tab">Auftrag</button><button data-p="2" role="tab">Mehr</button></div>
+  <div class="pages" id="pages">
+    <div class="pg" id="pg0">
+      <section class="job" id="jobRow">
+        <span class="jt" id="jobTxt"><b>Kein Auftrag</b>GPS-Spur ohne Auftrag</span>
+        <button id="jobBtn" class="pri">Auftrag wählen</button>
+        <button id="anfGo" class="pri" hidden>Angekommen – Einsatz starten</button>
+        <button id="jobEnd" class="pri" hidden>Einsatz beenden</button>
+        <button id="abfEnd" hidden>Ankunft stempeln</button>
+      </section>
+      <p class="mini" id="mini"></p>
+      <nav class="ctl">
+        <button class="act" data-act="fahrt">Fahrt</button>
+        <button class="act" data-act="arbeit">Arbeit</button>
+        <button class="act" data-act="pause">Pause</button>
+        <button class="act" id="end" disabled>Feierabend</button>
+      </nav>
+    </div>
+    <div class="pg" id="pg1">
+      <p class="pinfo" id="pJobInfo"></p>
+      <div class="pgrid" id="pJobBtns">
+        <button id="jobFields" hidden>▱ Flächen</button>
+        <button id="jobNf" hidden>📝 Notizen &amp; Fuhren</button>
+        <button id="jobWidth" hidden>Arbeitsbreite</button>
+        <button id="jobTank" hidden>⛽ Tanken</button>
+        <button id="jobRep" hidden>📄 Bericht</button>
+        <button id="jobPick" class="pri">Auftrag wählen</button>
+      </div>
+      <section class="stats">
+        <div><b id="curT">–</b><span id="curL">keine Tätigkeit</span></div>
+        <div><b id="dayT">0:00:00</b><span>Arbeitstag</span></div>
+        <div><b id="dist">0,00</b><span>km heute</span></div>
+        <div><b id="spd">–</b><span>km/h jetzt</span></div>
+      </section>
+    </div>
+    <div class="pg" id="pg2">
+      <div class="pgrid">
+        <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
+        <button id="listBtn">🕒 Liste &amp; Stunden</button>
+        <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
+      </div>
+      <div class="gpsrow"><span>GPS-Spur auch ohne Auftrag aufzeichnen</span><label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label></div>
+    </div>
+  </div>
 </section>
-<section class="stats">
-  <div><b id="curT">–</b><span id="curL">keine Tätigkeit</span></div>
-  <div><b id="dayT">0:00:00</b><span>Arbeitstag</span></div>
-  <div><b id="dist">0,00</b><span>km heute</span></div>
-  <div><b id="spd">–</b><span>km/h jetzt</span></div>
-</section>
-<nav class="ctl">
-  <button class="act" data-act="fahrt">Fahrt</button>
-  <button class="act" data-act="arbeit">Arbeit</button>
-  <button class="act" data-act="pause">Pause</button>
-  <button class="act" id="end" disabled>Feierabend</button>
-  <button class="tool2" id="kuBtn">Kunden &amp; Flächen</button>
-  <button class="tool2" id="listBtn">Liste</button>
-</nav>
 
 <dialog id="dKu">
   <div class="dh"><h2>Kunden &amp; Flächen</h2><button id="kuClose">Schließen</button></div>
@@ -786,7 +832,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 12';
+const APP_VER = '19.12.2026 / 13';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1120,6 +1166,7 @@ function render() {
   $('dayT').textContent = live ? fmtDur(Date.now() - live.start) : '0:00:00';
   $('dist').textContent = fmtKm(dayDist(live));
   $('spd').textContent = fmtKmh(lastSpeed);
+  $('mini').textContent = live ? [c ? `${ACTS[c.a].n} seit ${fmtDur(Date.now() - c.s)}` : 'keine Tätigkeit', 'Arbeitstag ' + fmtDur(Date.now() - live.start), fmtKm(dayDist(live)) + ' km'].join(' · ') : '';
   document.querySelectorAll('.act[data-act]').forEach(b => {
     const on = c && c.a === b.dataset.act, col = ACTS[b.dataset.act].c;
     b.classList.toggle('on', !!on);
@@ -1238,14 +1285,32 @@ function renderJob(force) {
   const j = live?.job && objs[live.job], e = live?.eins;
   const html = j
     ? `<b>${esc(j.name)}</b>${esc([j.kunde, e?.taet, e?.machine, e ? 'seit ' + hm(e.start) : '', live.field ? `Fläche ${jobAreas(j).findIndex(a => a.id === live.field) + 1}/${jobAreas(j).length}: ${objs[live.field]?.name || ''}` : '', e?.breite ? `Breite ${deN(e.breite, 2)} m` : '', (cv => cv != null ? `Abdeckung ${Math.round(cv * 100)} %` : '')(covNow()), 'GPS-Spur an'].filter(Boolean).join(' · '))}`
-    : live?.abf ? `<b>Abfahrt: ${esc(live.abf.jobName)}</b>${esc([live.abf.kunde, 'seit ' + hm(live.abf.start), 'Zeit und GPS-Spur laufen'].filter(Boolean).join(' · '))}`
+    : live?.abf ? `<b>${live.abf.kind === 'anf' ? 'Anfahrt' : 'Abfahrt'}: ${esc(live.abf.jobName)}</b>${esc([live.abf.kunde, 'seit ' + hm(live.abf.start), 'Zeit und GPS-Spur laufen'].filter(Boolean).join(' · '))}`
     : `<b>Kein Auftrag</b>GPS-Spur ohne Auftrag ${gpsFree ? 'an' : 'aus'}`;
   if (html === jobHtml && !force) return;
   jobHtml = html; $('jobTxt').innerHTML = html;
-  $('gpsTg').hidden = !!j || !!live?.abf; $('abfEnd').hidden = !live?.abf || !!j; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
-  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length; $('jobNf').hidden = !j;
+  const anf = live?.abf?.kind === 'anf';
+  $('gpsTg').hidden = !!j || !!live?.abf; $('abfEnd').hidden = !live?.abf || !!j; $('abfEnd').textContent = anf ? 'Nur Ankunft stempeln' : 'Ankunft stempeln'; $('anfGo').hidden = !anf || !!j;
+  $('end').hidden = !!e || !!live?.abf; $('jobTank').hidden = $('jobRep').hidden = !j; $('jobPick').hidden = !!j || !!live?.abf;
+  $('pJobInfo').innerHTML = j ? `<b>${esc(j.name)}</b>${esc([j.kunde, areaTxt(j)].filter(Boolean).join(' · '))}` : live?.abf ? `<b>${anf ? 'Anfahrt' : 'Abfahrt'} läuft</b>${esc(live.abf.jobName)}` : '<b>Kein Auftrag aktiv</b>Wähle einen Auftrag, dann erscheinen hier Flächen, Notizen &amp; Fuhren, Tanken und Bericht.'; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
+  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `↔ Breite ${deN(e.breite, 2)} m` : '↔ Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length; $('jobNf').hidden = !j;
   $('jobNames').innerHTML = alive().filter(o => o.type === 'job').map(o => `<option value="${esc(o.name)}">`).join('');
 }
+$('anfGo').addEventListener('click', () => { if (live?.abf?.kind === 'anf') openStart(live.abf.job) });
+$('jobTank').addEventListener('click', () => { if (live?.job) openTank(live.job) });
+$('jobRep').addEventListener('click', () => { if (live?.job) openRep(live.job) });
+$('jobPick').addEventListener('click', () => $('jobBtn').click());
+$('teamBtn2').addEventListener('click', () => $('teamBtn').click());
+// ---------- Seiten unten: Arbeit / Auftrag / Mehr (wischen oder antippen) ----------
+let pgCur = 0;
+const pgFit = () => { const pg = $('pg' + pgCur); if (pg) $('pages').style.height = pg.offsetHeight + 'px' };
+const pgTabs = () => $('pTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.p === pgCur));
+function pgGo(i, smooth = true) { pgCur = i; $('pages').scrollTo({ left: i * $('pages').clientWidth, behavior: smooth ? 'smooth' : 'auto' }); pgTabs(); pgFit() }
+$('pTabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) pgGo(+b.dataset.p) });
+$('pages').addEventListener('scroll', () => { const w = $('pages').clientWidth, i = w ? Math.round($('pages').scrollLeft / w) : 0; if (i !== pgCur) { pgCur = i; pgTabs(); pgFit() } }, { passive: true });
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => pgFit()); ['pg0', 'pg1', 'pg2'].forEach(id => ro.observe($(id))); new ResizeObserver(() => map.invalidateSize()).observe($('map')) }
+window.addEventListener('resize', () => pgGo(pgCur, false));
+setTimeout(() => pgGo(0, false));
 $('gpsFree').addEventListener('change', () => {
   gpsFree = $('gpsFree').checked; save('gpstrack.gpsfree', gpsFree);
   if (live && cur() && !live.job) { newSeg(cur().a); save(K.live, live); drawDay(live, false) }
@@ -1268,7 +1333,7 @@ function renderJobs() {
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
-    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="nf" data-id="${esc(o.id)}">Notizen &amp; Fuhren</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
+    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button class="pri2" data-j="anf" data-id="${esc(o.id)}">Anfahrt stempeln</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="nf" data-id="${esc(o.id)}">Notizen &amp; Fuhren</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
   $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgerechnete Aufträge (${done.length})`;
   $('jSignedW').hidden = !signed.length;
@@ -1313,6 +1378,7 @@ function jobClick(e) {
   if (b.dataset.j === 'go') openStart(o.id);
   if (b.dataset.j === 'rep') openRep(o.id);
   if (b.dataset.j === 'fields') openFields(o.id);
+  if (b.dataset.j === 'anf') startAbf(o.id, 'anf');
   if (b.dataset.j === 'nf') openNf(o.id, null);
   if (b.dataset.j === 'tracks') openTracks(o.id);
   if (b.dataset.j === 'tank') openTank(o.id);
@@ -1405,13 +1471,14 @@ $('sForm').addEventListener('submit', e => {
   const br = num($('sBreite').value);
   if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
   const j = objs[startJob], mName = mm.list.join(' + '), fld = $('sField').value || null;
+  let anfSt = null; if (live?.abf) { const k = live.abf.kind, jb = live.abf.job, r = endAbf(); if (k === 'anf' && jb === j.id) anfSt = r }
   ensureDay();
-  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null };
+  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null, anfMs: anfSt ? anfSt.ms : undefined };
   live.job = j.id; live.field = fld; live.taet = taet;
   saveMachWidth(mm.list, br || null); me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
-  const anf = !fld && (jobAreas(j).length || j.anfahrt === true);   // Anfahrt wird gestempelt, bis „Arbeit“ gedrückt wird oder die Fläche erreicht ist
+  const anf = !anfSt && !fld && (jobAreas(j).length || j.anfahrt === true);   // Anfahrt wird gestempelt, bis „Arbeit“ gedrückt wird oder die Fläche erreicht ist
   newSeg(anf ? 'fahrt' : 'arbeit'); dayChanged();
-  $('dStart').close();
+  $('dStart').close(); pgGo(0);
   renderObjs();
   const as = fld ? [objs[fld]] : jobAreas(j);
   if (as.length) { follow = false; map.fitBounds(L.latLngBounds(as.flatMap(a => a.c)), { padding: [40, 40] }) }
@@ -1444,7 +1511,7 @@ function openClose(thenEnd) {
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   renderFragen(j, e);
   { const ai = $('cFragen').querySelector('.fq[data-id="anfahrt"] .fval'); if (ai) {   // Anfahrt = gestempelte Fahrt bis zur ersten Arbeit (aus GPS/Zeit vorausgefüllt, änderbar)
-    let an = 0; for (const s of live.segs) { if (s.x !== e.id) continue; if (s.a === 'arbeit') break; if (s.a === 'fahrt') an += (s.e || Date.now()) - s.s }
+    let an = e.anfMs || 0; for (const s of live.segs) { if (s.x !== e.id) continue; if (s.a === 'arbeit') break; if (s.a === 'fahrt') an += (s.e || Date.now()) - s.s }
     const mi = Math.round(an / 60000); if (mi > 0) ai.value = String(mi);
     ai.placeholder = 'z.B. 30'; ai.inputMode = 'numeric';
     const hint = ai.closest('.fq')?.querySelector('.s'); if (hint && mi > 0) hint.textContent += ` · gestempelt: ${mi} Min. (bei Bedarf ändern)` } }
@@ -1827,11 +1894,11 @@ function fuhrenDoc(j) {
   return `<h4>Fuhren</h4><table><thead><tr><th>Fläche</th><th class="n">Fuhren</th><th class="n">Menge</th></tr></thead><tbody>${Object.entries(groups).map(([a, g]) => { const s = fuhrenSum(g);
     return `<tr><td>${esc(a ? objs[a]?.name || 'Fläche' : 'Auftrag allgemein')}</td><td class="n">${s.n}</td><td class="n">${Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => esc(de(b.m, 2) + ' ' + u)).join('<br>') || '–'}</td></tr>` }).join('')}</tbody></table>`;
 }
-function abfDoc(j, d) {
-  const xs = abfOf(j.id); if (!xs.length) return '';
+function abfDoc(j, d, kind) {
+  const xs = abfOf(j.id).filter(x => kind === 'anf' ? x.kind === 'anf' : x.kind !== 'anf'); if (!xs.length) return '';
   const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
   const tm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  return `<h4>Abfahrt / Rückfahrt (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
+  return `<h4>${kind === 'anf' ? 'Anfahrt' : 'Abfahrt / Rückfahrt'} (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
     `<tr><td>${esc(new Date(x.start).toLocaleDateString('de-DE'))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(tm(x.start) + '–' + tm(x.end))}</td><td class="n">${esc(de(+x.h || 0, 2))}</td><td class="n">${esc(de(+x.km || 0, 1))}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Summe Abfahrt</td><td class="n">${esc(de(sh, 2))}</td><td class="n">${esc(de(sk, 1))}</td></tr></tfoot></table>`;
 }
@@ -1913,6 +1980,7 @@ function docHtml(jobId) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${abfDoc(j, d, 'anf')}
   ${abfDoc(j, d)}
   ${fuhrenDoc(j)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
@@ -1967,7 +2035,7 @@ $('dcCsv').addEventListener('click', () => {
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of fuhrenOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', '', '', '', '', '', '', `Fuhre${x.area ? ' ' + (objs[x.area]?.name || 'Fläche') : ''}${x.menge ? ' ' + de(+x.menge, 2) + ' ' + (x.einheit || '') : ''}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
-  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `${x.kind === 'anf' ? 'Anfahrt' : 'Abfahrt'} gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvTxt, 'text/csv');
@@ -2055,22 +2123,23 @@ function extraRow(v = {}) {
 }
 const myEins = d => alive().filter(o => o.type === 'eins' && o.day === d.id && o.byId === me.id).sort((a, b) => a.start - b.start);
 // ---------- Abfahrt / Rückfahrt stempeln (auch nach der Unterschrift; der Bericht selbst bleibt fest) ----------
-function startAbf(jobId) {
-  const j = objs[jobId]; if (!j) return;
-  if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden – dann die Abfahrt stempeln.', true); return }
-  if (live?.abf) { note(`Es läuft schon eine Abfahrt (${live.abf.jobName}). Erst „Ankunft stempeln“.`, true); return }
-  ensureDay(); live.abf = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', start: Date.now() };
-  newSeg('fahrt'); dayChanged(); $('dJobs')?.close?.();
-  note(`Abfahrt gestempelt: ${j.name}. Zeit und GPS-Spur laufen – am Ziel „Ankunft stempeln“ drücken.`);
+function startAbf(jobId, kind) {
+  const j = objs[jobId]; if (!j) return; const anf = kind === 'anf', W = anf ? 'Anfahrt' : 'Abfahrt';
+  if (live?.eins) { note(`Bitte erst den laufenden Einsatz beenden – dann die ${W} stempeln.`, true); return }
+  if (live?.abf) { note(`Es läuft schon eine ${live.abf.kind === 'anf' ? 'Anfahrt' : 'Abfahrt'} (${live.abf.jobName}). Erst „Ankunft stempeln“.`, true); return }
+  ensureDay(); live.abf = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', start: Date.now(), kind: anf ? 'anf' : undefined };
+  newSeg('fahrt'); dayChanged(); $('dJobs')?.close?.(); $('dJob')?.close?.(); pgGo(0);
+  note(anf ? `Anfahrt gestempelt: ${j.name}. Zeit und GPS-Spur laufen – am Ziel „Angekommen – Einsatz starten“ drücken.` : `Abfahrt gestempelt: ${j.name}. Zeit und GPS-Spur laufen – am Ziel „Ankunft stempeln“ drücken.`);
 }
 function endAbf() {
   const a = live?.abf; if (!a) return;
   const now = Date.now(); let ms = 0, km = 0;
   for (const s of live.segs) if (s.ab === a.id && s.a !== 'pause') { ms += (s.e || now) - s.s; km += lenOf(s.pts) / 1000 }
   live.abf = null; const c = cur(); newSeg(c?.a === 'pause' ? 'pause' : (c?.a || 'fahrt'));
-  putObj({ id: a.id, type: 'abf', job: a.job, jobName: a.jobName, kunde: a.kunde, start: a.start, end: now, h: ms2h(ms), km: +km.toFixed(2), day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now });
+  putObj({ id: a.id, type: 'abf', kind: a.kind, job: a.job, jobName: a.jobName, kunde: a.kunde, start: a.start, end: now, h: ms2h(ms), km: +km.toFixed(2), day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now });
   dayChanged(); renderObjs();
-  note(`Ankunft gestempelt: Abfahrt „${a.jobName}“ ${fmtHM(ms)} h, ${de(km, 1)} km. Steht im Auftragsbericht unter „Abfahrt / Rückfahrt“.`);
+  note(`Ankunft gestempelt: ${a.kind === 'anf' ? 'Anfahrt' : 'Abfahrt'} „${a.jobName}“ ${fmtHM(ms)} h, ${de(km, 1)} km. Steht im Auftragsbericht unter „${a.kind === 'anf' ? 'Anfahrt' : 'Abfahrt / Rückfahrt'}“.`);
+  return { ms, km };
 }
 $('abfEnd').addEventListener('click', endAbf);
 function openEnd() {
@@ -2786,8 +2855,8 @@ $('locBtn').addEventListener('click', e => {
   if (pos && Date.now() - pos[2] < 120000) { showLoc([pos[0], pos[1]]); return }
   if (!navigator.geolocation) { note('Standort wird von diesem Gerät nicht unterstützt.', true); return }
   $('locBtn').textContent = '◎ Suche …';
-  navigator.geolocation.getCurrentPosition(p => { $('locBtn').textContent = '◎ Mein Standort'; showLoc([p.coords.latitude, p.coords.longitude]) },
-    err => { $('locBtn').textContent = '◎ Mein Standort'; note(err.code === 1 ? 'Standort-Zugriff ist gesperrt. Bitte in den Browser-Einstellungen erlauben.' : 'Standort konnte nicht ermittelt werden.', true) },
+  navigator.geolocation.getCurrentPosition(p => { $('locBtn').textContent = '◎ Standort'; showLoc([p.coords.latitude, p.coords.longitude]) },
+    err => { $('locBtn').textContent = '◎ Standort'; note(err.code === 1 ? 'Standort-Zugriff ist gesperrt. Bitte in den Browser-Einstellungen erlauben.' : 'Standort konnte nicht ermittelt werden.', true) },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 L.DomEvent.disableClickPropagation($('locBtn'));
