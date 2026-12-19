@@ -49,13 +49,13 @@ main{flex:1;position:relative;min-height:38vh}
 #anfGo,#abfEnd{background:#fff4d6;border:2px solid #d99a00;color:#6b4a00}#anfGo{background:#d99a00;color:#fff}
 .pgrid button[hidden],.job button[hidden]{display:none}
 .pgrid button{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:0 14px;border-left-width:6px}
-#jobFDone{border-left-color:#0d8a4f;background:#0d8a4f;color:#fff;font-weight:700;grid-column:1/-1}#jobFields{border-left-color:#0d8a4f;background:#f1faf5}#jobNf{border-left-color:#d99a00;background:#fffaeb}#jobWidth{border-left-color:#7c8396;background:#f6f7f9}
-#jobTank{border-left-color:#c2410c;background:#fff5ef}#jobRep{border-left-color:#1240e0;background:#f2f5ff}
-#kuBtn{border-left-color:#0e7490;background:#effafc}#listBtn{border-left-color:#7c3aed;background:#f6f2ff}#teamBtn2{border-left-color:#7c8396;background:#f6f7f9}
+#jobFDone{border-left-color:#0d8a4f;background:#0d8a4f;color:#fff;font-weight:700;grid-column:1/-1}#jobFields{border-left-color:#0d8a4f;background:light-dark(#f1faf5,#18333b)}#jobNf{border-left-color:#d99a00;background:light-dark(#fffaeb,#3a3732)}#jobWidth{border-left-color:#7c8396;background:light-dark(#f6f7f9,#1b2238)}
+#jobTank{border-left-color:#c2410c;background:light-dark(#fff5ef,#3a2a32)}#jobRep{border-left-color:#1240e0;background:light-dark(#f2f5ff,#182554)}
+#kuBtn{border-left-color:#0e7490;background:light-dark(#effafc,#18354d)}#listBtn{border-left-color:#7c3aed;background:light-dark(#f6f2ff,#221e54)}#teamBtn2{border-left-color:#7c8396;background:light-dark(#f6f7f9,#1b2238)}
 #jobPick{border-left-width:1px;justify-content:center}
 #jList button[data-j=anf],#jList button[data-j=abf],#jSigned button[data-j=abf]{background:#fff4d6;border:2px solid #d99a00;color:#6b4a00}
 #jList button[data-j=tank],#jSigned button[data-j=tank],#jDone button[data-j=tank]{background:#fff5ef;border-color:#c2410c;color:#9a3412}
-#jList button[data-j=nf]{background:#fffaeb;border-color:#d99a00}#jList button[data-j=fields]{background:#f1faf5;border-color:#0d8a4f}
+#jList button[data-j=nf]{background:light-dark(#fffaeb,#3a3732);border-color:#d99a00}#jList button[data-j=fields]{background:light-dark(#f1faf5,#18333b);border-color:#0d8a4f}
 .gpsrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 16px 14px;font-size:14px}
 .ctl .tool{grid-column:span 4}.ctl .tool2{grid-column:span 6}
 .pkl{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}.pkl li{display:flex;align-items:center;gap:8px;background:var(--zone);border-radius:10px;padding:2px 4px 2px 12px;font-weight:600;font-size:15px}.pkl li span{flex:1;overflow-wrap:anywhere}.pkl button{min-height:40px;min-width:44px;border:0;background:transparent;font-size:18px;color:var(--muted)}
@@ -225,8 +225,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 #gps.grob{background:#fde68a;color:#7c2d12}
 #nxList label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #d7dbe6;border-radius:10px;margin:0 0 6px;font-weight:600}#nxList label small{font-weight:400;color:#555;display:block}#nxList input{width:auto;margin:0}
 @keyframes nxb{0%,100%{stroke-opacity:1;fill-opacity:.4}50%{stroke-opacity:.25;fill-opacity:.08}}.nxBlink{animation:nxb 1.1s ease-in-out infinite}.leaflet-tooltip.nxTip{background:#e11d48;color:#fff;border:0;font-weight:700;font-size:14px;padding:5px 10px;box-shadow:0 2px 8px #0004}.leaflet-tooltip.nxTip:before{display:none}
-.klinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.klink{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #c9cfe0;background:#fff;color:#1240e0}.klink.knav{background:#1240e0;color:#fff;border-color:#1240e0}.klink.ktel{background:#e3f5ec;color:#0d6b3d;border-color:#9fd8b8}table.kcard{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.kcard th{text-align:left;color:#555;font-weight:500;padding:3px 8px 3px 0;width:120px;vertical-align:top}table.kcard td{padding:3px 0}
-#cAbwW{border:2px solid #f59e0b;background:#fff7e6}#cAbwW.err{border-color:#dc2626}
+.klinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.klink{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #c9cfe0;background:#fff;color:#1240e0}.klink.knav{background:#1240e0;color:#fff;border-color:#1240e0}.klink.ktel{background:#e3f5ec;color:#0d6b3d;border-color:#9fd8b8}table.kcard{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.kcard th{text-align:left;color:var(--muted);font-weight:500;padding:3px 8px 3px 0;width:120px;vertical-align:top}table.kcard td{padding:3px 0}
+#cAbwW{border:2px solid #f59e0b;background:light-dark(#fff7e6,#3a3532)}#cAbwW.err{border-color:#dc2626}
 </style>
 </head>
 <body>
@@ -890,7 +890,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 24';
+const APP_VER = '19.12.2026 / 25';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
