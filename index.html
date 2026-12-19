@@ -33,7 +33,10 @@ main{flex:1;position:relative;min-height:38vh}
 .stats span{font-size:13px;color:var(--muted)}
 .ctl{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--zone)}
 .ctl .act{grid-column:span 3}
-.ctl .tool{grid-column:span 4}
+.ctl .tool{grid-column:span 4}.ctl .tool2{grid-column:span 6}
+.pkl{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}.pkl li{display:flex;align-items:center;gap:8px;background:var(--zone);border-radius:10px;padding:2px 4px 2px 12px;font-weight:600;font-size:15px}.pkl li span{flex:1;overflow-wrap:anywhere}.pkl button{min-height:40px;min-width:44px;border:0;background:transparent;font-size:18px;color:var(--muted)}
+.pks{margin-bottom:6px}.tpx{display:flex;gap:6px;margin-bottom:8px}.tpx input{flex:1;margin:0}.tpx[hidden]{display:none}
+#jAreasW,#jTaet,#jTeam{margin-bottom:12px}
 button{font:600 16px Inter,system-ui,sans-serif;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
@@ -139,7 +142,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 #trChip span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #trChip button{min-height:40px;font-size:13px;padding:0 10px}
 .chk{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;max-height:240px;overflow:auto}
-.tp{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tp{display:block;margin-bottom:14px}
 .tp button{min-height:44px;font-size:14px;font-weight:600}
 .tp button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
 .tp button.on::before{content:"✓ "}
@@ -224,10 +227,22 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <button class="act" data-act="arbeit">Arbeit</button>
   <button class="act" data-act="pause">Pause</button>
   <button class="act" id="end" disabled>Feierabend</button>
-  <button class="tool" id="addPt">+ Punkt</button>
-  <button class="tool" id="addArea">+ Fläche</button>
-  <button class="tool" id="listBtn">Liste</button>
+  <button class="tool2" id="kuBtn">Kunden &amp; Flächen</button>
+  <button class="tool2" id="listBtn">Liste</button>
 </nav>
+
+<dialog id="dKu">
+  <div class="dh"><h2>Kunden &amp; Flächen</h2><button id="kuClose">Schließen</button></div>
+  <div class="db">
+    <label>Kunde</label>
+    <select class="kSel" data-for="kuK" aria-label="Kunde wählen"></select>
+    <input id="kuK" maxlength="80" list="kundenList" autocomplete="off" placeholder="Name des Kunden" hidden>
+    <div class="btns" style="margin-bottom:6px"><button type="button" class="pri grow" id="addArea">+ Fläche anlegen</button><button type="button" class="grow" id="addPt">+ Punkt setzen</button></div>
+    <p class="info err-t" id="kuHint"></p>
+    <div class="seg" id="kuShow"><button type="button" data-v="k" class="on">Nur Flächen dieses Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
+    <ul class="l" id="kuList"></ul>
+  </div>
+</dialog>
 
 <dialog id="dEdit">
   <div class="dh"><h2 id="eTitle">Punkt</h2></div>
@@ -285,10 +300,11 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <input id="jName" maxlength="80" placeholder="z.B. Winterdienst, Silieren 1. Schnitt" autocomplete="off">
       <div class="two"><div><label for="jDate">Startdatum</label><input id="jDate" type="date"></div><div><label for="jDateEnd">Geplantes Ende (optional)</label><input id="jDateEnd" type="date"></div></div>
       <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
-      <div id="jTeam" class="chk"></div>
-      <label>Flächen (in der gewünschten Reihenfolge antippen)</label>
-      <div id="jAreas" class="chk"></div>
-      <label>Dienstleistungen – antippen zum Auswählen, der Fahrer wählt beim Start eine davon aus</label>
+      <div id="jTeam"></div>
+      <label>Flächen (in der Arbeitsreihenfolge aus der Liste wählen)</label>
+      <div class="seg" id="jAShow"><button type="button" data-v="k" class="on">Nur Flächen des Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
+      <div id="jAreasW"></div>
+      <label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
       <div id="jTaet" class="tp"></div>
       <label>Maschinen (Maschine 1 ist Pflicht)</label>
       <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
@@ -740,7 +756,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 4';
+const APP_VER = '19.12.2026 / 5';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -815,7 +831,7 @@ function openEdit(o, isNew) {
   $('eNote').value = o.note || '';
   $('eKindW').hidden = o.type !== 'area';
   $('eKind').innerHTML = KINDS.map(k => `<option>${k}</option>`).join(''); $('eKind').value = o.kind || 'Acker';
-  $('eKunde').value = o.kunde || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = ''; fillKunden();
+  $('eKunde').value = o.kunde || (isNew && newKunde) || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = ''; fillKunden();
   $('eDel').hidden = isNew;
   $('dEdit').showModal();
   setTimeout(() => $('eName').focus(), 50);
@@ -823,7 +839,7 @@ function openEdit(o, isNew) {
 $('eForm').addEventListener('submit', e => {
   e.preventDefault(); if (!editing) return;
   if (editing.o.type === 'area' && !$('eKunde').value.trim()) { kMissing('eKunde'); return }
-  putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), ...(editing.o.type === 'area' ? { kind: $('eKind').value, kunde: $('eKunde').value.trim() } : {}), by: me.name || 'Ich', byId: me.id, t: Date.now() });
+  putObj({ ...editing.o, name: $('eName').value.trim(), note: $('eNote').value.trim(), ...(editing.o.type === 'area' ? { kind: $('eKind').value, kunde: $('eKunde').value.trim() } : editing.isNew && newKunde ? { kunde: newKunde } : {}), by: me.name || 'Ich', byId: me.id, t: Date.now() });
   $('dEdit').close(); editing = null; map.closePopup();
 });
 $('eCancel').addEventListener('click', () => { $('dEdit').close(); editing = null });
@@ -985,8 +1001,29 @@ $('fsForm').addEventListener('submit', e => {
   if (bChanged && cur()?.a === 'arbeit' && cur().f === fsField) newSeg('arbeit');
   $('dFStart').close(); startField(fsField, t);
 });
-$('addPt').addEventListener('click', () => { endMode(); mode = 'point'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
-$('addArea').addEventListener('click', () => { endMode(); mode = 'area'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
+$('addPt').addEventListener('click', () => { if (!kuReady()) return; endMode(); mode = 'point'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
+$('addArea').addEventListener('click', () => { if (!kuReady()) return; endMode(); mode = 'area'; map.getContainer().style.cursor = 'crosshair'; drawBar() });
+// ---------- Kunden & Flächen: Flächen und Punkte werden immer bei einem Kunden angelegt ----------
+let newKunde = '', kuShow = 'k';
+function kuReady() {
+  const k = $('kuK').value.trim();
+  if (!k) { kMissing('kuK'); $('kuHint').textContent = 'Bitte zuerst den Kunden wählen – die Fläche wird bei ihm angelegt.'; return false }
+  newKunde = k; $('dKu').close(); note(`Neue Fläche/Punkt für „${k}“: auf der Karte setzen.`); return true;
+}
+function renderKu() {
+  const k = $('kuK').value.trim().toLowerCase(); $('kuHint').textContent = '';
+  $('kuShow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === kuShow));
+  const xs = marks().filter(o => (o.type === 'area' || o.type === 'point') && (kuShow === 'all' || (k && (o.kunde || '').toLowerCase() === k)))
+    .sort((a, b) => (a.kunde || '').localeCompare(b.kunde || '', 'de') || (a.type === 'area' ? 0 : 1) - (b.type === 'area' ? 0 : 1) || (a.name || '').localeCompare(b.name || '', 'de'));
+  $('kuList').innerHTML = xs.length ? xs.map(o => `<li><span class="t">${o.type === 'area' ? '▱' : '•'} ${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span><span class="s">${esc([o.type === 'area' ? (o.kind || '') + ' ' + fmtArea(areaOf(o.c)) : 'Punkt', kuShow === 'all' ? o.kunde || 'ohne Kunde' : ''].filter(Boolean).join(' · '))}</span>
+    <span class="a"><button type="button" data-ku="show" data-id="${esc(o.id)}">Zeigen</button></span></li>`).join('')
+    : `<li class="empty">${k || kuShow === 'all' ? 'Noch keine Flächen' + (kuShow === 'all' ? '' : ' bei diesem Kunden') + '.' : 'Kunde wählen, um seine Flächen zu sehen.'}</li>`;
+}
+$('kuBtn').addEventListener('click', () => { $('kuK').value = $('kuK').value || newKunde || live?.eins?.kunde || ''; fillKunden(); renderKu(); $('dKu').showModal() });
+$('kuClose').addEventListener('click', () => $('dKu').close());
+$('kuK').addEventListener('input', renderKu);
+$('kuShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { kuShow = b.dataset.v; renderKu() } });
+$('kuList').addEventListener('click', e => { const b = e.target.closest('button[data-ku]'); const o = b && objs[b.dataset.id]; if (!o) return; $('dKu').close(); follow = false; o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) });
 function newPoint(ll) { endMode(); openEdit({ id: rid(12), type: 'point', c: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: '', note: '' }, true) }
 map.on('click', e => {
   if (mode === 'point') newPoint([e.latlng.lat, e.latlng.lng]);
@@ -1092,18 +1129,25 @@ const machines = () => alive().filter(o => o.type === 'machine').sort((a, b) => 
 const dienste = () => alive().filter(o => o.type === 'dienst' && o.name).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 const dienstByName = n => dienste().find(d => d.name.toLowerCase() === String(n || '').trim().toLowerCase());
 function ensureDienste(names) { names.forEach((n, i) => { if (!dienstByName(n)) putObj({ id: rid(12), type: 'dienst', name: n, fragen: [], by: me.name || 'Ich', byId: me.id, t: Date.now() - 10 + i }) }) }
-function taetPick(box, sel) {
-  sel = sel.slice();
+// Auswahl als Aufklappliste: gewählte Einträge stehen darüber (mit ✕ zum Entfernen)
+function pickBox(box, o) {
   const draw = () => {
-    const names = [...new Set([...dienste().map(d => d.name), ...sel])];
-    box.innerHTML = (names.length ? names.map(n => { const i = sel.indexOf(n); return `<button type="button" data-v="${esc(n)}" class="${i >= 0 ? 'on' : ''}">${esc(n)}${i >= 0 && sel.length > 1 ? ' (' + (i + 1) + ')' : ''}</button>` }).join('') : '<span class="info">Noch keine Dienstleistungen angelegt (Büro → Dienstleistungen).</span>')
-      + `<div class="tpx"><input maxlength="60" placeholder="Andere Dienstleistung" autocomplete="off" aria-label="Neue Dienstleistung"><button type="button" data-add="1">+ Dazu</button></div>`;
+    const all = o.opts(), lab = v => (all.find(x => x[0] === v) || [v, o.label ? o.label(v) : v])[1], rest = all.filter(x => !o.sel.includes(x[0]));
+    box.innerHTML = `${o.sel.length ? `<ul class="pkl">${o.sel.map((v, i) => `<li><span>${o.num ? i + 1 + '. ' : ''}${esc(lab(v))}</span><button type="button" data-rm="${i}" aria-label="Entfernen">✕</button></li>`).join('')}</ul>` : ''}
+      <select class="pks" aria-label="${esc(o.ph)}"><option value="">${esc(rest.length || o.other ? o.ph : o.empty || 'Keine weiteren vorhanden')}</option>${rest.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}${o.other ? `<option value="__x">${esc(o.other)} …</option>` : ''}</select>
+      ${o.other ? `<div class="tpx" hidden><input maxlength="60" placeholder="${esc(o.other)}" autocomplete="off" aria-label="${esc(o.other)}"><button type="button" data-add="1">+ Dazu</button></div>` : ''}`;
   };
-  const addNew = () => { const i = box.querySelector('.tpx input'), n = i.value.replace(/[,;]/g, ' ').trim(); if (!n) { i.focus(); return } const name = dienstByName(n)?.name || n; if (!sel.includes(name)) sel.push(name); draw() };
-  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.add) return addNew(); const v = b.dataset.v, i = sel.indexOf(v); if (i >= 0) sel.splice(i, 1); else sel.push(v); draw() };
+  const addNew = () => { const i = box.querySelector('.tpx input'), n = i.value.replace(/[,;]/g, ' ').trim(); if (!n) { i.focus(); return } const v = o.norm ? o.norm(n) : n; if (!o.sel.includes(v)) o.sel.push(v); draw(); o.onChange?.() };
+  box.onchange = e => { if (!e.target.matches('.pks')) return; const v = e.target.value;
+    if (v === '__x') { box.querySelector('.tpx').hidden = false; box.querySelector('.tpx input').focus(); e.target.value = ''; return }
+    if (v && !o.sel.includes(v)) { o.sel.push(v); draw(); o.onChange?.() } };
+  box.onclick = e => { const r = e.target.closest('[data-rm]'); if (r) { o.sel.splice(+r.dataset.rm, 1); draw(); o.onChange?.(); return } if (e.target.closest('[data-add]')) addNew() };
   box.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('.tpx input')) { e.preventDefault(); addNew() } };
   draw();
-  return { get: () => { const n = box.querySelector('.tpx input')?.value.replace(/[,;]/g, ' ').trim(); if (n && !sel.some(x => x.toLowerCase() === n.toLowerCase())) sel.push(dienstByName(n)?.name || n); return sel.slice() } };
+  return { draw, get: () => { const n = box.querySelector('.tpx:not([hidden]) input')?.value.replace(/[,;]/g, ' ').trim(); if (n) { const v = o.norm ? o.norm(n) : n; if (!o.sel.includes(v)) o.sel.push(v) } return o.sel.slice() } };
+}
+function taetPick(box, sel) {
+  return pickBox(box, { sel: sel.slice(), opts: () => [...new Set([...dienste().map(d => d.name)])].map(n => [n, n]), ph: '+ Dienstleistung wählen', other: 'Andere Dienstleistung', norm: n => dienstByName(n)?.name || n });
 }
 let jTp = null;
 const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId).sort((a, b) => a.start - b.start);
@@ -1212,19 +1256,20 @@ function knownWorkers() {   // id -> Name (ohne Büro)
   return w;
 }
 function renderJTeam() {
-  const w = knownWorkers();
-  $('jTeam').innerHTML = Object.entries(w).sort((a, b) => a[1].localeCompare(b[1], 'de')).map(([id, n]) => `<button type="button" data-w="${esc(id)}" class="${jTeam.has(id) ? 'on' : ''}"><span class="sw" style="background:${colorOf(id)}"></span>${esc(n)}</button>`).join('');
+  const w = knownWorkers(), sel = [...jTeam];
+  pickBox($('jTeam'), { sel, opts: () => Object.entries(w).sort((a, b) => a[1].localeCompare(b[1], 'de')), label: id => w[id] || '?', ph: '+ Mitarbeiter hinzufügen', empty: 'Keine weiteren Mitarbeiter im Team', onChange: () => { jTeam = new Set(sel) } });
 }
-$('jTeam').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; const id = b.dataset.w; jTeam.has(id) ? jTeam.delete(id) : jTeam.add(id); renderJTeam() });
 $('jKunde').addEventListener('input', renderJAreas);
-let jSel = [];
+let jSel = [], jAShow = 'k';
 function renderJAreas() {
-  const k = $('jKunde').value.trim().toLowerCase(), rank = o => (o.kunde || '').toLowerCase() === k && k ? 0 : !o.kunde ? 1 : 2;
-  const as = marks().filter(o => o.type === 'area').sort((a, b) => (jSel.includes(b.id) - jSel.includes(a.id)) || rank(a) - rank(b));
-  $('jAreas').innerHTML = as.length ? as.map(o => { const i = jSel.indexOf(o.id); return `<button type="button" data-id="${esc(o.id)}" class="${i >= 0 ? 'on' : ''}">${i >= 0 ? i + 1 + '. ' : ''}${esc(o.name || 'Fläche')} · ${esc(o.kind || '')} ${esc(fmtArea(areaOf(o.c)))}${o.kunde ? ' · ' + esc(o.kunde) : ' · ohne Kunde'}</button>` }).join('')
-    : '<p class="info">Noch keine Flächen angelegt.</p>';
+  const k = $('jKunde').value.trim().toLowerCase();
+  $('jAShow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === jAShow));
+  const lab = o => `${o.name || 'Fläche'} · ${o.kind || ''} ${fmtArea(areaOf(o.c))}${jAShow === 'all' ? ' · ' + (o.kunde || 'ohne Kunde') : ''}`;
+  const as = marks().filter(o => o.type === 'area' && (jAShow === 'all' || !k || (o.kunde || '').toLowerCase() === k)).sort((a, b) => (a.kunde || '').localeCompare(b.kunde || '', 'de') || (a.name || '').localeCompare(b.name || '', 'de'));
+  pickBox($('jAreasW'), { sel: jSel, num: true, opts: () => as.map(o => [o.id, lab(o)]), label: id => objs[id] ? lab(objs[id]) : 'Fläche', ph: '+ Fläche hinzufügen (Reihenfolge = Arbeitsfolge)',
+    empty: k && jAShow === 'k' ? 'Dieser Kunde hat noch keine Flächen (Kunden & Flächen → + Fläche anlegen)' : 'Noch keine Flächen angelegt' });
 }
-$('jAreas').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; const i = jSel.indexOf(b.dataset.id); i >= 0 ? jSel.splice(i, 1) : jSel.push(b.dataset.id); renderJAreas() });
+$('jAShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { jAShow = b.dataset.v; renderJAreas() } });
 $('jobBtn').addEventListener('click', () => { renderJobList(); $('dJob').showModal() });
 $('jClose').addEventListener('click', () => $('dJob').close());
 $('jList').addEventListener('click', jobClick); $('jDone').addEventListener('click', jobClick); $('jSigned').addEventListener('click', jobClick);
