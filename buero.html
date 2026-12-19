@@ -253,7 +253,7 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Auftrag</th><th>Maschine</th><th>Zeit</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead><tbody id="einsRows"></tbody><tfoot id="einsFoot"></tfoot></table></div>
     </div>
     <div class="pane" id="p-mach" hidden>
-      <div class="bar"><button class="pri" id="machAdd">+ Neue Maschine</button><span class="muted">Name, Arbeitsbreite und Abfragepunkte (z.B. Streumittel, Siliermittel)</span></div>
+      <div class="bar"><button class="pri" id="machAdd">+ Neue Maschine</button><button id="mlAll">Maschinenbuch aller Maschinen (CSV)</button><span class="muted">„Einsätze“ zeigt je Maschine jeden Einsatz mit Zählerstand Start/Ende, Stunden, Auftrag und Datum.</span></div>
       <table><thead><tr><th>Maschine</th><th class="n">Einsätze</th><th class="n">Masch.-Std. gesamt</th><th class="n">Diesel l</th><th>Arbeitsbreite m</th><th></th></tr></thead><tbody id="machRows"></tbody></table>
     </div>
     <div class="pane" id="p-dienst" hidden>
@@ -331,6 +331,15 @@ body.mapBig #drawBtns button{min-height:44px}
     <p class="muted" id="daErr" style="color:var(--red)"></p>
     <div class="bar"><button type="submit" class="pri">Speichern</button><button type="button" id="daShape">Kontur bearbeiten</button><button type="button" id="daDel" class="danger">Löschen</button></div>
   </form>
+</dialog>
+
+<dialog id="dMachLog">
+  <div class="dh"><h2 id="mlTitle">Maschinenbuch</h2><button id="mlClose">Schließen</button></div>
+  <div class="db">
+    <div class="bar"><label>Von<input type="date" id="mlFrom"></label><label>Bis<input type="date" id="mlTo"></label><button class="pri" id="mlCsv">Als CSV exportieren (Excel)</button></div>
+    <p class="muted" id="mlSum"></p>
+    <div class="scroll"><table><thead><tr><th>Datum</th><th>Auftrag / Kunde</th><th>Fahrer</th><th class="n">Zähler Start</th><th class="n">Zähler Ende</th><th class="n">Stunden</th></tr></thead><tbody id="mlRows"></tbody></table></div>
+  </div>
 </dialog>
 
 <dialog id="dMachQ">
@@ -1320,14 +1329,41 @@ $('dienstRows').addEventListener('click', e => {
 });
 
 // ---------- Maschinen ----------
+// Maschinenbuch: jeder Einsatz einer Maschine mit Zählerstand Start/Ende, Stunden, Auftrag, Datum, Fahrer
+const machsOfE = e => e.machines?.length ? e.machines : String(e.machine || '').split(' + ').map(x => x.trim()).filter(Boolean);
+function machLog(name) {
+  return allEins().filter(e => machsOfE(e).includes(name)).sort((a, b) => b.start - a.start).map(e => {
+    const first = machsOfE(e)[0] === name, s = e.bh?.[name] ?? (first ? e.bhS : null), en = e.bhEndM?.[name] ?? (first && !e.bh ? e.bhE : null);
+    const h = e.mhM?.[name] ?? (s != null && en != null ? +(en - s).toFixed(2) : e.mh ?? null);
+    return { e, start: e.start, end: e.end, s, en, h, zaehler: s != null && en != null, job: e.jobName || objs[e.job]?.name || '', kunde: e.kunde || objs[e.job]?.kunde || '', by: e.by || '', taet: e.taet || '', mit: machsOfE(e).filter(x => x !== name).join(', ') };
+  });
+}
+const mlRows = (name, xs) => xs.map(r => [name, new Date(r.start).toLocaleDateString('de-DE'), hm(r.start), r.end ? hm(r.end) : '', r.s != null ? de(r.s, 1) : '', r.en != null ? de(r.en, 1) : '', r.h != null ? de(r.h, 2) : '', r.zaehler ? 'Zähler' : 'ohne Zähler (Einsatz-Std.)', r.job, r.kunde, r.taet, r.by, r.mit]);
+const ML_HEAD = ['Maschine', 'Datum', 'Beginn', 'Ende', 'Zähler Start', 'Zähler Ende', 'Stunden', 'Quelle', 'Auftrag', 'Kunde', 'Tätigkeit', 'Fahrer', 'Zusammen mit'];
+let mlName = '';
+function renderMl() {
+  const f = $('mlFrom').value, t = $('mlTo').value, xs = machLog(mlName).filter(r => { const d = new Date(r.start).toLocaleDateString('sv'); return (!f || d >= f) && (!t || d <= t) });
+  $('mlRows').innerHTML = xs.length ? xs.map(r => `<tr><td>${esc(new Date(r.start).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(hm(r.start) + '–' + (r.end ? hm(r.end) : ''))}</span></td><td>${esc(r.job)}<br><span class="muted">${esc(r.kunde)}</span></td><td>${esc(r.by)}</td><td class="n">${r.s != null ? esc(de(r.s, 1)) : '–'}</td><td class="n">${r.en != null ? esc(de(r.en, 1)) : '–'}</td><td class="n"><b>${r.h != null ? esc(de(r.h, 2)) : '–'}</b>${r.zaehler ? '' : '<br><span class="muted">ohne Zähler</span>'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">Keine Einsätze im Zeitraum.</td></tr>';
+  $('mlSum').textContent = `${xs.length} Einsätze · ${de(xs.reduce((s, r) => s + (+r.h || 0), 0), 2)} Std.`;
+  return xs;
+}
+function openMl(m) { mlName = m.name; $('mlTitle').textContent = 'Maschinenbuch: ' + m.name; renderMl(); $('dMachLog').showModal() }
+
 function renderMach() {
   const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name)), es = allEins();
-  $('machRows').innerHTML = ms.length ? ms.map(m => { const x = es.filter(e => (e.machines || [e.machine]).includes(m.name));
-    return `<tr><td><b>${esc(m.name)}</b></td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, e) => s + (e.mh || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
+  $('machRows').innerHTML = ms.length ? ms.map(m => { const x = machLog(m.name);
+    return `<tr><td><b>${esc(m.name)}</b>${m.bhLast != null ? `<br><span class="muted">Zähler zuletzt ${esc(de(m.bhLast, 1))}</span>` : ''}</td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, r) => s + (+r.h || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
-    <td><button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
+    <td><button data-m="log" data-id="${esc(m.id)}">Einsätze</button> <button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
 }
+$('mlClose').addEventListener('click', () => $('dMachLog').close());
+['mlFrom', 'mlTo'].forEach(id => $(id).addEventListener('change', renderMl));
+$('mlCsv').addEventListener('click', () => { const xs = renderMl(); download(`maschinenbuch-${mlName.replace(/[^\w-]+/g, '_')}.csv`, csvOf([ML_HEAD, ...mlRows(mlName, xs)]), 'text/csv') });
+$('mlAll').addEventListener('click', () => { const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name));
+  const names = [...new Set([...ms.map(m => m.name), ...allEins().flatMap(machsOfE)])];
+  download(`maschinenbuch-alle-${new Date().toLocaleDateString('sv')}.csv`, csvOf([ML_HEAD, ...names.flatMap(n => mlRows(n, machLog(n)))]), 'text/csv') });
 let mqM = null, mqFr = [];
 function openMach(m) {
   mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
@@ -1354,6 +1390,7 @@ $('mqSave').addEventListener('click', () => {
 });
 $('machRows').addEventListener('click', e => {
   const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (m) openMach(m); return }
+  const lb = e.target.closest('button[data-m=log]'); if (lb) { const m = objs[lb.dataset.id]; if (m) openMl(m); return }
   const b = e.target.closest('button[data-m]'); const m = b && objs[b.dataset.id]; if (!m) return;
   if (b.dataset.m === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } putObj({ id: m.id, type: 'machine', deleted: true, by: me.name, byId: me.id, t: Date.now() }) }
   if (b.dataset.m === 'ren') {
