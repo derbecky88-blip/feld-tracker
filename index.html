@@ -833,7 +833,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 14';
+const APP_VER = '19.12.2026 / 15';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1045,9 +1045,10 @@ function geoCheck(p) {
     } else if (!inside && live.field) {
       ask('leave', `Du hast die Fläche „${objs[live.field]?.name || 'Fläche'}“ verlassen. Auf Fahrt umschalten?`, [['pLeave', 'Auf Fahrt', 'pri'], ['pNo', 'Weiter arbeiten']], {});
     }
-  } else if (inside) {
-    const job = alive().find(o => o.type === 'job' && !o.done && jobAreas(o).some(a => a.id === inside) && !o.fieldsDone?.[inside]);
-    if (job) ask('job', `Du bist auf „${objs[inside].name || 'Fläche'}“ vom Auftrag „${job.name}“${job.kunde ? ' (' + job.kunde + ')' : ''}. Einsatz starten?`, [['pJob', 'Einsatz starten', 'pri'], ['pNo', 'Nein']], { job: job.id, id: inside });
+  } else if (inside && live?.abf?.kind === 'anf') {
+    // Ohne laufenden Einsatz nur fragen, wenn die Anfahrt zu genau diesem Auftrag läuft und die Fläche zu ihm gehört
+    const job = objs[live.abf.job];
+    if (job && !job.done && !job.deleted && jobAreas(job).some(a => a.id === inside) && !job.fieldsDone?.[inside]) ask('job', `Du bist angekommen: „${objs[inside].name || 'Fläche'}“ vom Auftrag „${job.name}“${job.kunde ? ' (' + job.kunde + ')' : ''}. Einsatz starten?`, [['pJob', 'Einsatz starten', 'pri'], ['pNo', 'Nein']], { job: job.id, id: inside });
   }
 }
 function maybeUnknown(inside) {
