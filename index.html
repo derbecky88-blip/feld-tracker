@@ -49,7 +49,7 @@ main{flex:1;position:relative;min-height:38vh}
 #anfGo,#abfEnd{background:#fff4d6;border:2px solid #d99a00;color:#6b4a00}#anfGo{background:#d99a00;color:#fff}
 .pgrid button[hidden],.job button[hidden]{display:none}
 .pgrid button{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:0 14px;border-left-width:6px}
-#jobFields{border-left-color:#0d8a4f;background:#f1faf5}#jobNf{border-left-color:#d99a00;background:#fffaeb}#jobWidth{border-left-color:#7c8396;background:#f6f7f9}
+#jobFDone{border-left-color:#0d8a4f;background:#0d8a4f;color:#fff;font-weight:700;grid-column:1/-1}#jobFields{border-left-color:#0d8a4f;background:#f1faf5}#jobNf{border-left-color:#d99a00;background:#fffaeb}#jobWidth{border-left-color:#7c8396;background:#f6f7f9}
 #jobTank{border-left-color:#c2410c;background:#fff5ef}#jobRep{border-left-color:#1240e0;background:#f2f5ff}
 #kuBtn{border-left-color:#0e7490;background:#effafc}#listBtn{border-left-color:#7c3aed;background:#f6f2ff}#teamBtn2{border-left-color:#7c8396;background:#f6f7f9}
 #jobPick{border-left-width:1px;justify-content:center}
@@ -262,6 +262,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <div class="pg" id="pg1">
       <p class="pinfo" id="pJobInfo"></p>
       <div class="pgrid" id="pJobBtns">
+        <button id="jobFDone" hidden>✓ Fläche fertig – alle informieren</button>
         <button id="jobFields" hidden>▱ Flächen</button>
         <button id="jobNf" hidden>📝 Notizen &amp; Fuhren</button>
         <button id="jobWidth" hidden>Arbeitsbreite</button>
@@ -855,7 +856,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 17';
+const APP_VER = '19.12.2026 / 18';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1154,6 +1155,8 @@ $('barBtns').addEventListener('click', e => {
   if (a === 'pLeave') { clearPrompt(); switchAct('fahrt') }
   if (a === 'pJob') { clearPrompt(); openStart(pr.job, pr.id) }
   if (a === 'pDetect') { clearPrompt(); detectField(pos) }
+  if (a === 'pNextNav' && pr?.id && objs[pr.id]) { window.open(navUrl(objs[pr.id]), '_blank', 'noopener'); clearPrompt() }
+  if (a === 'pNextStart' && pr?.id) { clearPrompt(); openFieldStart(pr.id) }
 });
 
 // ---------- Arbeitstag & Zeiterfassung ----------
@@ -1317,7 +1320,7 @@ function renderJob(force) {
   $('gpsTg').hidden = !!j || !!live?.abf; $('abfEnd').hidden = !live?.abf || !!j; $('abfEnd').textContent = anf ? 'Nur Ankunft stempeln' : 'Ankunft stempeln'; $('anfGo').hidden = !anf || !!j;
   $('end').hidden = !!e || !!live?.abf; $('jobTank').hidden = $('jobRep').hidden = !j; $('jobPick').hidden = !!j || !!live?.abf;
   $('pJobInfo').innerHTML = j ? `<b>${esc(j.name)}</b>${esc([j.kunde, areaTxt(j)].filter(Boolean).join(' · '))}` : live?.abf ? `<b>${anf ? 'Anfahrt' : 'Abfahrt'} läuft</b>${esc(live.abf.jobName)}` : '<b>Kein Auftrag aktiv</b>Wähle einen Auftrag, dann erscheinen hier Flächen, Notizen &amp; Fuhren, Tanken und Bericht.'; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
-  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `↔ Breite ${deN(e.breite, 2)} m` : '↔ Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length; $('jobNf').hidden = !j;
+  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `↔ Breite ${deN(e.breite, 2)} m` : '↔ Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length; $('jobFDone').hidden = !j || !isLeader() || !live?.field || !jobAreas(j).some(a => a.id === live.field) || !!j.fieldsDone?.[live.field]; if (!$('jobFDone').hidden) $('jobFDone').textContent = `✓ „${objs[live.field]?.name || 'Fläche'}“ fertig – alle informieren`; $('jobNf').hidden = !j;
   $('jobNames').innerHTML = alive().filter(o => o.type === 'job').map(o => `<option value="${esc(o.name)}">`).join('');
 }
 $('anfGo').addEventListener('click', () => { if (live?.abf?.kind === 'anf') openStart(live.abf.job) });
@@ -1664,7 +1667,7 @@ $('cForm').addEventListener('submit', ev => {
   live.job = null; live.field = null; live.taet = null; const done = live.eins; live.eins = null;
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
-  if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
+  if (ej) { const fd = { ...(ej.fieldsDone || {}) }, fb = { ...(ej.fieldsDoneBy || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { const v = r.querySelector('.bdone').checked; if (v && !fd[r.dataset.id]) fb[r.dataset.id] = { by: me.name || 'Ich', byId: me.id, t: now }; fd[r.dataset.id] = v }); putObj({ ...ej, fieldsDone: fd, fieldsDoneBy: fb, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
   const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: Object.keys(mhM).length ? mhM : undefined, mhSrc: Object.keys(mhSrc).length ? mhSrc : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
@@ -1693,6 +1696,43 @@ function renderFields() {
   const ids = as.map(a => a.id);
   $('fAdd').innerHTML = '<option value="">– Fläche wählen –</option>' + marks().filter(o => o.type === 'area' && !ids.includes(o.id)).map(o => `<option value="${esc(o.id)}">${esc(o.name || 'Fläche')} (${esc(fmtArea(areaOf(o.c)))})</option>`).join('');
 }
+// ---------- Fläche abgeschlossen: alle im Auftrag bekommen eine Meldung mit der nächsten Fläche der Route ----------
+function nextField(j, doneId) {
+  const as = jobAreas(j), i = as.findIndex(a => a.id === doneId);
+  for (let k = 1; k <= as.length; k++) { const a = as[(i + k) % as.length]; if (a.id !== doneId && !j.fieldsDone?.[a.id]) return a }
+  return null;
+}
+function fieldDone(jobId, areaId) {
+  const j = objs[jobId]; if (!j || !objs[areaId]) return; const now = Date.now();
+  putObj({ ...j, fieldsDone: { ...(j.fieldsDone || {}), [areaId]: true }, fieldsDoneBy: { ...(j.fieldsDoneBy || {}), [areaId]: { by: me.name || 'Ich', byId: me.id, t: now } }, by: me.name || 'Ich', byId: me.id, t: now });
+  seenF[jobId + '/' + areaId] = now; save('gpstrack.seenf', seenF);
+  renderObjs(); renderJob(true);
+  fieldDoneAsk(objs[jobId], areaId, null);
+}
+function fieldDoneAsk(j, areaId, who) {
+  const as = jobAreas(j), nx = nextField(j, areaId), a = objs[areaId], n = nx ? as.findIndex(x => x.id === nx.id) + 1 : 0;
+  const txt = `✓ Fläche „${a?.name || 'Fläche'}“ ist abgeschlossen${who ? ' (' + who + ')' : ' – alle im Auftrag sind informiert'}. ` + (nx ? `Nächste Fläche: ${n}/${as.length} „${nx.name || 'Fläche'}“ (${fmtArea(areaOf(nx.c))}).` : 'Alle Flächen des Auftrags sind erledigt.');
+  if (nx) { follow = false; map.fitBounds(L.latLngBounds(nx.c), { padding: [40, 40], maxZoom: 17 }) }
+  const btns = nx ? [['pNextNav', '➜ Navigation', 'pri'], ...(live?.eins?.job === j.id ? [['pNextStart', 'Arbeit dort starten']] : []), ['pNo', 'OK']] : [['pNo', 'OK']];
+  if (mode) note(txt); else ask('fdone', txt, btns, { id: nx?.id || null });
+  return txt;
+}
+let seenF = load('gpstrack.seenf', {});
+function checkFieldsDone() {
+  const now = Date.now();
+  for (const j of alive()) {
+    if (j.type !== 'job' || j.done || !j.fieldsDoneBy) continue;
+    const mine = live?.job === j.id || live?.abf?.job === j.id || (j.assigned || []).includes(me.id); if (!mine) continue;
+    for (const [aid, x] of Object.entries(j.fieldsDoneBy)) {
+      const k = j.id + '/' + aid; if (!j.fieldsDone?.[aid] || !x?.t || (seenF[k] || 0) >= x.t) continue;
+      seenF[k] = x.t; save('gpstrack.seenf', seenF);
+      if (x.byId === me.id || now - x.t > 30 * 60000) continue;   // eigene oder alte Meldungen nicht anzeigen
+      const txt = fieldDoneAsk(j, aid, x.by);
+      notify('Fläche abgeschlossen', txt, 'fd_' + k);
+    }
+  }
+}
+$('jobFDone').addEventListener('click', () => { if (live?.job && live.field) fieldDone(live.job, live.field) });
 function saveJob(ch) { const j = objs[fJob]; putObj({ ...j, ...ch, by: me.name || 'Ich', byId: me.id, t: Date.now() }); renderFields(); renderObjs(); renderJob(true) }
 $('fClose').addEventListener('click', () => $('dFields').close());
 $('fAdd').addEventListener('change', () => { const v = $('fAdd').value; if (v) saveJob({ areas: jobAreas(objs[fJob]).map(a => a.id).concat(v) }) });
@@ -1704,7 +1744,7 @@ $('fList').addEventListener('click', e => {
   if (b.dataset.f === 'show') { $('dFields').close(); follow = false; map.fitBounds(L.latLngBounds(objs[id].c), { padding: [40, 40] }) }
   if (b.dataset.f === 'up' && i > 0) { [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]]; saveJob({ areas: ids }) }
   if (b.dataset.f === 'down' && i < ids.length - 1) { [ids[i + 1], ids[i]] = [ids[i], ids[i + 1]]; saveJob({ areas: ids }) }
-  if (b.dataset.f === 'done') saveJob({ fieldsDone: { ...(j.fieldsDone || {}), [id]: !j.fieldsDone?.[id] } });
+  if (b.dataset.f === 'done') { if (j.fieldsDone?.[id]) saveJob({ fieldsDone: { ...(j.fieldsDone || {}), [id]: false } }); else { $('dFields').close(); fieldDone(j.id, id) } }
   if (b.dataset.f === 'rm') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } saveJob({ areas: ids.filter(x => x !== id) }) }
 });
 $('jobFields').addEventListener('click', () => { if (live?.job) openFields(live.job) });
@@ -2479,7 +2519,8 @@ function teamPos(force) {
   teamPub('pos/' + me.id, { name: me.name || 'Ohne Name', lat: pos[0], lon: pos[1], acc: Math.round(accCircle.getRadius()), t: now, act: cur()?.a || null, job: live?.job ? jobName(live.job) : null, jid: live?.job || null });
 }
 // Spur des Tages in Stücken (je CHUNK Punkte) dauerhaft teilen
-function myTrailPts(d) { return d ? d.segs.flatMap(s => s.a === 'pause' ? [] : s.pts.map(p => [p[0], p[1], p[2], s.a, s.j || null])) : [] }
+// Punkt: [lat, lon, Zeit, Tätigkeit, Auftrag, Arbeitsbreite, Fläche] – Breite und Fläche nur bei Arbeit mit Breite (für Abdeckung im Büro)
+function myTrailPts(d) { return d ? d.segs.flatMap(s => s.a === 'pause' ? [] : s.pts.map(p => s.a === 'arbeit' && s.w && s.f ? [p[0], p[1], p[2], s.a, s.j || null, s.w, s.f] : [p[0], p[1], p[2], s.a, s.j || null])) : [] }
 function teamTrail(force, all) {
   if (!team || !teamOnline()) return;
   const upK = 'gpstrack.fbup.' + fbTid, up = FB ? load(upK, {}) : {};
@@ -3013,7 +3054,7 @@ function checkNews() {
   save('gpstrack.seen', seen); save('gpstrack.seenk', seenK);
   if (msgs.length) note(msgs.join(' '));
 }
-const scheduleNews = () => { if (!newsT) newsT = setTimeout(checkNews, 800) };
+const scheduleNews = () => { if (!newsT) newsT = setTimeout(() => { checkNews(); checkFieldsDone() }, 800) };
 function notifUi() {
   const p = window.Notification ? Notification.permission : 'none';
   $('nState').textContent = p === 'granted' ? 'Erlaubt. Du bekommst einen Hinweis, wenn du einem Auftrag zugeteilt wirst oder das Büro deine Zeiten ändert – solange die App geöffnet ist oder im Hintergrund läuft.'
