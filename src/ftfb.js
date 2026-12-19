@@ -1,6 +1,6 @@
 // Feld-Tracker: Firebase-Anbindung (Anmeldung + Firestore).
 // Wird mit esbuild zu vendor/ftfb.js gebündelt: npm run build
-import { initializeApp } from 'firebase/app';
+import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence
@@ -10,7 +10,7 @@ import {
   onSnapshot, writeBatch
 } from 'firebase/firestore';
 
-let auth, db, tid = null, uid = null, subs = [], trailSub = null, H = null;
+let CFG = null, auth, db, tid = null, uid = null, subs = [], trailSub = null, H = null;
 const korr = {};          // tagDoc -> { entries: {n: doc}, ack: {n, t}, worker, workerName, day }
 const J = o => JSON.stringify(o);
 const P = s => { try { return JSON.parse(s) } catch { return null } };
@@ -48,7 +48,7 @@ function trailFn(id, x, type) {
 window.FTFB = {
   errMsg,
   init(cfg) {
-    const app = initializeApp(cfg);
+    CFG = cfg; const app = initializeApp(cfg);
     auth = getAuth(app);
     db = initializeFirestore(app, { ignoreUndefinedProperties: true });
     if (cfg.emulator) {
@@ -85,6 +85,17 @@ window.FTFB = {
   },
   setMember: (t, id, patch) => setDoc(doc(db, 'teams', t, 'members', id), { ...patch, t: Date.now() }, { merge: true }),
   removeMember: (t, id) => deleteDoc(doc(db, 'teams', t, 'members', id)),
+  // Mitarbeiter fest anlegen: Konto über eine zweite App-Instanz (der Chef bleibt angemeldet), Mitglied mit Rolle eintragen, E-Mail zum Passwort-Setzen schicken
+  async createMember(t, { name, email, role }) {
+    const aux = initializeApp(CFG, 'neu-' + Date.now()), a2 = getAuth(aux);
+    if (CFG.emulator) connectAuthEmulator(a2, 'http://' + CFG.emulator.auth, { disableWarnings: true });
+    let nu;
+    try { nu = (await createUserWithEmailAndPassword(a2, email, crypto.randomUUID() + 'Aa1!')).user.uid }
+    finally { await signOut(a2).catch(() => {}); await deleteApp(aux).catch(() => {}) }
+    await setDoc(doc(db, 'teams', t, 'members', nu), { name, email, role, t: Date.now() });
+    await sendPasswordResetEmail(auth, email).catch(() => {});
+    return nu;
+  },
   setTeam: (t, patch) => setDoc(doc(db, 'teams', t), patch, { merge: true }),
 
   // Synchronisation starten. h = { onObj(o), onPos(id, d), onTrail(id, day, n, d), onErr(msg) }

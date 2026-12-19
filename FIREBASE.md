@@ -16,7 +16,8 @@ Solange `firebase-config.js` nur `window.FT_FIREBASE = null;` enthält, läuft d
 
 1. **Du zuerst:** App öffnen → „Neues Konto“ → Name, E-Mail, Passwort → „Neues Team gründen (ich bin Chef)“.
 2. **Alte Daten übernehmen:** Team → „Bisherige Daten dieses Handys ins neue System hochladen“ (einmal, auf dem Handy mit den meisten Daten).
-3. **Mitarbeiter einladen:** Team → Einladungs-Link kopieren und schicken. Jeder legt ein Konto an und erscheint bei dir als „neu“. Du gibst ihn frei (Fahrer oder Kolonnenführer). Ohne Freigabe sieht er nichts.
+3. **Mitarbeiter fest anlegen (empfohlen):** Büro → Einstellungen → „Mitarbeiter fest anlegen“ → Name, E-Mail, Rolle → „Mitarbeiter anlegen“. Die Person bekommt eine E-Mail zum Passwort-Setzen, öffnet danach den Einladungs-Link (Team → Link kopieren) und meldet sich mit E-Mail und Passwort an. Eine Freigabe ist nicht nötig.
+   **Oder selbst registrieren lassen:** Einladungs-Link schicken; die Person legt ein Konto an und erscheint als „neu“. Du gibst sie frei (Fahrer oder Kolonnenführer). Ohne Freigabe sieht sie nichts.
 4. **Büro:** Team → Büro-Link am PC öffnen und mit deinem Konto anmelden. Nur Kolonnenführer/Admins kommen hinein.
 
 ## Was sich ändert

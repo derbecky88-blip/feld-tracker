@@ -448,6 +448,15 @@ body.mapBig #drawBtns button{min-height:44px}
       <h3 style="margin-top:16px">Mitarbeiter und Rollen</h3>
       <p class="muted">Neue Mitarbeiter öffnen den Einladungs-Link (oben), legen ein Konto an und erscheinen hier als „neu“. Erst nach der Freigabe sehen sie Daten.</p>
       <table><tbody id="sMembers"></tbody></table>
+      <h3 style="margin-top:16px">Mitarbeiter fest anlegen</h3>
+      <p class="muted">Du legst das Konto an. Der Mitarbeiter bekommt eine E-Mail zum Passwort-Setzen, öffnet danach die App und meldet sich mit seiner E-Mail an – ohne Freigabe-Schritt.</p>
+      <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label>Name<input id="nmName" maxlength="30" autocomplete="off"></label>
+        <label>E-Mail<input id="nmMail" type="email" autocomplete="off"></label>
+        <label>Rolle<select id="nmRole"><option value="fahrer">Fahrer / Mitarbeiter</option><option value="leiter">Kolonnenführer / Admin</option></select></label>
+        <div style="display:flex;align-items:flex-end"><button class="pri" id="nmGo" type="button">Mitarbeiter anlegen</button></div>
+      </div>
+      <p class="muted" id="nmMsg"></p>
     </div>
     <p class="muted">Das Büro sendet keinen eigenen Standort. Alle Daten sind Ende-zu-Ende verschlüsselt; der Schlüssel steckt nur im Team-Link.</p>
   </div>
@@ -878,6 +887,15 @@ function renderMembers() {
     <td>${id === me.id ? esc(ROLES[m.role]) : `<select data-m="${esc(id)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.role === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`}</td>
     <td>${id === me.id ? '' : `<button data-rm="${esc(id)}" class="danger">Entfernen</button>`}</td></tr>`).join('');
 }
+$('nmGo').addEventListener('click', async () => {
+  const name = $('nmName').value.trim(), email = $('nmMail').value.trim(), role = $('nmRole').value;
+  if (!name) { $('nmMsg').textContent = 'Bitte den Namen eintragen.'; $('nmName').focus(); return }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('nmMsg').textContent = 'Bitte eine gültige E-Mail-Adresse eintragen.'; $('nmMail').focus(); return }
+  $('nmGo').disabled = true; $('nmMsg').textContent = 'Lege an …';
+  try { await FTFB.createMember(fbTid, { name, email, role }); $('nmMsg').textContent = `${name} ist angelegt. Die E-Mail zum Passwort-Setzen geht an ${email}. Danach den App-Link öffnen und mit dieser E-Mail anmelden.`; $('nmName').value = ''; $('nmMail').value = '' }
+  catch (err) { $('nmMsg').textContent = /email-already-in-use/.test(err?.code || '') ? `Für ${email} gibt es schon ein Konto. Schick den Einladungs-Link an diese Adresse; nach dem Anmelden erscheint die Person oben als „neu“ und du gibst sie frei.` : FTFB.errMsg(err) }
+  finally { $('nmGo').disabled = false }
+});
 $('sMembers').addEventListener('change', e => { const s = e.target.closest('select[data-m]'); if (s) FTFB.setMember(fbTid, s.dataset.m, { role: s.value }).catch(err => note(FTFB.errMsg(err), true)) });
 $('sMembers').addEventListener('click', e => { const b = e.target.closest('button[data-rm]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } FTFB.removeMember(fbTid, b.dataset.rm).catch(err => note(FTFB.errMsg(err), true)) });
 
