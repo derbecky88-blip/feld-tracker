@@ -76,7 +76,9 @@ ul.l .a button{min-height:44px;padding:0 10px;font-size:14px}
 .pin.old{opacity:.5}
 .leaflet-container{font:13px Inter,sans-serif}
 .leaflet-popup-content{margin:12px 14px}
+select.taSel{width:100%;min-height:48px;font-size:16px;margin-bottom:8px}
 .pop b{font-size:15px}.pop p{margin:4px 0;white-space:pre-wrap}.pop small{color:#555}
+a.nav{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;margin:6px 6px 0 0;border:1px solid #9bb7f5;border-radius:10px;background:#eef3ff;color:#1240e0;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
 .pop button{min-height:40px;font-size:14px;padding:0 10px;margin:6px 6px 0 0;background:#fff;color:#111;border-color:#ccd}
 .leaflet-tooltip.nm{font-weight:600;padding:2px 6px}
 .job{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
@@ -154,6 +156,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .trw .day{padding-left:28px;font-weight:400}
 .vx{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #e0262f;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 .vx.m{width:16px;height:16px;margin:3px;opacity:.75;border-width:2px;background:#ffe3e3}
+#locBtn{position:absolute;left:10px;top:132px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 #bigBtn{position:absolute;left:10px;top:84px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 body.big header,body.big #jobRow,body.big .stats,body.big .ctl{display:none}
 body.big main{min-height:0}
@@ -204,6 +207,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <main>
   <div id="map"></div>
   <button id="bigBtn" aria-label="Karte vergrößern">⛶ Groß</button>
+  <button id="locBtn" aria-label="Mein Standort">◎ Mein Standort</button>
   <div id="trChip" hidden><span id="trChipT"></span><button id="trChipF">Filter</button><button id="trChipX">Beenden</button></div>
   <div id="bar"><p id="barTxt"></p><div class="row" id="barBtns"></div></div>
 </main>
@@ -333,7 +337,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <label for="sField">Auf welcher Fläche startest du?</label>
     <select id="sField"></select>
     <label>Tätigkeit</label>
-    <div class="seg" id="sTaet"></div>
+    <select id="sTaet" class="taSel"></select>
     <input id="sTaetX" maxlength="60" placeholder="Was machst du? z.B. Salz nachfüllen" hidden autocomplete="off">
     <label>Welche Maschinen? (Maschine 1 ist Pflicht)</label>
     <div class="m3" id="sMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
@@ -490,7 +494,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <form class="db" id="fsForm" novalidate>
     <p class="info" id="fsInfo"></p>
     <label>Tätigkeit</label>
-    <div class="seg" id="fsTaet"></div>
+    <select id="fsTaet" class="taSel"></select>
     <input id="fsTaetX" maxlength="60" placeholder="Was machst du?" hidden autocomplete="off">
     <label for="fsBreite">Arbeitsbreite in Metern (optional)</label>
     <input id="fsBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
@@ -756,7 +760,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 6';
+const APP_VER = '19.12.2026 / 7';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -791,13 +795,16 @@ async function checkUpdate() {
 setTimeout(checkUpdate, 3000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate() });
 function kMissing(id) { const sel = document.querySelector(`select.kSel[data-for="${id}"]`), inp = $(id); if (inp.hidden && sel && !sel.hidden) { sel.style.borderColor = 'var(--red)'; sel.focus() } else { inp.style.borderColor = 'var(--red)'; inp.placeholder = 'Bitte den Kunden eintragen'; inp.focus() } }
+const navPt = o => { if (o.type === 'point') return o.c; let la = 0, lo = 0; o.c.forEach(p => { la += p[0]; lo += p[1] }); return [la / o.c.length, lo / o.c.length] };
+const navUrl = o => { const c = navPt(o); return `https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}` };
+const navA = o => `<a class="nav" href="${navUrl(o)}" target="_blank" rel="noopener">➜ Navigation</a>`;
 const objInfo = o => o.type === 'area' ? `${o.kunde ? 'Kunde: ' + o.kunde + ' · ' : 'kein Kunde · '}${o.kind ? o.kind + ' · ' : ''}${fmtArea(areaOf(o.c))} · Umfang ${fmtLen(perim(o.c))}` : `${o.c[0].toFixed(5)}, ${o.c[1].toFixed(5)}`;
 function popHtml(o) {
   return `<div class="pop"><b>${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</b>
     <br><small>${esc(objInfo(o))}</small>
     ${o.note ? `<p>${esc(o.note)}</p>` : ''}
     <small>${esc(o.by || '')} · ${esc(ago(o.t))}</small><br>
-    <button data-act="edit" data-id="${esc(o.id)}">Bearbeiten</button>${o.type === 'area' ? `<button data-act="shape" data-id="${esc(o.id)}">Kontur ändern</button>` : ''}</div>`;
+    ${navA(o)}<button data-act="edit" data-id="${esc(o.id)}">Bearbeiten</button>${o.type === 'area' ? `<button data-act="shape" data-id="${esc(o.id)}">Kontur ändern</button>` : ''}</div>`;
 }
 function renderObjs() {
   objLayer.clearLayers();
@@ -1016,7 +1023,7 @@ function renderKu() {
   const xs = marks().filter(o => (o.type === 'area' || o.type === 'point') && (kuShow === 'all' || (k && (o.kunde || '').toLowerCase() === k)))
     .sort((a, b) => (a.kunde || '').localeCompare(b.kunde || '', 'de') || (a.type === 'area' ? 0 : 1) - (b.type === 'area' ? 0 : 1) || (a.name || '').localeCompare(b.name || '', 'de'));
   $('kuList').innerHTML = xs.length ? xs.map(o => `<li><span class="t">${o.type === 'area' ? '▱' : '•'} ${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span><span class="s">${esc([o.type === 'area' ? (o.kind || '') + ' ' + fmtArea(areaOf(o.c)) : 'Punkt', kuShow === 'all' ? o.kunde || 'ohne Kunde' : ''].filter(Boolean).join(' · '))}</span>
-    <span class="a"><button type="button" data-ku="show" data-id="${esc(o.id)}">Zeigen</button></span></li>`).join('')
+    <span class="a"><button type="button" data-ku="show" data-id="${esc(o.id)}">Zeigen</button>${navA(o)}</span></li>`).join('')
     : `<li class="empty">${k || kuShow === 'all' ? 'Noch keine Flächen' + (kuShow === 'all' ? '' : ' bei diesem Kunden') + '.' : 'Kunde wählen, um seine Flächen zu sehen.'}</li>`;
 }
 $('kuBtn').addEventListener('click', () => { $('kuK').value = $('kuK').value || newKunde || live?.eins?.kunde || ''; fillKunden(); renderKu(); $('dKu').showModal() });
@@ -1186,11 +1193,12 @@ function fillMachList() { $('machList').innerHTML = machines().map(m => `<option
 function taetList(j) { const l = splitList(j?.taet); return l.length ? l : [j?.name || 'Arbeit'] }
 function taetSet(p, list, cur) {
   const sel = cur && !list.includes(cur) ? '+' : (cur || list[0]);
-  $(p + 'Taet').innerHTML = list.map(t => `<button type="button" data-v="${esc(t)}" class="${t === sel ? 'on' : ''}">${esc(t)}</button>`).join('') + `<button type="button" data-v="+" class="${sel === '+' ? 'on' : ''}">Sonstige …</button>`;
+  $(p + 'Taet').innerHTML = list.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('') + `<option value="+">Sonstige Tätigkeit …</option>`;
+  $(p + 'Taet').value = sel;
   $(p + 'TaetX').hidden = sel !== '+'; $(p + 'TaetX').value = sel === '+' ? cur || '' : '';
 }
-function taetRead(p) { const b = $(p + 'Taet').querySelector('button.on'); if (!b) return ''; return b.dataset.v === '+' ? $(p + 'TaetX').value.trim() : b.dataset.v }
-['s', 'fs'].forEach(p => $(p + 'Taet').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; $(p + 'Taet').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $(p + 'TaetX').hidden = b.dataset.v !== '+'; if (b.dataset.v === '+') $(p + 'TaetX').focus() }));
+function taetRead(p) { const v = $(p + 'Taet').value; if (!v) return ''; return v === '+' ? $(p + 'TaetX').value.trim() : v }
+['s', 'fs'].forEach(p => $(p + 'Taet').addEventListener('change', () => { const x = $(p + 'Taet').value === '+'; $(p + 'TaetX').hidden = !x; if (x) $(p + 'TaetX').focus() }));
 ['j', 's'].forEach(p => $(p + 'NoM').addEventListener('change', () => machUi(p)));
 const areaTxt = j => { const as = jobAreas(j); if (!as.length) return ''; return as.length === 1 ? `${as[0].name || 'Fläche'} (${fmtArea(areaOf(as[0].c))})` : `${as.length} Flächen, ${fmtArea(as.reduce((s, a) => s + areaOf(a.c), 0))}` };
 function segSums(d, x) {   // Arbeit/Fahrt/km eines Einsatzes (x) bzw. ohne Einsatz (x = null)
@@ -1554,7 +1562,7 @@ function renderFields() {
   const bk = fieldBook(j, act && live ? fieldSums(live, live.eins.id) : null);
   $('fList').innerHTML = as.length ? as.map((a, i) => `<li><span class="t">${i + 1}. ${esc(a.name || 'Fläche')}${live?.field === a.id ? ' (aktiv' + (live.taet ? ': ' + esc(live.taet) : '') + ')' : ''}</span>
     <span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), j.fieldsDone?.[a.id] ? 'erledigt' : 'offen', bk[a.id]?.h ? fmtHM(bk[a.id].h * 3600000) + ' h' : '', bk[a.id]?.ha ? haTxt(bk[a.id].ha) + ' ha bearbeitet' : '', bk[a.id]?.k.join(', '), (cs => cs.length ? 'Abdeckung heute ' + Math.round((coverage(a, cs) || 0) * 100) + ' %' : bk[a.id]?.cov != null ? 'Abdeckung ' + Math.round(bk[a.id].cov * 100) + ' %' : '')(live ? covSegs(live, a.id) : [])].filter(Boolean).join(' · '))}</span>
-    <span class="a">${act ? (live.field === a.id ? `<button data-f="start" data-id="${esc(a.id)}">Tätigkeit wechseln</button>` : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>
+    <span class="a">${act ? (live.field === a.id ? `<button data-f="start" data-id="${esc(a.id)}">Tätigkeit wechseln</button>` : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>${navA(a)}
     ${lead ? `<button data-f="up" data-id="${esc(a.id)}" ${i ? '' : 'disabled'} aria-label="nach oben">▲</button><button data-f="down" data-id="${esc(a.id)}" ${i < as.length - 1 ? '' : 'disabled'} aria-label="nach unten">▼</button>` : ''}
     <button data-f="done" data-id="${esc(a.id)}">${j.fieldsDone?.[a.id] ? 'Wieder offen' : 'Erledigt'}</button>${lead ? `<button data-f="rm" data-id="${esc(a.id)}">Entfernen</button>` : ''}</span></li>`).join('')
     : '<li class="empty">Diesem Auftrag sind noch keine Flächen zugeordnet.</li>';
@@ -2498,7 +2506,7 @@ function renderList() {
   const os = marks();
   $('lObjs').innerHTML = os.length ? os.map(o => `<li><span class="t">${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span>
     <span class="s">${o.type === 'area' ? 'Fläche' : 'Punkt'} · ${esc(objInfo(o))} · ${esc(o.by || '')}${o.note ? ' · ' + esc(o.note.slice(0, 60)) : ''}</span>
-    <span class="a"><button data-o="show" data-id="${esc(o.id)}">Zeigen</button><button data-o="edit" data-id="${esc(o.id)}">Bearbeiten</button></span></li>`).join('')
+    <span class="a"><button data-o="show" data-id="${esc(o.id)}">Zeigen</button>${navA(o)}<button data-o="edit" data-id="${esc(o.id)}">Bearbeiten</button></span></li>`).join('')
     : '<li class="empty">Noch nichts markiert. Nutze „+ Punkt“, „+ Fläche“ oder importiere Flächen.</li>';
 }
 $('listBtn').addEventListener('click', () => { renderList(); fillKunden(); $('dList').showModal() });
@@ -2642,6 +2650,22 @@ function setBig(on, auto) {
 window.addEventListener('popstate', () => { if (document.body.classList.contains('big')) { bigAuto = false; document.body.classList.remove('big'); $('bigBtn').textContent = '⛶ Groß'; setTimeout(() => map.invalidateSize(), 60) } });
 $('bigBtn').addEventListener('click', e => { e.stopPropagation(); setBig(!document.body.classList.contains('big')) });
 L.DomEvent.disableClickPropagation($('bigBtn'));
+let locMark = null;
+function showLoc(c, acc) {
+  if (!locMark) locMark = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1240e0', fillOpacity: 1 }).bindTooltip('Mein Standort', { direction: 'top', offset: [0, -8] });
+  locMark.setLatLng(c); if (!map.hasLayer(meDot) || !gpsOn()) locMark.addTo(map); else if (map.hasLayer(locMark)) locMark.remove();
+  map.setView(c, Math.max(map.getZoom(), 16));
+}
+$('locBtn').addEventListener('click', e => {
+  e.stopPropagation(); follow = true;
+  if (pos && Date.now() - pos[2] < 120000) { showLoc([pos[0], pos[1]]); return }
+  if (!navigator.geolocation) { note('Standort wird von diesem Gerät nicht unterstützt.', true); return }
+  $('locBtn').textContent = '◎ Suche …';
+  navigator.geolocation.getCurrentPosition(p => { $('locBtn').textContent = '◎ Mein Standort'; showLoc([p.coords.latitude, p.coords.longitude]) },
+    err => { $('locBtn').textContent = '◎ Mein Standort'; note(err.code === 1 ? 'Standort-Zugriff ist gesperrt. Bitte in den Browser-Einstellungen erlauben.' : 'Standort konnte nicht ermittelt werden.', true) },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+});
+L.DomEvent.disableClickPropagation($('locBtn'));
 map.on('click', () => { if (!mode && small() && !document.body.classList.contains('big')) setBig(true) });
 ['addPt', 'addArea'].forEach(id => $(id).addEventListener('click', () => { if (small()) setBig(true, true) }));
 

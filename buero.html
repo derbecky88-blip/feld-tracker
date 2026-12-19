@@ -90,6 +90,14 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 .tp button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
 .tp button.on::before{content:"✓ "}
 .plan{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}.plan b{display:block;margin-bottom:4px}.plan .tp{margin-bottom:6px}.plan small{color:var(--muted);font-weight:600;margin-right:4px}
+.tp.pk{display:block}
+.pkl{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
+.pkl li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;font-weight:600}
+.pkl li span{flex:1}.pkl li button{min-height:34px;padding:0 10px}
+select.pks{width:100%}
+.seg2{display:flex;gap:6px;margin:6px 0}.seg2 button{min-height:36px;font-size:13px}.seg2 button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+a.nav{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;margin:4px 4px 0 0;border:1px solid #9bb7f5;border-radius:8px;background:#eef3ff;color:#1240e0;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+#locBtn{position:absolute;left:10px;bottom:24px;z-index:1000;min-height:36px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .tp .tpx{display:flex;gap:6px;flex:1 1 100%;margin-top:2px}.tp .tpx input{flex:1;margin:0}
 .ord{list-style:none;margin:0;padding:0}
 .ord li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -195,6 +203,7 @@ body.mapBig #drawBtns button{min-height:44px}
 <main>
   <div id="mapW">
     <div id="map"></div>
+    <button id="locBtn" type="button" title="Karte auf meinen Standort zentrieren">◎ Mein Standort</button>
     <div id="mapCtl">
       <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button><button id="drawBtn" title="Neue Fläche auf der Karte einzeichnen">+ Fläche zeichnen</button>
     </div>
@@ -285,11 +294,12 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="full">
         <label style="margin-bottom:6px">Flächen in Reihenfolge</label>
         <ul class="ord" id="fjAreas"></ul>
-        <select id="fjAreaAdd" style="margin-top:8px"></select>
+        <div class="seg2" id="fjAShow"><button type="button" data-v="k" class="on">Nur Flächen des Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
+        <select id="fjAreaAdd"></select>
       </div>
       <div class="full"><label style="margin-bottom:6px">Mitarbeiter zuweisen (sie werden in der App benachrichtigt)</label><div class="chk" id="fjWorkers"></div></div>
-      <div class="full"><label style="margin-bottom:6px">Dienstleistungen im Auftrag – antippen zum Auswählen</label>
-        <div id="fjTaet" class="tp"></div></div>
+      <div class="full"><label style="margin-bottom:6px">Dienstleistungen im Auftrag – aus der Liste wählen</label>
+        <div id="fjTaet" class="tp pk"></div></div>
       <div class="full"><label style="margin-bottom:6px">Maschinen im Auftrag (Maschine 1 ist Pflicht)</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
         <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
@@ -870,14 +880,31 @@ const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class
 let filt = load(K.filt, 1), hidden = load(K.hide, {}), selJob = null, fitted = false;
 const dayKey = t => new Date(t).toLocaleDateString('sv');
 function trailPts(id) { const p = peers[id]; return p ? Object.keys(p.chunks).sort().flatMap(k => p.chunks[k]).concat(p.tail) : [] }
+const navPt = o => { if (o.type === 'point') return o.c; let la = 0, lo = 0; o.c.forEach(p => { la += p[0]; lo += p[1] }); return [la / o.c.length, lo / o.c.length] };
+const navUrl = o => { const c = navPt(o); return `https://www.google.com/maps/dir/?api=1&destination=${c[0].toFixed(6)},${c[1].toFixed(6)}` };
+const navA = o => `<a class="nav" href="${navUrl(o)}" target="_blank" rel="noopener">➜ Navigation</a>`;
+const navPop = o => `<b>${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</b>${o.kunde ? '<br>Kunde: ' + esc(o.kunde) : ''}${o.type === 'area' ? '<br>' + esc(fmtArea(areaOf(o.c))) : ''}${o.note ? '<br><small>' + esc(o.note) + '</small>' : ''}<br>${navA(o)}`;
+let locMark = null;
+$('locBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) { note('Standort wird von diesem Gerät nicht unterstützt.', true); return }
+  $('locBtn').textContent = '◎ Suche …';
+  navigator.geolocation.getCurrentPosition(p => {
+    $('locBtn').textContent = '◎ Mein Standort'; const c = [p.coords.latitude, p.coords.longitude];
+    if (!locMark) locMark = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1240e0', fillOpacity: 1 }).bindTooltip('Mein Standort', { direction: 'top', offset: [0, -8] });
+    locMark.setLatLng(c).addTo(map); map.setView(c, Math.max(map.getZoom(), 16));
+  }, err => { $('locBtn').textContent = '◎ Mein Standort'; note(err.code === 1 ? 'Standort-Zugriff ist gesperrt. Bitte im Browser erlauben (Schloss-Symbol neben der Adresse).' : 'Standort konnte nicht ermittelt werden.', true) },
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+});
+L.DomEvent.disableClickPropagation($('locBtn'));
+map.on('popupopen', () => { if (dmode) setTimeout(() => map.closePopup()) });
 function renderMap() {
   areaLayer.clearLayers(); trailLayer.clearLayers(); peerLayer.clearLayers();
   const sj = selJob && objs[selJob], ord = sj ? jobAreas(sj).map(a => a.id) : [];
   for (const o of marks()) {
-    if (o.type === 'point') { L.circleMarker(o.c, { radius: 6, color: '#fff', weight: 2, fillColor: '#f0a400', fillOpacity: 1 }).bindTooltip(esc(o.name || 'Punkt')).addTo(areaLayer); continue }
+    if (o.type === 'point') { L.circleMarker(o.c, { radius: 6, color: '#fff', weight: 2, fillColor: '#f0a400', fillOpacity: 1 }).bindTooltip(esc(o.name || 'Punkt')).bindPopup(() => navPop(o)).addTo(areaLayer); continue }
     const n = ord.indexOf(o.id);
     L.polygon(o.c, { color: n >= 0 ? '#1240e0' : '#f0a400', weight: n >= 0 ? 4 : 2, fillOpacity: n >= 0 ? .25 : .15 })
-      .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${sj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm', permanent: n >= 0, direction: 'center', sticky: n < 0 }).addTo(areaLayer);
+      .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${sj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm', permanent: n >= 0, direction: 'center', sticky: n < 0 }).bindPopup(() => navPop(o)).addTo(areaLayer);
   }
   const bounds = [];
   for (const id of Object.keys(peers)) {
@@ -987,7 +1014,7 @@ function openJob(j) {
   $('workerNames').innerHTML = Object.values(w).map(n => `<option value="${esc(n)}">`).join('');
   $('fjWorkers').innerHTML = Object.keys(w).length ? Object.entries(w).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<label><input type="checkbox" value="${esc(id)}" ${sel.has(id) ? 'checked' : ''}><span class="sw" style="background:${colorOf(id)}"></span>${esc(n)}</label>`).join('')
     : '<span class="muted">Noch keine Mitarbeiter bekannt. Sie erscheinen, sobald sie die App mit dem Team-Link geöffnet haben.</span>';
-  fjSel = jobAreas(j).map(a => a.id); renderFjAreas();
+  fjSel = jobAreas(j).map(a => a.id); fjAShow = 'k'; renderFjAreas();
   fjFr = (j?.fragen || []).map(q => ({ ...q })); frEditor($('fjFragen'), fjFr);
   fjPlan = JSON.parse(JSON.stringify(j?.plan || {})); renderFjPlan();
   $('dJob').showModal();
@@ -1009,15 +1036,19 @@ $('fjPlan').addEventListener('click', e => { const b = e.target.closest('button[
   const pl = fjPlan[b.dataset.p] ||= {}, l = pl[b.dataset.k] ||= [], i = l.indexOf(b.dataset.v); if (i >= 0) l.splice(i, 1); else l.push(b.dataset.v); renderFjPlan() });
 $('fjWorkers').addEventListener('change', renderFjPlan);
 $('fjTaet').addEventListener('click', () => setTimeout(renderFjPlan));
+$('fjTaet').addEventListener('change', () => setTimeout(renderFjPlan));
 $('fjMach').addEventListener('input', renderFjPlan);
 $('fjNoM').addEventListener('change', renderFjPlan);
+let fjAShow = 'k';
+$('fjAShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { fjAShow = b.dataset.v; renderFjAreas() } });
 function renderFjAreas() {
   $('fjAreas').innerHTML = fjSel.map((id, i) => { const a = objs[id]; return `<li><span>${i + 1}. ${esc(a?.name || 'Fläche')} · ${esc(a?.kind || '')} ${a ? esc(fmtArea(areaOf(a.c))) : ''}</span>
     <button type="button" data-m="up" data-i="${i}" ${i ? '' : 'disabled'} aria-label="nach oben">▲</button><button type="button" data-m="down" data-i="${i}" ${i < fjSel.length - 1 ? '' : 'disabled'} aria-label="nach unten">▼</button><button type="button" data-m="rm" data-i="${i}">Entfernen</button></li>` }).join('') || '<li class="muted">Keine Flächen.</li>';
   const k = $('fjKunde').value.trim().toLowerCase(), free = marks().filter(o => o.type === 'area' && !fjSel.includes(o.id));
   const opt = o => `<option value="${esc(o.id)}">${esc(o.name || 'Fläche')} (${esc(fmtArea(areaOf(o.c)))})${o.kunde && (o.kunde || '').toLowerCase() !== k ? ' · ' + esc(o.kunde) : ''}</option>`;
-  const mine = free.filter(o => k && (o.kunde || '').trim().toLowerCase() === k), none = free.filter(o => !o.kunde), other = free.filter(o => o.kunde && !mine.includes(o));
-  $('fjAreaAdd').innerHTML = '<option value="">+ Fläche hinzufügen …</option>' +
+  const mine = free.filter(o => k && (o.kunde || '').trim().toLowerCase() === k), only = fjAShow === 'k' && k, none = only ? [] : free.filter(o => !o.kunde), other = only ? [] : free.filter(o => o.kunde && !mine.includes(o));
+  $('fjAShow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === fjAShow));
+  $('fjAreaAdd').innerHTML = `<option value="">${only && !mine.length ? 'Keine (weiteren) Flächen bei diesem Kunden – „Alle Flächen“ wählen' : '+ Fläche hinzufügen …'}</option>` +
     (mine.length ? `<optgroup label="Flächen von ${esc($('fjKunde').value.trim())}">${mine.map(opt).join('')}</optgroup>` : '') +
     (none.length ? `<optgroup label="Noch keinem Kunden zugeordnet">${none.map(opt).join('')}</optgroup>` : '') +
     (other.length ? `<optgroup label="Andere Kunden">${other.map(opt).join('')}</optgroup>` : '');
@@ -1282,17 +1313,15 @@ function ensureDienste(names) { names.forEach((n, i) => { if (!dienstByName(n)) 
 function taetPick(box, sel) {
   sel = sel.slice();
   const draw = () => {
-    const names = [...new Set([...dienste().map(d => d.name), ...sel])];
-    box.innerHTML = (names.length ? names.map(n => { const i = sel.indexOf(n); return `<button type="button" data-v="${esc(n)}" class="${i >= 0 ? 'on' : ''}">${esc(n)}${i >= 0 && sel.length > 1 ? ' (' + (i + 1) + ')' : ''}</button>` }).join('') : '<span class="muted">Noch keine Dienstleistungen angelegt.</span>')
-      + `<div class="tpx"><input maxlength="60" placeholder="Andere Dienstleistung, z.B. Mulchen" autocomplete="off" aria-label="Neue Dienstleistung"><button type="button" data-add="1">+ Neu anlegen</button></div>`;
+    const names = [...new Set([...dienste().map(d => d.name), ...sel])].filter(n => !sel.includes(n));
+    box.innerHTML = `<ul class="pkl">${sel.map((n, i) => `<li><span>${sel.length > 1 ? i + 1 + '. ' : ''}${esc(n)}</span><button type="button" data-rm="${i}" aria-label="${esc(n)} entfernen">✕</button></li>`).join('')}</ul>`
+      + `<select class="pks" aria-label="Dienstleistung wählen"><option value="">${sel.length ? '+ weitere Dienstleistung wählen …' : '+ Dienstleistung wählen …'}</option>${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="__new">+ Neue Dienstleistung anlegen …</option></select>`;
   };
-  const pick = name => { if (!sel.includes(name)) sel.push(name); draw() };
-  // Neue Dienstleistung gleich richtig anlegen (mit Abfragepunkten) und danach auswählen
-  const addNew = () => { const n = box.querySelector('.tpx input').value.replace(/[,;]/g, ' ').trim(), d = n && dienstByName(n); if (d) return pick(d.name); openDienst(null, pick); if (n) $('dnName').value = n };
-  box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.add) return addNew(); const v = b.dataset.v, i = sel.indexOf(v); if (i >= 0) sel.splice(i, 1); else sel.push(v); draw() };
-  box.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('.tpx input')) { e.preventDefault(); addNew() } };
+  const pick = name => { if (!sel.includes(name)) sel.push(name); draw(); box.dispatchEvent(new Event('change', { bubbles: true })) };
+  box.onclick = e => { const b = e.target.closest('button[data-rm]'); if (!b) return; sel.splice(+b.dataset.rm, 1); draw() };
+  box.onchange = e => { const t = e.target; if (!t.matches?.('select.pks') || !t.value) return; if (t.value === '__new') { t.value = ''; openDienst(null, pick); return } pick(t.value) };
   draw();
-  return { sel: () => sel.slice(), get: () => { const i = box.querySelector('.tpx input'), n = i?.value.replace(/[,;]/g, ' ').trim(); if (n && !sel.some(x => x.toLowerCase() === n.toLowerCase())) sel.push(dienstByName(n)?.name || n); return sel.slice() }, redraw: draw };
+  return { sel: () => sel.slice(), get: () => sel.slice(), redraw: draw };
 }
 function renderDienst() {
   const ds = dienste(), jobs = alive().filter(o => o.type === 'job'), tot = {};
@@ -1413,7 +1442,7 @@ function renderAreas() {
   const as = all.filter(o => !f || (f === '-' ? !o.kunde : o.kunde === f)).sort((a, b) => (a.kunde || '\uffff').localeCompare(b.kunde || '\uffff', 'de') || (a.name || '').localeCompare(b.name || '', 'de'));
   $('areaRows').innerHTML = as.length ? as.map(a => `<tr class="click" data-id="${esc(a.id)}"><td><b>${esc(a.name || 'Fläche')}</b></td>
     <td><input data-k="${esc(a.id)}" value="${esc(a.kunde || '')}" list="kundenList" maxlength="80" placeholder="Kunde fehlt" style="width:100%;${a.kunde ? '' : 'border-color:var(--red)'}"></td><td>${esc(a.kind || '')}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td>
-    <td>${esc(jobs.filter(j => jobAreas(j).some(x => x.id === a.id)).map(j => j.name).join(', '))}</td><td style="white-space:nowrap"><button data-id="${esc(a.id)}">Zeigen</button> <button data-ed="${esc(a.id)}">Bearbeiten</button></td></tr>`).join('')
+    <td>${esc(jobs.filter(j => jobAreas(j).some(x => x.id === a.id)).map(j => j.name).join(', '))}</td><td style="white-space:nowrap"><button data-id="${esc(a.id)}">Zeigen</button> <button data-ed="${esc(a.id)}">Bearbeiten</button> ${navA(a)}</td></tr>`).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Flächen. Zeichne sie auf der Karte ein, importiere sie oder lege sie in der App an.</td></tr>';
 }
 $('aKunde').addEventListener('change', renderAreas);
