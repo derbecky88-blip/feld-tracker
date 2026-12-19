@@ -736,7 +736,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 2';
+const APP_VER = '19.12.2026 / 3';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -762,7 +762,7 @@ document.querySelectorAll('.appVer').forEach(e => e.textContent = APP_VER);
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
-    const v = (await r.text()).match(/const APP_VER = '19.12.2026 / 2']+)'/)?.[1]; if (!v || v === APP_VER) return;
+    const v = (await r.text()).match(/const APP_VER = '([^']+)'/)?.[1]; if (!v || v === APP_VER) return;
     const go = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
     if (!document.querySelector('dialog[open]')) go();
     else { note(`Neue App-Version ${v} verfügbar – tippe hier zum Aktualisieren.`); $('msg').onclick = () => { $('msg').onclick = null; go() } }
