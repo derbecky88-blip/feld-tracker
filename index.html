@@ -310,8 +310,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div id="jAreasW"></div>
       <label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
       <div id="jTaet" class="tp"></div>
-      <label>Maschinen (Maschine 1 ist Pflicht)</label>
-      <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
+      <label>Maschinen (optional – die Maschine wählt jeder Fahrer beim Start)</label>
+      <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (optional), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label>
       <label for="jAnf">Anfahrtskosten *</label>
       <select id="jAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select>
@@ -760,7 +760,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 7';
+const APP_VER = '19.12.2026 / 8';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1298,8 +1298,7 @@ $('jForm').addEventListener('submit', e => {
   const kunde = $('jKunde').value.trim();
   if (!kunde) { kMissing('jKunde'); return }
   if ($('jDateEnd').value && $('jDate').value && $('jDateEnd').value < $('jDate').value) { $('jErr').textContent = 'Das geplante Ende liegt vor dem Startdatum.'; $('jDateEnd').focus(); return }
-  const mm = machRead('j');
-  if (!mm) { $('jErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('jMach').querySelector('input').focus(); return }
+  const mm = machRead('j') || { list: [], no: false };
   machEnsure(mm.list);
   if (!['ja', 'nein'].includes($('jAnf').value)) { $('jErr').textContent = 'Bitte auswählen, ob Anfahrtskosten berechnet werden.'; $('jAnf').focus(); return }
   const jTaetL = jTp.get(); ensureDienste(jTaetL);
@@ -1320,11 +1319,12 @@ function openStart(jobId, fieldId) {
   $('sField').innerHTML = (as.length ? '' : '<option value="">Keine Fläche im Auftrag</option>') + as.map((a, i) => `<option value="${esc(a.id)}">${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))})${j.fieldsDone?.[a.id] ? ' – erledigt' : ''}</option>`).join('') + (as.length ? '<option value="">Noch keine Fläche (erst Anfahrt)</option>' : '');
   $('sField').value = def; $('sField').disabled = !as.length;
   const pl = j.plan?.[me.id];   // Einteilung aus dem Büro: Vorschlag, der Fahrer kann ändern
-  if (pl) $('sInfo').textContent += ` · Für dich eingeteilt: ${[...(pl.dienste || []), ...(pl.machines || [])].join(', ')}`;
+  if (pl) $('sInfo').textContent += ` · Für dich eingeteilt: ${[...(pl.dienste || []), ...(pl.machines || []), pl.noMach ? 'ohne Maschine' : ''].filter(Boolean).join(', ')}`;
   taetSet('s', [...new Set([...(pl?.dienste || []), ...taetList(j)])], me.lastTaet?.[jobId] || pl?.dienste?.[0]);
   fillMachList();
   const jm = j.machines?.length || j.noMach ? j : null;
   if (pl?.machines?.length) machSet('s', pl.machines, false);
+  else if (pl?.noMach) machSet('s', [], true);
   else machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
   $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill();
   $('dStart').showModal();
@@ -1398,9 +1398,9 @@ function openClose(thenEnd) {
   closeThenEnd = !!thenEnd;
   const x = segSums(live, e.id);
   $('cInfo').textContent = `${e.jobName}${e.kunde ? ' · ' + e.kunde : ''}${e.machine ? ' · ' + e.machine : ''} · ${hm(e.start)}–${hm(Date.now())} · Arbeit ${fmtHM(x.arbeit)} h, Fahrt ${fmtHM(x.fahrt)} h, ${de(x.km, 1)} km`;
-  const bhN = Object.keys(e.bh || {});
+  const bhN = [...new Set([...Object.keys(e.bh || {}), ...(e.machines || []).filter(needBh)])];
   $('cMh').hidden = !e.machine || bhN.length > 0;
-  $('cBhList').innerHTML = bhN.map(n => `<div class="rep cbr" data-m="${esc(n)}"><b>${esc(n)}</b><div class="two"><div><label>Zähler Start</label><input class="cbs" inputmode="decimal" maxlength="9" autocomplete="off" value="${esc(de(e.bh[n], 1).replace(/\./g, ''))}"></div><div><label>Zähler Ende (Pflicht)</label><input class="cbe" inputmode="decimal" maxlength="9" autocomplete="off"></div></div><span class="s cbh">Maschinenstunden: –</span></div>`).join('');
+  $('cBhList').innerHTML = bhN.map(n => `<div class="rep cbr" data-m="${esc(n)}"><b>${esc(n)}</b><div class="two"><div><label>Zähler Start${e.bh?.[n] == null ? ' (Pflicht)' : ''}</label><input class="cbs" inputmode="decimal" maxlength="9" autocomplete="off" value="${e.bh?.[n] != null ? esc(de(e.bh[n], 1).replace(/\./g, '')) : ''}" placeholder="${machByName(n)?.bhLast != null ? 'zuletzt ' + esc(de(machByName(n).bhLast, 1)) : 'Stand bei Beginn'}"></div><div><label>Zähler Ende (Pflicht)</label><input class="cbe" inputmode="decimal" maxlength="9" autocomplete="off"></div></div><span class="s cbh">Maschinenstunden: –</span></div>`).join('');
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
   segUi(); $('cErr').textContent = '';
@@ -1519,10 +1519,10 @@ $('cForm').addEventListener('submit', ev => {
   const e = live?.eins; if (!e) return;
   const errs = [];
   let mh = num($('cMhV').value); const text = $('cText').value.trim(), liter = num($('cLiter').value);
-  const mhM = {}, bhEnd = {}, rowsBh = [...$('cBhList').querySelectorAll('.cbr')];
+  const mhM = {}, bhEnd = {}, bhSt = {}, rowsBh = [...$('cBhList').querySelectorAll('.cbr')];
   for (const r of rowsBh) { const a = num(r.querySelector('.cbs').value), b = num(r.querySelector('.cbe').value); r.classList.remove('err');
     if (a == null || b == null || b < a || b - a >= 48) { r.classList.add('err'); errs.push(`Zählerstand Ende bei ${r.dataset.m} (nicht kleiner als Start)`); continue }
-    mhM[r.dataset.m] = +(b - a).toFixed(2); bhEnd[r.dataset.m] = b }
+    mhM[r.dataset.m] = +(b - a).toFixed(2); bhEnd[r.dataset.m] = b; bhSt[r.dataset.m] = a }
   if (rowsBh.length) mh = Object.values(mhM)[0] ?? null;
   else if (e.machine && !(mh > 0 && mh < 48)) errs.push('Maschinenstunden');
   const dsel = [...$('cDienst').querySelectorAll('button.on')].map(b => b.dataset.v), hasCh = !$('cDienstW').hidden;
@@ -1542,7 +1542,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: rowsBh.length ? mhM : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: rowsBh.length ? mhM : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   for (const [n, v] of Object.entries(bhEnd)) { const m = machByName(n); if (m) putObj({ ...m, bhLast: v, by: me.name || 'Ich', byId: me.id, t: now + 1 }) }

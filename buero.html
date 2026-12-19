@@ -91,6 +91,17 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 .tp button.on::before{content:"✓ "}
 .plan{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}.plan b{display:block;margin-bottom:4px}.plan .tp{margin-bottom:6px}.plan small{color:var(--muted);font-weight:600;margin-right:4px}
 .tp.pk{display:block}
+details.dd{position:relative;flex:1;min-width:0}
+details.dd>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 34px 9px 10px;background:#fff;font-weight:600;min-height:40px;box-sizing:border-box;position:relative}
+details.dd>summary::-webkit-details-marker{display:none}
+details.dd>summary::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px}
+details.dd[open]>summary::after{content:"▴"}
+details.dd.err>summary{border-color:var(--red)}
+.ddl{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:50;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-height:280px;overflow:auto;padding:4px}
+.ddl label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:8px;border-radius:6px;cursor:pointer;font-weight:600;margin:0}
+.ddl label:hover{background:#f1f4fb}.ddl input{width:18px;height:18px;margin:0}
+.ddl .ddadd{display:block;width:100%;text-align:left;margin-top:4px;border-style:dashed}
+.pr{display:flex;align-items:center;gap:8px;margin-bottom:6px}.pr small{width:110px;flex:none;color:var(--muted);font-weight:600}
 .pkl{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
 .pkl li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;font-weight:600}
 .pkl li span{flex:1}.pkl li button{min-height:34px;padding:0 10px}
@@ -298,12 +309,12 @@ body.mapBig #drawBtns button{min-height:44px}
         <select id="fjAreaAdd"></select>
       </div>
       <div class="full"><label style="margin-bottom:6px">Mitarbeiter zuweisen (sie werden in der App benachrichtigt)</label><div class="chk" id="fjWorkers"></div></div>
-      <div class="full"><label style="margin-bottom:6px">Dienstleistungen im Auftrag – aus der Liste wählen</label>
+      <div class="full"><label style="margin-bottom:6px">Dienstleistungen im Auftrag – Liste aufklappen und Häkchen setzen</label>
         <div id="fjTaet" class="tp pk"></div></div>
-      <div class="full"><label style="margin-bottom:6px">Maschinen im Auftrag (Maschine 1 ist Pflicht)</label>
+      <div class="full" id="fjMachW" hidden><label style="margin-bottom:6px">Maschinen im Auftrag</label>
         <div id="fjMach" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht)" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional)" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" aria-label="Maschine 3"></div>
         <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
-      <div class="full" id="fjPlanW" hidden><label style="margin-bottom:6px">Einteilung je Mitarbeiter – wer macht was mit welcher Maschine (der Fahrer kann es beim Start noch ändern)</label><div id="fjPlan"></div></div>
+      <div class="full" id="fjPlanW" hidden><label style="margin-bottom:6px">Einteilung je Mitarbeiter – Dienstleistung und Maschine (Maschine ist Pflicht; der Fahrer kann es beim Start noch ändern)</label><div id="fjPlan"></div></div>
       <label class="full">Anfahrtskosten *<select id="fjAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select></label>
       <div class="full"><label style="margin-bottom:6px">Abfragen beim Abschluss (werden beim Beenden des Einsatzes abgefragt)</label><div id="fjFragen"></div></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
@@ -1020,20 +1031,31 @@ function openJob(j) {
   $('dJob').showModal();
 }
 // Einteilung: je zugewiesenem Mitarbeiter Dienstleistung(en) und Maschine(n)
+// Aufklappliste mit Häkchen (bleibt beim Neuzeichnen offen)
+const ddOpenSet = new Set();
+function ddChk(key, list, on, o = {}) {
+  const sum = o.sum || (on.length ? esc(on.map((v, i) => (o.num && on.length > 1 ? i + 1 + '. ' : '') + v).join(', ')) : `<span class="muted">${esc(o.ph || 'wählen …')}</span>`);
+  return `<details class="dd${o.err ? ' err' : ''}" data-ddk="${esc(key)}" ${ddOpenSet.has(key) ? 'open' : ''}><summary>${sum}</summary><div class="ddl">${list.map(v => `<label><input type="checkbox" data-dd="${esc(key)}" value="${esc(v)}" ${on.includes(v) ? 'checked' : ''}>${esc(v)}</label>`).join('') || `<div class="muted" style="padding:8px">${esc(o.empty || 'Noch nichts angelegt.')}</div>`}${o.extra || ''}</div></details>`;
+}
+const ddClose = () => { ddOpenSet.clear(); document.querySelectorAll('details.dd[open]').forEach(d => d.open = false) };
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.dd')) { if (d.open) { document.querySelectorAll('details.dd[open]').forEach(x => { if (x !== d) x.open = false }); ddOpenSet.clear(); ddOpenSet.add(d.dataset.ddk) } else ddOpenSet.delete(d.dataset.ddk) } }, true);
+document.addEventListener('click', e => { if (!e.target.closest('details.dd')) document.querySelectorAll('details.dd[open]').forEach(d => d.open = false) });
 function renderFjPlan() {
   const w = workers(), ids = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   const jd = fjTp ? fjTp.sel() : [], dl = jd.length ? jd : dienste().map(d => d.name);
-  const typed = [...$('fjMach').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
-  const ml = [...new Set([...typed, ...alive().filter(o => o.type === 'machine').map(m => m.name)])], noM = $('fjNoM').checked;
+  const ml = [...new Set([...alive().filter(o => o.type === 'machine').map(m => m.name).sort((a, b) => a.localeCompare(b, 'de')), ...ids.flatMap(id => fjPlan[id]?.machines || [])])];
   $('fjPlanW').hidden = !ids.length;
-  const chips = (id, k, list, on) => list.map(v => `<button type="button" data-p="${esc(id)}" data-k="${k}" data-v="${esc(v)}" class="${on.includes(v) ? 'on' : ''}">${esc(v)}</button>`).join('');
   $('fjPlan').innerHTML = ids.map(id => { const pl = fjPlan[id] || {}, d = pl.dienste || [], m = pl.machines || [];
     return `<div class="plan"><b><span class="sw" style="background:${colorOf(id)}"></span>${esc(w[id] || '?')}</b>
-      <div class="tp"><small>Dienstleistung:</small>${dl.length ? chips(id, 'dienste', [...new Set([...dl, ...d])], d) : '<span class="muted">erst oben Dienstleistungen anlegen</span>'}</div>
-      ${noM ? '' : `<div class="tp"><small>Maschine:</small>${ml.length ? chips(id, 'machines', [...new Set([...ml, ...m])], m) : '<span class="muted">erst oben Maschine 1 eintragen</span>'}</div>`}</div>` }).join('');
+      <div class="pr"><small>Dienstleistung</small>${ddChk('pd:' + id, [...new Set([...dl, ...d])], d, { ph: 'Dienstleistung wählen …', empty: 'Erst Dienstleistungen anlegen.' })}</div>
+      <div class="pr"><small>Maschine *</small>${ddChk('pm:' + id, pl.noMach ? [] : ml, m, { ph: 'Maschine wählen (Pflicht) …', err: pl.err && !m.length && !pl.noMach, sum: pl.noMach ? 'Ohne Maschine tätig' : null, empty: pl.noMach ? '' : 'Noch keine Maschine angelegt.',
+        extra: `<label><input type="checkbox" data-nom="${esc(id)}" ${pl.noMach ? 'checked' : ''}>Ohne Maschine tätig</label>${pl.noMach ? '' : `<button type="button" class="ddadd" data-addm="${esc(id)}">+ Neue Maschine anlegen</button>`}` })}</div></div>` }).join('');
 }
-$('fjPlan').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return;
-  const pl = fjPlan[b.dataset.p] ||= {}, l = pl[b.dataset.k] ||= [], i = l.indexOf(b.dataset.v); if (i >= 0) l.splice(i, 1); else l.push(b.dataset.v); renderFjPlan() });
+$('fjPlan').addEventListener('change', e => { const c = e.target;
+  if (c.dataset.nom) { const pl = fjPlan[c.dataset.nom] ||= {}; pl.noMach = c.checked; if (c.checked) pl.machines = []; return renderFjPlan() }
+  if (!c.dataset.dd) return; const [k, id] = [c.dataset.dd.slice(0, 2), c.dataset.dd.slice(3)], pl = fjPlan[id] ||= {}, l = pl[k === 'pd' ? 'dienste' : 'machines'] ||= [], i = l.indexOf(c.value);
+  if (c.checked && i < 0) l.push(c.value); if (!c.checked && i >= 0) l.splice(i, 1); renderFjPlan() });
+$('fjPlan').addEventListener('click', e => { const b = e.target.closest('button[data-addm]'); if (!b) return; const id = b.dataset.addm; ddClose(); openMach(null, n => { const pl = fjPlan[id] ||= {}; (pl.machines ||= []).includes(n) || pl.machines.push(n); renderFjPlan() }) });
 $('fjWorkers').addEventListener('change', renderFjPlan);
 $('fjTaet').addEventListener('click', () => setTimeout(renderFjPlan));
 $('fjTaet').addEventListener('change', () => setTimeout(renderFjPlan));
@@ -1070,20 +1092,20 @@ $('djForm').addEventListener('submit', e => {
   if ($('fjDateEnd').value && $('fjDate').value && $('fjDateEnd').value < $('fjDate').value) { $('fjErr').textContent = 'Das geplante Enddatum liegt vor dem Startdatum.'; $('fjDateEnd').focus(); return }
   const kunde = $('fjKunde').value.trim();
   if (!kunde) { $('fjErr').textContent = 'Bitte den Kunden eintragen.'; $('fjKunde').focus(); return }
-  const noMach = $('fjNoM').checked, mv = [...$('fjMach').querySelectorAll('input')].map(i => i.value.trim());
-  if (!noMach && !mv[0]) { $('fjErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('fjMach').querySelector('input').focus(); return }
+  const w0 = workers(), as0 = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value), miss = as0.filter(id => !fjPlan[id]?.noMach && !(fjPlan[id]?.machines || []).length);
+  if (miss.length) { miss.forEach(id => (fjPlan[id] ||= {}).err = true); renderFjPlan(); $('fjErr').textContent = `Bitte für ${miss.map(id => w0[id] || '?').join(', ')} eine Maschine wählen – oder „Ohne Maschine tätig“ ankreuzen.`; $('fjPlanW').scrollIntoView({ block: 'center' }); return }
   if (!['ja', 'nein'].includes($('fjAnf').value)) { $('fjErr').textContent = 'Bitte auswählen, ob Anfahrtskosten berechnet werden.'; $('fjAnf').focus(); return }
-  const machinesL = noMach ? [] : [...new Set(mv.filter(Boolean))];
+  const noMach = as0.length > 0 && as0.every(id => fjPlan[id]?.noMach), machinesL = as0.length ? [] : (editJob?.machines || []).slice();
   { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   // Einteilung nur für zugewiesene Mitarbeiter; deren Dienstleistungen/Maschinen gehören auch zum Auftrag
-  const plan = {}; for (const id of assigned) { const pl = fjPlan[id] || {}, d = (pl.dienste || []).filter(Boolean), m = noMach ? [] : (pl.machines || []).filter(Boolean); if (d.length || m.length) plan[id] = { dienste: d, machines: m } }
+  const plan = {}; for (const id of assigned) { const pl = fjPlan[id] || {}, d = (pl.dienste || []).filter(Boolean), m = pl.noMach ? [] : (pl.machines || []).filter(Boolean); plan[id] = { dienste: d, machines: m, noMach: !!pl.noMach } }
   const taetL = fjTp.get(); for (const p of Object.values(plan)) for (const d of p.dienste) if (!taetL.includes(d)) taetL.push(d);
   for (const p of Object.values(plan)) for (const m of p.machines) if (!machinesL.includes(m)) machinesL.push(m);
   ensureDienste(taetL); const taet = taetL.join(', ');
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, datumBis: $('fjDateEnd').value || null, resp: $('fjResp').value.trim(),
     assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, anfahrt: $('fjAnf').value === 'ja', taet, plan, fragen: fjFr.slice(), note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
-  putObj(o); selJob = o.id; $('dJob').close();
+  putObj(o); selJob = o.id; $('fjErr').textContent = ''; $('dJob').close();
   fjSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name, byId: me.id, t: Date.now() + i + 1 }) });
   note(`Auftrag „${name}“ gespeichert${assigned.length ? ' und ' + assigned.length + ' Fahrer(n) zugewiesen' : ''}. Die Fahrer sehen ihn in der App.`);
 });
@@ -1313,13 +1335,12 @@ function ensureDienste(names) { names.forEach((n, i) => { if (!dienstByName(n)) 
 function taetPick(box, sel) {
   sel = sel.slice();
   const draw = () => {
-    const names = [...new Set([...dienste().map(d => d.name), ...sel])].filter(n => !sel.includes(n));
-    box.innerHTML = `<ul class="pkl">${sel.map((n, i) => `<li><span>${sel.length > 1 ? i + 1 + '. ' : ''}${esc(n)}</span><button type="button" data-rm="${i}" aria-label="${esc(n)} entfernen">✕</button></li>`).join('')}</ul>`
-      + `<select class="pks" aria-label="Dienstleistung wählen"><option value="">${sel.length ? '+ weitere Dienstleistung wählen …' : '+ Dienstleistung wählen …'}</option>${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}<option value="__new">+ Neue Dienstleistung anlegen …</option></select>`;
+    const names = [...new Set([...dienste().map(d => d.name), ...sel])];
+    box.innerHTML = ddChk('taet', names, sel, { ph: 'Dienstleistungen wählen …', num: true, extra: '<button type="button" class="ddadd" data-add="1">+ Neue Dienstleistung anlegen</button>' });
   };
   const pick = name => { if (!sel.includes(name)) sel.push(name); draw(); box.dispatchEvent(new Event('change', { bubbles: true })) };
-  box.onclick = e => { const b = e.target.closest('button[data-rm]'); if (!b) return; sel.splice(+b.dataset.rm, 1); draw() };
-  box.onchange = e => { const t = e.target; if (!t.matches?.('select.pks') || !t.value) return; if (t.value === '__new') { t.value = ''; openDienst(null, pick); return } pick(t.value) };
+  box.onclick = e => { if (e.target.closest('button[data-add]')) { ddClose(); openDienst(null, pick) } };
+  box.onchange = e => { const c = e.target; if (!c.matches?.('input[data-dd]')) return; const i = sel.indexOf(c.value); if (c.checked && i < 0) sel.push(c.value); if (!c.checked && i >= 0) sel.splice(i, 1); draw() };
   draw();
   return { sel: () => sel.slice(), get: () => sel.slice(), redraw: draw };
 }
@@ -1394,8 +1415,9 @@ $('mlAll').addEventListener('click', () => { const ms = alive().filter(o => o.ty
   const names = [...new Set([...ms.map(m => m.name), ...allEins().flatMap(machsOfE)])];
   download(`maschinenbuch-alle-${new Date().toLocaleDateString('sv')}.csv`, csvOf([ML_HEAD, ...names.flatMap(n => mlRows(n, machLog(n)))]), 'text/csv') });
 let mqM = null, mqFr = [];
-function openMach(m) {
-  mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
+let mqAfter = null;
+function openMach(m, after) {
+  mqAfter = after || null; mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
   $('mqTitle').textContent = m ? 'Maschine bearbeiten' : 'Neue Maschine';
   $('mqName').value = m?.name || ''; $('mqBhz').checked = m ? m.bhz !== false : true; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
   frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); if (!m) $('mqName').focus();
@@ -1415,7 +1437,7 @@ $('mqSave').addEventListener('click', () => {
   if (alive().some(o => o.type === 'machine' && o.id !== mqM && o.name.toLowerCase() === name.toLowerCase())) { $('mqErr').textContent = `Die Maschine „${name}“ gibt es schon.`; return }
   if (breite !== null && !(breite > 0 && breite <= 60)) { $('mqErr').textContent = 'Arbeitsbreite bitte zwischen 0 und 60 m.'; return }
   putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
-  note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close();
+  note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close(); if (mqAfter) { const f = mqAfter; mqAfter = null; f(name) }
 });
 $('machRows').addEventListener('click', e => {
   const fb = e.target.closest('button[data-m=fr]'); if (fb) { const m = objs[fb.dataset.id]; if (m) openMach(m); return }
