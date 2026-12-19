@@ -156,6 +156,8 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .trw .day{padding-left:28px;font-weight:400}
 .vx{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #e0262f;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 .vx.m{width:16px;height:16px;margin:3px;opacity:.75;border-width:2px;background:#ffe3e3}
+#nameBtn{position:absolute;left:10px;top:180px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+body.noNames .leaflet-tooltip.fl{display:none}
 #locBtn{position:absolute;left:10px;top:132px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 #bigBtn{position:absolute;left:10px;top:84px;z-index:1000;min-height:40px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 body.big header,body.big #jobRow,body.big .stats,body.big .ctl{display:none}
@@ -208,6 +210,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <div id="map"></div>
   <button id="bigBtn" aria-label="Karte vergrößern">⛶ Groß</button>
   <button id="locBtn" aria-label="Mein Standort">◎ Mein Standort</button>
+  <button id="nameBtn" aria-label="Flächennamen aus- oder einblenden">Namen aus</button>
   <div id="trChip" hidden><span id="trChipT"></span><button id="trChipF">Filter</button><button id="trChipX">Beenden</button></div>
   <div id="bar"><p id="barTxt"></p><div class="row" id="barBtns"></div></div>
 </main>
@@ -216,6 +219,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label>
   <button id="jobBtn" class="pri">Auftrag wählen</button>
   <button id="jobFields" hidden>Flächen</button>
+  <button id="jobNf" hidden>Notizen &amp; Fuhren</button>
   <button id="jobWidth" hidden>Arbeitsbreite</button>
   <button id="jobEnd" class="pri" hidden>Einsatz beenden</button>
   <button id="abfEnd" class="pri" hidden>Ankunft stempeln</button>
@@ -504,10 +508,31 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   </form>
 </dialog>
 
+<dialog id="dNf">
+  <div class="dh"><h2 id="nfTitle">Notizen &amp; Fuhren</h2><button id="nfClose">Schließen</button></div>
+  <div class="db">
+    <p class="info" id="nfInfo"></p>
+    <h3 style="margin-top:4px">Fuhrenzähler</h3>
+    <p class="nfsum" id="nfSum"></p>
+    <div class="two"><div><label for="nfMenge">Menge je Fuhre (optional)</label><input id="nfMenge" inputmode="decimal" maxlength="8" placeholder="z.B. 18" autocomplete="off"></div>
+      <div><label for="nfEinh">Einheit</label><select id="nfEinh"><option value="t">Tonnen (t)</option><option value="m³">Kubik (m³)</option><option value="l">Liter (l)</option><option value="kg">Kilogramm (kg)</option><option value="Stück">Stück</option></select></div></div>
+    <button type="button" class="pri" id="nfPlus" style="width:100%;min-height:60px;font-size:20px">+1 Fuhre</button>
+    <ul class="l" id="nfFList" style="margin-top:8px"></ul>
+    <h3>Notizen (Text und Foto)</h3>
+    <label for="nfText">Notiz</label><textarea id="nfText" maxlength="1000" placeholder="z.B. Zufahrt nur über den Feldweg, Stein an der Nordecke"></textarea>
+    <label for="nfFile">Foto (optional)</label><input type="file" id="nfFile" accept="image/*" capture="environment">
+    <img id="nfPrev" alt="Vorschau Foto" hidden style="max-width:100%;max-height:240px;border-radius:8px;margin-bottom:10px">
+    <p class="info err-t" id="nfErr"></p>
+    <button type="button" class="pri2" id="nfSave" style="width:100%">Notiz speichern</button>
+    <ul class="l" id="nfNList" style="margin-top:8px"></ul>
+  </div>
+</dialog>
+
 <dialog id="dFields">
   <div class="dh"><h2 id="fTitle">Flächen</h2><button id="fClose">Schließen</button></div>
   <div class="db">
     <p class="info" id="fInfo"></p>
+    <div class="btns" style="margin-bottom:8px"><button type="button" id="fNfAll">Auftrag allgemein: Notizen &amp; Fuhren</button></div>
     <ul class="l" id="fList"></ul>
     <div id="fAddW"><label for="fAdd">Fläche zum Auftrag hinzufügen</label><select id="fAdd"></select></div>
   </div>
@@ -673,9 +698,9 @@ const me = load(K.me, null) || { id: rid(), name: '' };
 save(K.me, me);
 
 // ---------- Karte ----------
-const map = L.map('map').setView([51.16, 10.45], 6);
-const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Luftbild © Esri' });
+const map = L.map('map', { maxZoom: 22 }).setView([51.16, 10.45], 6);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19, attribution: 'Luftbild © Esri' });
 osm.addTo(map);
 L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'topright' }).addTo(map);
 const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}" style="background:${col}">${esc(txt)}</div>`, iconSize: null, iconAnchor: [12, 12] });
@@ -761,7 +786,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 10';
+const APP_VER = '19.12.2026 / 11';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -811,19 +836,19 @@ function renderObjs() {
   objLayer.clearLayers();
   const aj = live?.eins ? objs[live.eins.job] : null, ord = aj ? jobAreas(aj).map(a => a.id) : [];
   for (const o of marks()) {
-    if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(esc(o.name || 'Punkt'), { className: 'nm', direction: 'top', offset: [0, -12] }).addTo(objLayer);
+    if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(esc(o.name || 'Punkt'), { className: 'nm fl', direction: 'top', offset: [0, -12] }).addTo(objLayer);
     else {
       const n = ord.indexOf(o.id), act = live?.field === o.id;
       L.polygon(o.c, { color: act ? '#0d8a4f' : '#f0a400', weight: act ? 4 : 3, fillOpacity: act ? .32 : .22 }).bindPopup(() => popHtml(o))
-        .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${aj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm', sticky: n < 0, permanent: n >= 0, direction: 'center' }).addTo(objLayer);
+        .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${aj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm fl', sticky: n < 0, permanent: n >= 0, direction: 'center' }).addTo(objLayer);
     }
   }
 }
 function putObj(o, fromNet, quiet) {
   const old = objs[o.id];
   if (old && old.t >= o.t) return false;
-  objs[o.id] = o; if (o.type === 'tank' && okImg(o.img)) imgPut(o.id, o.img);
-  if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true) }
+  objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img);
+  if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr') scheduleNews();
   return true;
@@ -1218,7 +1243,7 @@ function renderJob(force) {
   if (html === jobHtml && !force) return;
   jobHtml = html; $('jobTxt').innerHTML = html;
   $('gpsTg').hidden = !!j || !!live?.abf; $('abfEnd').hidden = !live?.abf || !!j; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
-  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length;
+  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length; $('jobNf').hidden = !j;
   $('jobNames').innerHTML = alive().filter(o => o.type === 'job').map(o => `<option value="${esc(o.name)}">`).join('');
 }
 $('gpsFree').addEventListener('change', () => {
@@ -1243,7 +1268,7 @@ function renderJobs() {
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
-    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
+    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="nf" data-id="${esc(o.id)}">Notizen &amp; Fuhren</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
   $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgerechnete Aufträge (${done.length})`;
   $('jSignedW').hidden = !signed.length;
@@ -1288,6 +1313,7 @@ function jobClick(e) {
   if (b.dataset.j === 'go') openStart(o.id);
   if (b.dataset.j === 'rep') openRep(o.id);
   if (b.dataset.j === 'fields') openFields(o.id);
+  if (b.dataset.j === 'nf') openNf(o.id, null);
   if (b.dataset.j === 'tracks') openTracks(o.id);
   if (b.dataset.j === 'tank') openTank(o.id);
   if (b.dataset.j === 'abf') startAbf(o.id);
@@ -1568,7 +1594,7 @@ function renderFields() {
   const bk = fieldBook(j, act && live ? fieldSums(live, live.eins.id) : null);
   $('fList').innerHTML = as.length ? as.map((a, i) => `<li><span class="t">${i + 1}. ${esc(a.name || 'Fläche')}${live?.field === a.id ? ' (aktiv' + (live.taet ? ': ' + esc(live.taet) : '') + ')' : ''}</span>
     <span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), j.fieldsDone?.[a.id] ? 'erledigt' : 'offen', bk[a.id]?.h ? fmtHM(bk[a.id].h * 3600000) + ' h' : '', bk[a.id]?.ha ? haTxt(bk[a.id].ha) + ' ha bearbeitet' : '', bk[a.id]?.k.join(', '), (cs => cs.length ? 'Abdeckung heute ' + Math.round((coverage(a, cs) || 0) * 100) + ' %' : bk[a.id]?.cov != null ? 'Abdeckung ' + Math.round(bk[a.id].cov * 100) + ' %' : '')(live ? covSegs(live, a.id) : [])].filter(Boolean).join(' · '))}</span>
-    <span class="a">${act ? (live.field === a.id ? `<button data-f="start" data-id="${esc(a.id)}">Tätigkeit wechseln</button>` : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button>${navA(a)}
+    <span class="a">${act ? (live.field === a.id ? `<button data-f="start" data-id="${esc(a.id)}">Tätigkeit wechseln</button>` : `<button class="pri" data-f="start" data-id="${esc(a.id)}">Starten</button>`) : ''}<button data-f="show" data-id="${esc(a.id)}">Zeigen</button><button data-f="nf" data-id="${esc(a.id)}">Notizen &amp; Fuhren${(n => n ? ' (' + n + ')' : '')(fuhrenOf(fJob, a.id).length + fnotesOf(fJob, a.id).length)}</button>${navA(a)}
     ${lead ? `<button data-f="up" data-id="${esc(a.id)}" ${i ? '' : 'disabled'} aria-label="nach oben">▲</button><button data-f="down" data-id="${esc(a.id)}" ${i < as.length - 1 ? '' : 'disabled'} aria-label="nach unten">▼</button>` : ''}
     <button data-f="done" data-id="${esc(a.id)}">${j.fieldsDone?.[a.id] ? 'Wieder offen' : 'Erledigt'}</button>${lead ? `<button data-f="rm" data-id="${esc(a.id)}">Entfernen</button>` : ''}</span></li>`).join('')
     : '<li class="empty">Diesem Auftrag sind noch keine Flächen zugeordnet.</li>';
@@ -1581,6 +1607,7 @@ $('fClose').addEventListener('click', () => $('dFields').close());
 $('fAdd').addEventListener('change', () => { const v = $('fAdd').value; if (v) saveJob({ areas: jobAreas(objs[fJob]).map(a => a.id).concat(v) }) });
 $('fList').addEventListener('click', e => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
+  if (b.dataset.f === 'nf') { openNf(fJob, b.dataset.id); return }
   const j = objs[fJob], ids = jobAreas(j).map(a => a.id), id = b.dataset.id, i = ids.indexOf(id);
   if (b.dataset.f === 'start') { $('dFields').close(); openFieldStart(id) }
   if (b.dataset.f === 'show') { $('dFields').close(); follow = false; map.fitBounds(L.latLngBounds(objs[id].c), { padding: [40, 40] }) }
@@ -1590,6 +1617,56 @@ $('fList').addEventListener('click', e => {
   if (b.dataset.f === 'rm') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } saveJob({ areas: ids.filter(x => x !== id) }) }
 });
 $('jobFields').addEventListener('click', () => { if (live?.job) openFields(live.job) });
+$('jobNf').addEventListener('click', () => { if (live?.job) openNf(live.job, live.field && jobAreas(objs[live.job]).some(a => a.id === live.field) ? live.field : null) });
+// ---------- Notizen & Fuhren je Fläche oder für den Auftrag allgemein ----------
+let nfJob = null, nfArea = null, nfImg = null;
+const NFK = 'gpstrack.nflast';
+function openNf(jobId, areaId) {
+  nfJob = jobId; nfArea = areaId || null; nfImg = null;
+  const j = objs[jobId], a = nfArea && objs[nfArea], last = load(NFK, {})[jobId + '|' + (nfArea || '')] || load(NFK, {})[jobId + '|'] || {};
+  $('nfTitle').textContent = a ? `Fläche: ${a.name || 'Fläche'}` : 'Auftrag allgemein';
+  $('nfInfo').textContent = [j?.name, j?.kunde, a ? fmtArea(areaOf(a.c)) : 'Notizen und Fuhren, die keiner Fläche zugeordnet sind'].filter(Boolean).join(' · ');
+  $('nfMenge').value = last.menge != null ? de(last.menge, 2).replace(/\./g, '') : ''; $('nfEinh').value = last.einheit || 't';
+  $('nfText').value = ''; $('nfFile').value = ''; $('nfPrev').hidden = true; $('nfErr').textContent = '';
+  renderNf(); if (!$('dNf').open) $('dNf').showModal();
+}
+function renderNf() {
+  if (!nfJob) return;
+  const fs = fuhrenOf(nfJob, nfArea), ns = fnotesOf(nfJob, nfArea), j = objs[nfJob], lock = !!j?.billed;
+  $('nfSum').innerHTML = fs.length ? `<b style="font-size:22px">${esc(fuhrenTxt(fs))}</b>` : '<span class="info">Noch keine Fuhre gezählt.</span>';
+  $('nfFList').innerHTML = fs.slice().reverse().slice(0, 30).map((x, i) => `<li><span class="t">${fs.length - i}. Fuhre${x.menge ? ' · ' + esc(de(+x.menge, 2) + ' ' + (x.einheit || '')) : ''}</span><span class="s">${esc([new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), x.by].filter(Boolean).join(' · '))}</span>
+    <span class="a">${x.byId === me.id && !lock ? `<button type="button" data-nfdel="${esc(x.id)}">Löschen</button>` : ''}</span></li>`).join('');
+  $('nfNList').innerHTML = ns.length ? ns.map(x => `<li><span class="t" style="white-space:pre-wrap">${esc(x.text || '')}</span>${x.hasImg || x.img ? `<img data-beleg="${esc(x.id)}" alt="Foto zur Notiz" style="max-width:100%;max-height:260px;border-radius:8px;margin:6px 0">` : ''}<span class="s">${esc([new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), x.by].filter(Boolean).join(' · '))}</span>
+    <span class="a">${x.byId === me.id && !lock ? `<button type="button" data-nfdel="${esc(x.id)}">Löschen</button>` : ''}</span></li>`).join('') : '<li class="empty">Noch keine Notiz.</li>';
+  fillImgs($('nfNList'));
+  $('nfPlus').disabled = $('nfSave').disabled = lock;
+}
+$('fNfAll').addEventListener('click', () => openNf(fJob, null));
+$('nfClose').addEventListener('click', () => { $('dNf').close(); if ($('dFields').open) renderFields() });
+$('nfPlus').addEventListener('click', () => {
+  const v = $('nfMenge').value.trim(), menge = v ? num(v) : null, einheit = $('nfEinh').value;
+  if (v && !(menge > 0 && menge < 100000)) { $('nfErr').textContent = 'Bitte eine gültige Menge eintragen (oder leer lassen).'; $('nfMenge').focus(); return }
+  const now = Date.now(), all = load(NFK, {}); all[nfJob + '|' + (nfArea || '')] = { menge, einheit }; save(NFK, all);
+  putObj({ id: rid(12), type: 'fuhre', job: nfJob, jobName: objs[nfJob]?.name || '', area: nfArea, menge, einheit, when: now, by: me.name || 'Ohne Name', byId: me.id, t: now });
+  $('nfErr').textContent = ''; renderNf(); if (navigator.vibrate) navigator.vibrate(60);
+  note(`Fuhre gezählt: ${fuhrenTxt(fuhrenOf(nfJob, nfArea))}`);
+});
+$('nfFile').addEventListener('change', async () => {
+  const f = $('nfFile').files[0]; nfImg = null; $('nfPrev').hidden = true; if (!f) return;
+  $('nfSave').disabled = true; $('nfErr').textContent = 'Foto wird vorbereitet …';
+  try { nfImg = await shrinkPhoto(f); $('nfPrev').src = nfImg; $('nfPrev').hidden = false; $('nfErr').textContent = '' }
+  catch (err) { $('nfErr').textContent = 'Das Foto konnte nicht gelesen werden: ' + err.message }
+  $('nfSave').disabled = false;
+});
+$('nfSave').addEventListener('click', () => {
+  const text = $('nfText').value.trim();
+  if (!text && !nfImg) { $('nfErr').textContent = 'Bitte einen Text eintragen oder ein Foto wählen.'; $('nfText').focus(); return }
+  const now = Date.now();
+  putObj({ id: rid(12), type: 'fnote', job: nfJob, jobName: objs[nfJob]?.name || '', area: nfArea, text, img: nfImg || undefined, hasImg: !!nfImg, when: now, by: me.name || 'Ohne Name', byId: me.id, t: now });
+  nfImg = null; $('nfText').value = ''; $('nfFile').value = ''; $('nfPrev').hidden = true; $('nfErr').textContent = ''; renderNf(); note('Notiz gespeichert.');
+});
+$('dNf').addEventListener('click', e => { const b = e.target.closest('button[data-nfdel]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return }
+  const o = objs[b.dataset.nfdel]; if (o) putObj({ id: o.id, type: o.type, job: o.job, area: o.area, deleted: true, by: me.name || 'Ich', byId: me.id, t: Date.now() }); renderNf() });
 
 // ---------- Auftragsbericht (alle Mitarbeiter eines Auftrags) ----------
 let repJob = null;
@@ -1731,13 +1808,25 @@ $('gSave').addEventListener('click', () => {
 
 // Dokument
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-function stripImg(key, val) { return key === 'img' && this && this.type === 'tank' ? undefined : val }
+const IMG_T = ['tank', 'fnote'];
+function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
 const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId).sort((a, b) => (a.start || 0) - (b.start || 0));
+const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
+const fnotesOf = (jobId, area) => alive().filter(o => o.type === 'fnote' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (b.when || b.t) - (a.when || a.t));
+// Fuhren zusammenfassen: je Einheit Anzahl und Summe
+function fuhrenSum(xs) { const by = {}; let n = 0; for (const x of xs) { n++; const u = x.einheit || ''; const b = by[u] ||= { n: 0, m: 0 }; b.n++; b.m += +x.menge || 0 } return { n, by } }
+const fuhrenTxt = xs => { const s = fuhrenSum(xs); return s.n ? `${s.n} ${s.n === 1 ? 'Fuhre' : 'Fuhren'}` + Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => ` · ${de(b.m, 2)} ${u}`).join('') : '' };
+function fuhrenDoc(j) {
+  const xs = fuhrenOf(j.id); if (!xs.length) return '';
+  const groups = {}; for (const x of xs) (groups[x.area || ''] ||= []).push(x);
+  return `<h4>Fuhren</h4><table><thead><tr><th>Fläche</th><th class="n">Fuhren</th><th class="n">Menge</th></tr></thead><tbody>${Object.entries(groups).map(([a, g]) => { const s = fuhrenSum(g);
+    return `<tr><td>${esc(a ? objs[a]?.name || 'Fläche' : 'Auftrag allgemein')}</td><td class="n">${s.n}</td><td class="n">${Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => esc(de(b.m, 2) + ' ' + u)).join('<br>') || '–'}</td></tr>` }).join('')}</tbody></table>`;
+}
 function abfDoc(j, d) {
   const xs = abfOf(j.id); if (!xs.length) return '';
   const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
@@ -1825,6 +1914,7 @@ function docHtml(jobId) {
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
   ${abfDoc(j, d)}
+  ${fuhrenDoc(j)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
@@ -1876,6 +1966,7 @@ $('dcCsv').addEventListener('click', () => {
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of fuhrenOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', '', '', '', '', '', '', `Fuhre${x.area ? ' ' + (objs[x.area]?.name || 'Fläche') : ''}${x.menge ? ' ' + de(+x.menge, 2) + ' ' + (x.einheit || '') : ''}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
@@ -2672,6 +2763,9 @@ $('locBtn').addEventListener('click', e => {
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 L.DomEvent.disableClickPropagation($('locBtn'));
+const nameUi = () => { const off = load('gpstrack.noNames', false); document.body.classList.toggle('noNames', off); $('nameBtn').textContent = off ? 'Namen an' : 'Namen aus' };
+$('nameBtn').addEventListener('click', e => { e.stopPropagation(); save('gpstrack.noNames', !load('gpstrack.noNames', false)); nameUi() });
+L.DomEvent.disableClickPropagation($('nameBtn')); nameUi();
 map.on('click', () => { if (!mode && small() && !document.body.classList.contains('big')) setBig(true) });
 ['addPt', 'addArea'].forEach(id => $(id).addEventListener('click', () => { if (small()) setBig(true, true) }));
 

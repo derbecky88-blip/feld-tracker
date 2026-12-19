@@ -91,6 +91,7 @@ dialog::backdrop{background:rgba(5,8,20,.55)}
 .tp button.on::before{content:"✓ "}
 .plan{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}.plan b{display:block;margin-bottom:4px}.plan .tp{margin-bottom:6px}.plan small{color:var(--muted);font-weight:600;margin-right:4px}
 .tp.pk{display:block}
+ul.nl{list-style:none;padding:0;margin:4px 0 8px}ul.nl li{border-top:1px solid var(--line);padding:6px 0}
 details.dd{position:relative;flex:1;min-width:0}
 details.dd>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 34px 9px 10px;background:#fff;font-weight:600;min-height:40px;box-sizing:border-box;position:relative}
 details.dd>summary::-webkit-details-marker{display:none}
@@ -108,6 +109,7 @@ details.dd.err>summary{border-color:var(--red)}
 select.pks{width:100%}
 .seg2{display:flex;gap:6px;margin:6px 0}.seg2 button{min-height:36px;font-size:13px}.seg2 button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
 a.nav{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;margin:4px 4px 0 0;border:1px solid #9bb7f5;border-radius:8px;background:#eef3ff;color:#1240e0;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+body.noNames .leaflet-tooltip.fl{display:none}
 #locBtn{position:absolute;left:10px;bottom:24px;z-index:1000;min-height:36px;font-size:13px;padding:0 10px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .tp .tpx{display:flex;gap:6px;flex:1 1 100%;margin-top:2px}.tp .tpx input{flex:1;margin:0}
 .ord{list-style:none;margin:0;padding:0}
@@ -216,7 +218,7 @@ body.mapBig #drawBtns button{min-height:44px}
     <div id="map"></div>
     <button id="locBtn" type="button" title="Karte auf meinen Standort zentrieren">◎ Mein Standort</button>
     <div id="mapCtl">
-      <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button><button id="drawBtn" title="Neue Fläche auf der Karte einzeichnen">+ Fläche zeichnen</button>
+      <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button><button id="drawBtn" title="Neue Fläche auf der Karte einzeichnen">+ Fläche zeichnen</button><button id="nameBtn" title="Flächennamen auf der Karte aus- oder einblenden">Namen aus</button>
     </div>
     <div id="drawBar" hidden><div id="drawTxt"></div><div id="drawBtns"></div></div>
   </div>
@@ -528,7 +530,7 @@ function workers() {   // id -> Name
 function putObj(o, fromNet) {
   const old = objs[o.id];
   if (old && (old.t || 0) >= (o.t || 0)) return false;
-  objs[o.id] = o; if (o.type === 'tank' && okImg(o.img)) imgPut(o.id, o.img); save(K.objs, objs);
+  objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img); save(K.objs, objs);
   if (!fromNet) teamPub('obj/' + o.id, o);
   schedule(); return true;
 }
@@ -567,13 +569,25 @@ function totals(rows) {
   return t;
 }
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-function stripImg(key, val) { return key === 'img' && this && this.type === 'tank' ? undefined : val }
+const IMG_T = ['tank', 'fnote'];
+function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
 const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId).sort((a, b) => (a.start || 0) - (b.start || 0));
+const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
+const fnotesOf = (jobId, area) => alive().filter(o => o.type === 'fnote' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (b.when || b.t) - (a.when || a.t));
+// Fuhren zusammenfassen: je Einheit Anzahl und Summe
+function fuhrenSum(xs) { const by = {}; let n = 0; for (const x of xs) { n++; const u = x.einheit || ''; const b = by[u] ||= { n: 0, m: 0 }; b.n++; b.m += +x.menge || 0 } return { n, by } }
+const fuhrenTxt = xs => { const s = fuhrenSum(xs); return s.n ? `${s.n} ${s.n === 1 ? 'Fuhre' : 'Fuhren'}` + Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => ` · ${de(b.m, 2)} ${u}`).join('') : '' };
+function fuhrenDoc(j) {
+  const xs = fuhrenOf(j.id); if (!xs.length) return '';
+  const groups = {}; for (const x of xs) (groups[x.area || ''] ||= []).push(x);
+  return `<h4>Fuhren</h4><table><thead><tr><th>Fläche</th><th class="n">Fuhren</th><th class="n">Menge</th></tr></thead><tbody>${Object.entries(groups).map(([a, g]) => { const s = fuhrenSum(g);
+    return `<tr><td>${esc(a ? objs[a]?.name || 'Fläche' : 'Auftrag allgemein')}</td><td class="n">${s.n}</td><td class="n">${Object.entries(s.by).filter(([u, b]) => b.m).map(([u, b]) => esc(de(b.m, 2) + ' ' + u)).join('<br>') || '–'}</td></tr>` }).join('')}</tbody></table>`;
+}
 function abfDoc(j, d) {
   const xs = abfOf(j.id); if (!xs.length) return '';
   const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
@@ -661,6 +675,7 @@ function docHtml(jobId) {
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
   ${abfDoc(j, d)}
+  ${fuhrenDoc(j)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
@@ -900,9 +915,9 @@ $('sMembers').addEventListener('change', e => { const s = e.target.closest('sele
 $('sMembers').addEventListener('click', e => { const b = e.target.closest('button[data-rm]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich?'; return } FTFB.removeMember(fbTid, b.dataset.rm).catch(err => note(FTFB.errMsg(err), true)) });
 
 // ---------- Karte ----------
-const map = L.map('map').setView([51.16, 10.45], 6);
-const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Luftbild © Esri' });
+const map = L.map('map', { maxZoom: 22 }).setView([51.16, 10.45], 6);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19, attribution: 'Luftbild © Esri' });
 L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'topright' }).addTo(map);
 const areaLayer = L.layerGroup().addTo(map), trailLayer = L.layerGroup().addTo(map), peerLayer = L.layerGroup().addTo(map);
 const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}" style="background:${col}">${esc(txt)}</div>`, iconSize: null, iconAnchor: [12, 12] });
@@ -925,15 +940,17 @@ $('locBtn').addEventListener('click', () => {
   { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 L.DomEvent.disableClickPropagation($('locBtn'));
+const nameUi = () => { const off = load('buero.noNames', false); document.body.classList.toggle('noNames', off); $('nameBtn').textContent = off ? 'Namen an' : 'Namen aus' };
+$('nameBtn').addEventListener('click', () => { save('buero.noNames', !load('buero.noNames', false)); nameUi() }); nameUi();
 map.on('popupopen', () => { if (dmode) setTimeout(() => map.closePopup()) });
 function renderMap() {
   areaLayer.clearLayers(); trailLayer.clearLayers(); peerLayer.clearLayers();
   const sj = selJob && objs[selJob], ord = sj ? jobAreas(sj).map(a => a.id) : [];
   for (const o of marks()) {
-    if (o.type === 'point') { L.circleMarker(o.c, { radius: 6, color: '#fff', weight: 2, fillColor: '#f0a400', fillOpacity: 1 }).bindTooltip(esc(o.name || 'Punkt')).bindPopup(() => navPop(o)).addTo(areaLayer); continue }
+    if (o.type === 'point') { L.circleMarker(o.c, { radius: 6, color: '#fff', weight: 2, fillColor: '#f0a400', fillOpacity: 1 }).bindTooltip(esc(o.name || 'Punkt'), { className: 'fl' }).bindPopup(() => navPop(o)).addTo(areaLayer); continue }
     const n = ord.indexOf(o.id);
     L.polygon(o.c, { color: n >= 0 ? '#1240e0' : '#f0a400', weight: n >= 0 ? 4 : 2, fillOpacity: n >= 0 ? .25 : .15 })
-      .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${sj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm', permanent: n >= 0, direction: 'center', sticky: n < 0 }).bindPopup(() => navPop(o)).addTo(areaLayer);
+      .bindTooltip(esc(`${n >= 0 ? n + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}${sj?.fieldsDone?.[o.id] ? ' ✓' : ''}`), { className: 'nm fl', permanent: n >= 0, direction: 'center', sticky: n < 0 }).bindPopup(() => navPop(o)).addTo(areaLayer);
   }
   const bounds = [];
   for (const id of Object.keys(peers)) {
@@ -1005,6 +1022,8 @@ function renderJobDetail() {
     <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => (w[id] || j.assignedNames?.[id] || '?') + (j.plan?.[id] ? ' (' + [...j.plan[id].dienste, ...j.plan[id].machines].join(', ') + ')' : '')).join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
     ${(xs => xs.length ? `<p><b>Abfahrt gestempelt:</b> ${xs.length} · ${esc(de(xs.reduce((s, x) => s + (+x.h || 0), 0), 2))} h – siehe Bericht</p>` : '')(abfOf(j.id))}
+    ${(fs => { if (!fs.length) return ''; const g = {}; fs.forEach(x => (g[x.area || ''] ||= []).push(x)); return `<p><b>Fuhren:</b> ${Object.entries(g).map(([ar, xs]) => `${esc(ar ? objs[ar]?.name || 'Fläche' : 'allgemein')}: ${esc(fuhrenTxt(xs))}`).join(' · ')}</p>` })(fuhrenOf(j.id))}
+    ${(ns => ns.length ? `<details class="notes" open><summary><b>Notizen der Fahrer (${ns.length})</b></summary><ul class="nl">${ns.map(x => `<li><b>${esc(x.area ? objs[x.area]?.name || 'Fläche' : 'Auftrag allgemein')}</b> <span class="muted">${esc([new Date(x.when || x.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), x.by].filter(Boolean).join(' · '))}</span>${x.text ? `<div style="white-space:pre-wrap">${esc(x.text)}</div>` : ''}${x.hasImg || x.img ? `<img data-beleg="${esc(x.id)}" alt="Foto zur Notiz" style="max-width:320px;max-height:240px;border-radius:8px;margin-top:4px;cursor:zoom-in" onclick="window.open(this.src)">` : ''}</li>`).join('')}</ul></details>` : '')(fnotesOf(j.id))}
     ${(ts => ts.length ? `<p><b>Tankbelege:</b> ${ts.length} · ${esc(de(ts.reduce((s, x) => s + (+x.liter || 0), 0), 2))} l Diesel – siehe Bericht</p>` : '')(tanksOf(j.id))}
     ${jobAreas(j).length ? (bk => `<p><b>Flächen:</b> ${jobAreas(j).map((a, i) => `${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))}${bk[a.id]?.h ? ', ' + de(bk[a.id].h, 2) + ' h' : ''}${bk[a.id]?.ha ? ', ' + esc(haTxt(bk[a.id].ha)) + ' ha bearbeitet' : ''})${j.fieldsDone?.[a.id] ? ' ✓' : ''}`).join(' · ')}</p>`)(fieldBook(j)) : ''}
     <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead>
@@ -1016,6 +1035,7 @@ function renderJobDetail() {
       ${r?.sign ? `<button data-a="paid">${j.billed ? 'Als nicht abgerechnet markieren' : 'Als abgerechnet markieren'}</button>` : ''}
       <button data-a="del" class="danger">Löschen</button>
     </div></div>`;
+  fillImgs($('jobDetail'));
 }
 $('jobRows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (!tr) return; selJob = selJob === tr.dataset.id ? null : tr.dataset.id; schedule() });
 $('jobDetail').addEventListener('click', e => {
@@ -1188,6 +1208,7 @@ $('dcCsv').addEventListener('click', () => {
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of fuhrenOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', '', '', '', '', '', '', `Fuhre${x.area ? ' ' + (objs[x.area]?.name || 'Fläche') : ''}${x.menge ? ' ' + de(+x.menge, 2) + ' ' + (x.einheit || '') : ''}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvOf(rows), 'text/csv');
