@@ -761,50 +761,71 @@ let follow = true, firstFix = true;
 map.on('dragstart', () => follow = false);
 
 // Spur eines Arbeitstags, je Tätigkeit eingefärbt
-// Arbeitsbreite: bearbeiteter Streifen in echter Breite (eigene Ebene, halbtransparent, Überlappungen werden nicht dunkler)
-map.createPane('cov'); map.getPane('cov').style.zIndex = 390; map.getPane('cov').style.opacity = .45; map.getPane('cov').style.pointerEvents = 'none';
-const covLayer = L.layerGroup().addTo(map);
+// Arbeitsbreite: bearbeiteter Streifen in echter Breite (kräftig grün), Überlappungen (doppelt bearbeitet) rot darüber
+map.createPane('cov'); map.getPane('cov').style.zIndex = 390; map.getPane('cov').style.opacity = .72; map.getPane('cov').style.pointerEvents = 'none';
+map.createPane('ovl'); map.getPane('ovl').style.zIndex = 392; map.getPane('ovl').style.opacity = .8; map.getPane('ovl').style.pointerEvents = 'none';
+const covLayer = L.layerGroup().addTo(map), ovlRend = L.canvas({ pane: 'ovl', padding: .2 });
 let drawnDay = null;
 const mPerPx = lat => 40075016.686 * Math.cos(rad(lat)) / 2 ** (map.getZoom() + 8);
 map.on('zoomend', () => { if (drawnDay) drawCov(drawnDay) });
+const ovlCache = {};
 function drawCov(day) {
   covLayer.clearLayers(); if (!day) return;
+  const byF = {};
   for (const s of day.segs) if (s.a === 'arbeit' && s.w && s.f && objs[s.f] && s.pts.length > 1) {
+    (byF[s.f] ||= []).push(s);
     const px = s.w / mPerPx(s.pts[0][0]);
     if (px < 2) continue;   // zu weit herausgezoomt
     const runs = []; let run = [];   // nur die Teile der Spur innerhalb der Fläche
     for (const p of s.pts) { if (pip(p, objs[s.f].c)) run.push([p[0], p[1]]); else { if (run.length > 1) runs.push(run); run = [] } }
     if (run.length > 1) runs.push(run);
-    for (const r of runs) L.polyline(r, { pane: 'cov', color: '#13b05c', weight: px, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(covLayer);
+    for (const r of runs) L.polyline(r, { pane: 'cov', color: '#0a9a4a', weight: px, opacity: 1, lineCap: 'butt', lineJoin: 'round', interactive: false }).addTo(covLayer);
+  }
+  // Überlappungen: Rasterzellen, die bei einer späteren Überfahrt nochmal bearbeitet wurden
+  for (const [f, segs] of Object.entries(byF)) {
+    const key = segs.length + '|' + segs.reduce((n, s) => n + s.pts.length, 0), c = ovlCache[f];
+    if (!c || (c.key !== key && Date.now() - c.t > 6000)) ovlCache[f] = { key, t: Date.now(), g: covGrid(objs[f], segs) };
+    const g = ovlCache[f].g; if (!g || !g.ovl) continue;
+    for (let i = 0; i < g.nx; i++) { let j0 = -1;   // Zellen einer Spalte zu Rechtecken zusammenfassen
+      for (let j = 0; j <= g.ny; j++) { const o = j < g.ny && g.cell[i * g.ny + j] === 3;
+        if (o && j0 < 0) j0 = j; else if (!o && j0 >= 0) { L.rectangle([g.ll(i, j0), g.ll(i + 1, j)], { renderer: ovlRend, pane: 'ovl', stroke: false, fillColor: '#e11d48', fillOpacity: 1, interactive: false }).addTo(covLayer); j0 = -1 } } }
   }
 }
-// Abdeckung einer Fläche durch die Arbeitsstreifen (Rasterprüfung, ca. 4000 Zellen)
-function coverage(area, segs) {
+// Abdeckung einer Fläche durch die Arbeitsstreifen (Rasterprüfung). Jede Stelle zählt nur einmal;
+// wird sie bei einer späteren Überfahrt (mehr als 20 s danach) nochmal getroffen, ist das eine Überlappung.
+// Kleine Randüberdeckungen (GPS-Ungenauigkeit) bis 20 % der halben Breite, max. 1 m, zählen nicht als Überlappung.
+function covGrid(area, segs) {
   const c = area.c, k = Math.cos(rad(c[0][0])), xy = p => [p[1] * 111320 * k, p[0] * 110540];
   const P = c.map(xy), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const step = Math.max(.5, Math.sqrt(areaOf(c) / 4000)), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
-  if (nx * ny > 40000) return null;
+  const step = Math.max(.5, Math.sqrt(areaOf(c) / 12000)), nx = Math.ceil((x1 - x0) / step), ny = Math.ceil((y1 - y0) / step);
+  if (nx * ny > 60000) return null;
   const inPoly = (x, y) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins } return ins };
-  const cell = new Uint8Array(nx * ny); let tot = 0;
+  const cell = new Uint8Array(nx * ny), again = new Uint8Array(nx * ny), last = new Float64Array(nx * ny); let tot = 0;   // 1 = in Fläche, 2 = bearbeitet, 3 = doppelt
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (inPoly(x0 + (i + .5) * step, y0 + (j + .5) * step)) { cell[i * ny + j] = 1; tot++ }
   if (!tot) return null;
-  let hit = 0;
+  let hit = 0, ovl = 0;
   for (const s of segs) {
-    const r = s.w / 2, Q = s.pts.map(xy);
+    const r = s.w / 2, ri = Math.max(0, r - Math.min(1, r * .2)), Q = s.pts.map(xy);
     for (let n = 1; n < Q.length; n++) {
-      const [ax, ay] = Q[n - 1], [bx, by] = Q[n], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+      const [ax, ay] = Q[n - 1], [bx, by] = Q[n], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9, tm = s.pts[n][2] || 0;
       const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / step)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx) + r - x0) / step));
       const j0 = Math.max(0, Math.floor((Math.min(ay, by) - r - y0) / step)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by) + r - y0) / step));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-        if (cell[i * ny + j] !== 1) continue;
+        const q = i * ny + j; if (!cell[q]) continue;
         const x = x0 + (i + .5) * step, y = y0 + (j + .5) * step, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
-        if ((x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2 <= r * r) { cell[i * ny + j] = 2; hit++ }
+        const d2 = (x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2; if (d2 > r * r) continue;
+        if (last[q] && tm - last[q] > 20000) again[q] = 1;   // neue Überfahrt derselben Stelle
+        last[q] = Math.max(last[q], tm);
+        if (cell[q] === 1) { cell[q] = 2; hit++ }
+        if (cell[q] === 2 && again[q] && d2 <= ri * ri) { cell[q] = 3; ovl++ }
       }
     }
   }
-  return hit / tot;
+  const ll = (i, j) => [(y0 + j * step) / 110540, (x0 + i * step) / (111320 * k)];
+  return { cov: hit / tot, ovl: ovl / tot, nx, ny, cell, ll };
 }
+function coverage(area, segs) { return covGrid(area, segs)?.cov ?? null }
 const covSegs = (day, fieldId) => (day?.segs || []).filter(s => s.a === 'arbeit' && s.w && s.pts.length > 1 && s.f === fieldId);
 let covCache = { t: 0, key: '', v: null };
 function covNow() {
@@ -833,7 +854,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 15';
+const APP_VER = '19.12.2026 / 16';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1507,9 +1528,9 @@ function openClose(thenEnd) {
   $('cBookW').hidden = !as.length;
   $('cBook').innerHTML = as.map((a, i) => { const acts = ft[a.id] || {}, cs = covSegs(live, a.id).filter(s => s.x === e.id), cv = cs.length ? coverage(a, cs) : null;
     const names = [...new Set([...taetList(j), ...Object.keys(acts)])];
-    return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' %' : ''].filter(Boolean).join(' · '))}</span>
+    return `<div class="rep bk" data-id="${esc(a.id)}" data-ha="${haOf(a)}" data-cov="${cv ?? ''}"><b>${i + 1}. ${esc(a.name || 'Fläche')}</b><span class="s">${esc([a.kind, fmtArea(areaOf(a.c)), cv != null ? 'Abdeckung ' + Math.round(cv * 100) + ' % = ' + haTxt(haOf(a) * cv) + ' ha (Überlappungen nicht mitgezählt)' : ''].filter(Boolean).join(' · '))}</span>
       <table class="bkt"><thead><tr><th>Dienstleistung</th><th>Stunden</th><th>ha</th></tr></thead><tbody>${names.map(t => { const h = acts[t] ? acts[t] / 3600000 : 0;
-        return `<tr data-k="${esc(t)}"><td>${esc(t)}${dienstByName(t)?.abr === 'ha' ? '<br><small>abgerechnet nach ha</small>' : ''}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
+        return `<tr data-k="${esc(t)}"><td>${esc(t)}${dienstByName(t)?.abr === 'ha' ? '<br><small>abgerechnet nach ha</small>' : ''}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(cv != null ? +(haOf(a) * cv).toFixed(4) : haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   renderFragen(j, e);
   { const ai = $('cFragen').querySelector('.fq[data-id="anfahrt"] .fval'); if (ai) {   // Anfahrt = gestempelte Fahrt bis zur ersten Arbeit (aus GPS/Zeit vorausgefüllt, änderbar)
