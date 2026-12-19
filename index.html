@@ -222,6 +222,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   .ctl{gap:6px;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ctl button{min-height:52px;font-size:15px;padding:0 4px}#end{font-size:13px}
   header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}h1{font-size:20px}
 }
+#gps.grob{background:#fde68a;color:#7c2d12}
 </style>
 </head>
 <body>
@@ -685,7 +686,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 {
 const $ = id => document.getElementById(id);
 const K = { live: 'gpstrack.live', days: 'gpstrack.saved', objs: 'gpstrack.objs', me: 'gpstrack.me', filt: 'gpstrack.filter', hide: 'gpstrack.hide' };
-const MAX_ACC = 40, REC_ACC = 20, MIN_STEP = 3, CHUNK = 150;
+const MAX_ACC = 40, REC_ACC = 20, FINE_ACC = 5, FINE_WAIT = 15000, MIN_STEP = 3, CHUNK = 150;
 const BROKER = new URLSearchParams(location.search).get('broker') || 'wss://broker.hivemq.com:8884/mqtt';
 const SHPJS = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js';
 const COLORS = ['#1240e0', '#e0262f', '#0d8a4f', '#b5179e', '#1098ad', '#5f3dc4', '#8f5a00', '#d9480f', '#495057', '#a61e4d', '#5c940d', '#7048e8'];
@@ -854,7 +855,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 16';
+const APP_VER = '19.12.2026 / 17';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1170,7 +1171,7 @@ function migrateDay(t) {
 }
 let live = migrateDay(load(K.live, null));
 let days = load(K.days, []).map(migrateDay);
-let lastSpeed = null, wake = null, pos = null, lastFix = 0;
+let lastSpeed = null, wake = null, pos = null, lastFix = 0, lastFine = 0;
 let gpsFree = load('gpstrack.gpsfree', true);
 const gpsOn = () => !!live?.job || !!live?.abf || gpsFree;
 const jobName = id => id ? (objs[id]?.name || 'Auftrag') : 'Ohne Auftrag';
@@ -2310,12 +2311,15 @@ $('rCopy').addEventListener('click', async () => {
 // ---------- GPS ----------
 // GPS-Glättung (Kalman-Filter): gute Messungen werden fast direkt übernommen, ungenaue nur abgeschwächt –
 // so verschwinden Zacken und Ausreißer, ohne dass die Spur hinterherhinkt.
-const KF = { la: null, lo: null, v: 0, t: 0, skip: 0 }, accHist = [];
+const KF = { la: null, lo: null, v: 0, t: 0, skip: 0, acc: 0 }, accHist = [];
 let badSince = 0, rawFix = null;
-function kfStep(la, lo, acc, t, speed) {
-  if (KF.la == null || t - KF.t > 30000) { Object.assign(KF, { la, lo, v: acc * acc, t }); return [la, lo] }
+function kfStep(la, lo, acc, t, speed, heading) {
+  // Nach einer Phase mit grobem Empfang: die erste wieder genaue Messung direkt übernehmen (sonst hinkt die Spur hinterher)
+  if (KF.la == null || t - KF.t > 30000 || (acc <= FINE_ACC && KF.acc > FINE_ACC)) { Object.assign(KF, { la, lo, v: acc * acc, t, acc }); return [la, lo] }
   const dt = Math.max(0, (t - KF.t) / 1000), q = Math.max(1.5, (speed || 0) * 0.8);   // erwartete Bewegung in m/s
-  KF.v += dt * q * q;
+  // Vorhersage mit Fahrtrichtung und Geschwindigkeit, falls das Handy sie liefert
+  if (speed > .5 && heading != null && !isNaN(heading)) { const d = speed * dt, h = rad(heading); KF.la += d * Math.cos(h) / 110540; KF.lo += d * Math.sin(h) / (111320 * Math.cos(rad(KF.la))) }
+  KF.v += dt * q * q; KF.acc = acc;
   const k = KF.v / (KF.v + acc * acc);
   KF.la += k * (la - KF.la); KF.lo += k * (lo - KF.lo); KF.v = (1 - k) * KF.v; KF.t = t;
   return [KF.la, KF.lo];
@@ -2332,16 +2336,20 @@ function onPos(p) {
   accCircle.setLatLng([la, lo]).setRadius(acc); if (!map.hasLayer(accCircle)) accCircle.addTo(map);
   meDot.setLatLng([la, lo]); if (!map.hasLayer(meDot)) meDot.addTo(map);
   if (firstFix && !dayDist(live)) { map.setView([la, lo], 16); firstFix = false }
-  // Bei laufender Aufzeichnung nur gute Messungen; kommt länger keine, wird die Grenze gelockert, damit nichts fehlt
-  const lim = (recording() || walk) && Date.now() - lastFix < 30000 ? REC_ACC : MAX_ACC;
-  if (acc > lim) { if (recording() || walk) note(`Warte auf genaueres GPS-Signal (±${Math.round(acc)} m) …`); return }
+  // Bei laufender Aufzeichnung bevorzugt nur Messungen bis ±5 m. Kommt 15 s lang keine so genaue, wird auf ±20 m umgeschaltet,
+  // kommt 30 s gar keine brauchbare, auf ±40 m – damit die Spur bei schlechtem Empfang nicht abreißt
+  const rec = recording() || walk, now = Date.now();
+  if (acc <= FINE_ACC) lastFine = now;
+  const lim = !rec ? MAX_ACC : now - lastFine < FINE_WAIT ? FINE_ACC : now - lastFix < 30000 ? REC_ACC : MAX_ACC;
+  if (rec) { $('gps').textContent += lim === FINE_ACC ? ' · fein' : ' · grob'; $('gps').classList.toggle('grob', lim !== FINE_ACC) } else $('gps').classList.remove('grob');
+  if (acc > lim) { if (rec && lim !== FINE_ACC) note(`Warte auf genaueres GPS-Signal (±${Math.round(acc)} m) …`); return }
   // Ausreißer: Sprung, der nicht zur Geschwindigkeit passt (z.B. kurz Mobilfunk-Ortung statt GPS)
-  if (KF.la != null && p.timestamp - KF.t < 30000) {
+  if (KF.la != null && p.timestamp - KF.t < 30000 && !(acc <= FINE_ACC && KF.acc > FINE_ACC)) {
     const d = hav([KF.la, KF.lo], [la, lo]), dt = Math.max(1, (p.timestamp - KF.t) / 1000), vmax = Math.max(15, (speed || 0) * 2.5);
     if (d > acc * 2 + Math.sqrt(KF.v) * 2 + vmax * dt && ++KF.skip < 5) return;
   }
   KF.skip = 0;
-  [la, lo] = kfStep(la, lo, acc, p.timestamp, speed);
+  [la, lo] = kfStep(la, lo, acc, p.timestamp, speed, p.coords.heading);
   meDot.setLatLng([la, lo]); accCircle.setLatLng([la, lo]);
   lastFix = Date.now();
   const np = [+la.toFixed(6), +lo.toFixed(6), p.timestamp, alt == null ? null : Math.round(alt)];
