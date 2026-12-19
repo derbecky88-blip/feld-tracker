@@ -499,6 +499,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <div class="dh"><h2>Auftragsbericht</h2><button id="aClose">Schließen</button></div>
   <div class="db">
     <p class="info" id="aInfo"></p>
+    <div id="aDayW"><label for="aDay">Bericht für</label><select id="aDay"></select></div>
     <div class="sum" id="aSum"></div>
     <div id="aRows"></div>
     <div class="btns" style="margin-bottom:14px"><button type="button" id="aAdd">+ Zeile nachtragen</button></div>
@@ -551,6 +552,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <dialog id="dDoc">
   <div class="dh"><h2>Auftragsbericht</h2><button id="dcClose">Schließen</button></div>
   <div class="db">
+    <div id="dcDayW"><label for="dcDay">Bericht für</label><select id="dcDay" style="margin-bottom:8px"></select></div>
     <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-weight:600"><input type="checkbox" id="dcFull" style="width:auto;margin:0"> Interne Details anzeigen (Arbeit/Fahrt, Diesel, Tankbelege, An-/Abfahrt – nicht für den Kunden)</label><div class="docwrap" id="dcView"></div>
     <div class="btns"><button class="pri grow" id="dcPrint">Als PDF speichern / Drucken</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcEdit">Bearbeiten</button><button id="dcTank">Tanken nachtragen</button></div>
     <p class="info" style="margin-top:8px">Am Handy: „Drucken“ → als Drucker „Als PDF speichern“ wählen. Die PDF kannst du dann per WhatsApp oder E-Mail verschicken.</p>
@@ -896,7 +898,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 31';
+const APP_VER = '19.12.2026 / 32';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1342,10 +1344,24 @@ function taetPick(box, sel) {
   return pickBox(box, { sel: sel.slice(), opts: () => [...new Set([...dienste().map(d => d.name)])].map(n => [n, n]), ph: '+ Dienstleistung wählen', other: 'Andere Dienstleistung', norm: n => dienstByName(n)?.name || n });
 }
 let jTp = null;
-const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId).sort((a, b) => a.start - b.start);
+const einsOf = jobId => alive().filter(o => o.type === 'eins' && o.job === jobId && dayOk(o.start)).sort((a, b) => a.start - b.start);
 // Geplanter Zeitraum eines Auftrags als Text (Start, optional geplantes Ende)
 function planTxt(o) { if (!o?.datum) return ''; const f = d => new Date(d + 'T12:00').toLocaleDateString('de-DE'); return o.datumBis && o.datumBis !== o.datum ? `${f(o.datum)} – ${f(o.datumBis)}` : f(o.datum) }
 const repOf = jobId => { const r = objs['rep_' + jobId]; return r && !r.deleted ? r : null };
+// ---------- Tagesberichte: ein Auftrag über mehrere Tage, je Tag eigener Bericht mit eigener Unterschrift ----------
+let DAYF = null;   // nur während withDay(): Tag 'JJJJ-MM-TT', auf den Einsätze/Fuhren/Tanken/An-Abfahrt gefiltert werden
+const dayOk = t => !DAYF || dayKey(t) === DAYF;
+const withDay = (d, fn) => { const o = DAYF; DAYF = d || null; try { return fn() } finally { DAYF = o } };
+const trepOf = (jobId, d) => { const r = objs['trep_' + jobId + '_' + d]; return r && !r.deleted ? r : null };
+const dayTxt = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+function jobDays(jobId) {   // Tage mit Einsätzen (oder nachgetragenen Zeilen) und Anzahl
+  const m = {}; withDay(null, () => { for (const e of einsOf(jobId)) { const k = dayKey(e.start); m[k] = (m[k] || 0) + 1 } for (const x of repOf(jobId)?.extra || []) { const k = dayKey(x.from || x.date); if (k) m[k] = (m[k] || 0) + 1 } });
+  return Object.keys(m).sort().map(d => ({ d, n: m[d], tr: trepOf(jobId, d) }));
+}
+function dayOpts(jobId, sel) {
+  const ds = jobDays(jobId), r = repOf(jobId);
+  return `<option value="">Alle Tage – ein Bericht für den ganzen Auftrag${r?.sign ? ' ✓ unterschrieben' : ''}</option>` + ds.map(x => `<option value="${x.d}"${x.d === sel ? ' selected' : ''}>Tagesbericht ${esc(dayTxt(x.d))} · ${x.n} ${x.n === 1 ? 'Einsatz' : 'Einsätze'}${x.tr?.sign ? ' ✓ unterschrieben' : ''}</option>`).join('');
+}
 const firma = () => objs.cfg?.firma || '';
 function fieldActSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') { const k = s.k || d.eins?.taet || 'Arbeit', o = r[s.f] || (r[s.f] = {}); o[k] = (o[k] || 0) + (s.e || now) - s.s } return r }
 function actSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.a === 'arbeit') { const k = s.k || 'Arbeit'; r[k] = +((r[k] || 0) + ((s.e || now) - s.s) / 3600000).toFixed(4) } for (const k in r) r[k] = +r[k].toFixed(2); return r }
@@ -1952,13 +1968,14 @@ $('dNf').addEventListener('click', e => { const b = e.target.closest('button[dat
   const o = objs[b.dataset.nfdel]; if (o) putObj({ id: o.id, type: o.type, job: o.job, area: o.area, deleted: true, by: me.name || 'Ich', byId: me.id, t: Date.now() }); renderNf() });
 
 // ---------- Auftragsbericht (alle Mitarbeiter eines Auftrags) ----------
-let repJob = null;
+let repJob = null, repDay = null;   // repDay: Tag des Tagesberichts oder null = ganzer Auftrag
 function repData(jobId) {
   const r = repOf(jobId) || {}, ov = r.rows || {};
   const rows = einsOf(jobId).map(e => { const o = ov[e.id] || {}; return {
     id: e.id, date: e.start, who: e.by || '?', machine: o.machine ?? e.machine ?? '',
     arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null, mhM: o.mh == null ? e.mhM : undefined,
     liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: o.from ?? e.start, to: o.to ?? e.end, pause: o.pause ?? (e.pause || 0), timeEdited: o.from != null || o.to != null || o.pause != null } });
+  if (DAYF) { const tr = trepOf(jobId, DAYF) || {}; return { rows: rows.concat((r.extra || []).filter(x => dayOk(x.from || x.date)).map(x => ({ ...x, extra: true }))), note: tr.note || '', sign: tr.sign || null, nr: tr.nr || (r.nr ? r.nr + '-' + DAYF.slice(5).replace('-', '') : null), day: DAYF } }
   return { rows: rows.concat((r.extra || []).map(x => ({ ...x, extra: true }))), note: r.note || '', sign: r.sign || null, nr: r.nr || null };
 }
 // Beginn–Ende als Text; Datum beim Ende nur, wenn es ein anderer Tag ist
@@ -2013,10 +2030,14 @@ function renderSum(rows) {
   for (const r of rows) { const c = r.el?.querySelector('.f-st'); if (c) c.textContent = r.from && r.to && r.to > r.from ? `= ${h2(stH(r))} h gestempelt` : r.from && r.to ? 'Ende vor Beginn!' : '' }
   $('aSum').innerHTML = [[h2(t.st), 'Gestempelt h'], [h2(t.arbeit), 'Arbeit h'], [h2(t.fahrt), 'Fahrt h'], [h2(t.mh), 'Masch.-Std.'], [de(t.liter, 0), 'Diesel l']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
 }
-function openRep(jobId) {
+function openRep(jobId, day) {
+  if (jobId !== repJob) repDay = null;
+  if (day !== undefined) repDay = day || null;
   repJob = jobId;
-  const j = objs[jobId], d = repData(jobId);
-  if (d.sign) { showDoc(jobId); return }
+  const j = objs[jobId], d = withDay(repDay, () => repData(jobId)), ds = jobDays(jobId);
+  if (d.sign || repOf(jobId)?.sign) { showDoc(jobId, repDay); return }
+  $('aDay').innerHTML = dayOpts(jobId, repDay); $('aDayW').hidden = ds.length < 2 && !repDay;
+  $('dJobRep').querySelector('.dh h2').textContent = repDay ? 'Tagesbericht ' + dayTxt(repDay) : 'Auftragsbericht';
   $('aInfo').textContent = [j.name, j.kunde, areaTxt(j), j.resp ? 'verantwortlich für Unterschrift: ' + j.resp : ''].filter(Boolean).join(' · ') +
     `. ${d.rows.filter(r => !r.extra).length} Einsätze von ${new Set(d.rows.map(r => r.who)).size} Mitarbeitern. Du kannst alle Werte anpassen.`;
   $('aRows').innerHTML = d.rows.map(rowCard).join('') || '<p class="info">Zu diesem Auftrag gibt es noch keine beendeten Einsätze.</p>';
@@ -2025,6 +2046,7 @@ function openRep(jobId) {
   $('dJobRep').showModal();
 }
 $('aRows').addEventListener('input', () => renderSum(readRows()));
+$('aDay').addEventListener('change', () => { if (repTimesBad()) { $('aDay').value = repDay || ''; return } saveRep(null); openRep(repJob, $('aDay').value) });
 $('aRows').addEventListener('click', e => { if (e.target.closest('.f-del')) { e.target.closest('.rep').remove(); renderSum(readRows()) } });
 $('aAdd').addEventListener('click', () => {
   if (!$('aRows').querySelector('.rep')) $('aRows').innerHTML = '';
@@ -2033,7 +2055,8 @@ $('aAdd').addEventListener('click', () => {
 });
 function saveRep(sign) {
   const j = objs[repJob], old = repOf(repJob), rows = readRows(), now = Date.now();
-  const r = { id: 'rep_' + repJob, type: 'rep', job: repJob, rows: {}, extra: [], note: $('aNote').value.trim(), sign: sign || null,
+  const r = { id: 'rep_' + repJob, type: 'rep', job: repJob, rows: repDay ? { ...(old?.rows || {}) } : {}, extra: repDay ? (old?.extra || []).filter(x => dayKey(x.from || x.date) !== repDay) : [],
+    note: repDay ? old?.note || '' : $('aNote').value.trim(), sign: repDay ? old?.sign || null : sign || null,
     nr: old?.nr || `AB-${new Date().toLocaleDateString('sv').replace(/-/g, '')}-${repJob.slice(0, 4).toUpperCase()}`, by: me.name || 'Ich', byId: me.id, t: now };
   for (const x of rows) {
     if (x.extra) { if (x.who || x.text || x.arbeit || x.mh) r.extra.push({ id: x.id, date: x.from || now, from: x.from || now, to: x.to || null, pause: x.pause, who: x.who, machine: x.machine, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text }) }
@@ -2042,7 +2065,8 @@ function saveRep(sign) {
       r.rows[x.id] = { from: tf, to: tt, pause: tp, machine: x.machine || undefined, arbeit: x.arbeit, fahrt: x.fahrt, mh: x.mh, liter: x.liter, ort: x.ort, text: x.text } }
   }
   putObj(r);
-  if (sign) putObj({ ...j, done: true, by: me.name || 'Ich', byId: me.id, t: now + 1 });
+  if (repDay) { const tr = trepOf(repJob, repDay); putObj({ ...(tr || { id: 'trep_' + repJob + '_' + repDay, type: 'trep', job: repJob, day: repDay, nr: r.nr + '-' + repDay.slice(5).replace('-', '') }), note: $('aNote').value.trim(), sign: tr?.sign || null, by: me.name || 'Ich', byId: me.id, t: now + 1 }) }
+  else if (sign) putObj({ ...j, done: true, by: me.name || 'Ich', byId: me.id, t: now + 1 });
   return r;
 }
 $('aClose').addEventListener('click', () => $('dJobRep').close());
@@ -2055,7 +2079,8 @@ $('aSign').addEventListener('click', () => {
   if (!rows.length) { $('aErr').textContent = 'Es gibt noch nichts zu unterschreiben.'; return }
   if (repTimesBad()) return;
   saveRep(null); $('dJobRep').close();
-  $('gDoc').innerHTML = docHtml(repJob); $('gName').value = ''; $('gErr').textContent = '';
+  $('gDoc').innerHTML = withDay(repDay, () => docHtml(repJob)); $('gName').value = ''; $('gErr').textContent = '';
+  $('gSave').textContent = repDay ? `Tagesbericht ${dayTxt(repDay)} unterschreiben` : 'Unterschreiben und Auftrag abschließen';
   $('dSign').showModal(); padReset();
 });
 
@@ -2080,9 +2105,15 @@ $('gSave').addEventListener('click', () => {
   if (!name || !drawn) { $('gErr').textContent = !name ? 'Bitte den Namen des Kunden eintragen.' : 'Bitte unterschreiben lassen.'; return }
   const w = 500, h = Math.round(pad.height * w / pad.width), cv = document.createElement('canvas');
   cv.width = w; cv.height = h; cv.getContext('2d').drawImage(pad, 0, 0, w, h);
+  const sg = { name, img: cv.toDataURL('image/png'), t: Date.now(), by: me.name || '' };
+  if (repDay) {   // Tagesbericht: nur dieser Tag ist unterschrieben, der Auftrag bleibt offen
+    const tr = trepOf(repJob, repDay) || { id: 'trep_' + repJob + '_' + repDay, type: 'trep', job: repJob, day: repDay };
+    putObj({ ...tr, sign: sg, by: me.name || 'Ich', byId: me.id, t: Date.now() });
+    $('dSign').close(); showDoc(repJob, repDay); note(`Tagesbericht ${dayTxt(repDay)} vom Kunden unterschrieben.`); return;
+  }
   const r = repOf(repJob);
   // gespeicherte Werte übernehmen und unterschreiben
-  const signed = { ...r, sign: { name, img: cv.toDataURL('image/png'), t: Date.now(), by: me.name || '' }, t: Date.now() };
+  const signed = { ...r, sign: sg, t: Date.now() };
   putObj(signed);
   putObj({ ...objs[repJob], done: true, by: me.name || 'Ich', byId: me.id, t: Date.now() + 1 });
   $('dSign').close(); showDoc(repJob);
@@ -2098,8 +2129,8 @@ async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('i
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
-const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId).sort((a, b) => (a.start || 0) - (b.start || 0));
-const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
+const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId && dayOk(o.start)).sort((a, b) => (a.start || 0) - (b.start || 0));
+const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && dayOk(o.when || o.t) && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
 const fnotesOf = (jobId, area) => alive().filter(o => o.type === 'fnote' && o.job === jobId && (area === undefined || (o.area || null) === area)).sort((a, b) => (b.when || b.t) - (a.when || a.t));
 // Fuhren zusammenfassen: je Einheit Anzahl und Summe
 function fuhrenSum(xs) { const by = {}; let n = 0; for (const x of xs) { n++; const u = x.einheit || ''; const b = by[u] ||= { n: 0, m: 0 }; b.n++; b.m += +x.menge || 0 } return { n, by } }
@@ -2118,7 +2149,7 @@ function abfDoc(j, d, kind) {
     `<tr><td>${esc(new Date(x.start).toLocaleDateString('de-DE'))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(tm(x.start) + '–' + tm(x.end))}</td><td class="n">${esc(de(+x.h || 0, 2))}</td><td class="n">${esc(de(+x.km || 0, 1))}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="3">Summe Abfahrt</td><td class="n">${esc(de(sh, 2))}</td><td class="n">${esc(de(sk, 1))}</td></tr></tfoot></table>`;
 }
-const tanksOf = jobId => alive().filter(o => o.type === 'tank' && o.job === jobId).sort((a, b) => (a.when || 0) - (b.when || 0));
+const tanksOf = jobId => alive().filter(o => o.type === 'tank' && o.job === jobId && dayOk(o.when || o.t)).sort((a, b) => (a.when || 0) - (b.when || 0));
 const machOfJob = j => { const s = new Set(); for (const m of j?.machines || []) s.add(m); for (const e of einsOf(j.id)) for (const m of (e.machines?.length ? e.machines : String(e.machine || '').split(' + '))) if (m) s.add(m); return [...s] };
 function tankDoc(j, d) {
   const ts = tanksOf(j.id); if (!ts.length) return '';
@@ -2202,7 +2233,8 @@ function docHtml(jobId, full) {
   ${ms.length ? `<h4>Material</h4><table><thead><tr><th>Material</th><th>geliefert</th><th class="n">Menge</th></tr></thead><tbody>${ms.map(([k, v]) => { const [h, m, u] = k.split('|'); return `<tr><td>${esc(m)}</td><td>${h === 'uns' ? 'von uns' : 'vom Kunden gestellt'}</td><td class="n">${v ? esc(de(v, 2) + ' ' + u) : '–'}</td></tr>` }).join('')}</tbody></table>` : ''}
   ${fuhrenDoc(j)}
   ${extra.length ? `<h4>Weitere Angaben</h4><table><tbody>${extra.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table>` : ''}
-  ${d.note ? `<h4>Bemerkung</h4><p style="white-space:pre-wrap;margin:0">${esc(d.note)}</p>` : ''}`;
+  ${d.note ? `<h4>Bemerkung</h4><p style="white-space:pre-wrap;margin:0">${esc(d.note)}</p>` : ''}
+  ${(xs => !d.day && xs.length ? `<h4>Tagesberichte</h4><table><tbody>${xs.map(x => `<tr><td>${esc(dayTxt(x.d))}</td><td>${x.tr?.sign ? `unterschrieben von ${esc(x.tr.sign.name)}, ${esc(new Date(x.tr.sign.t).toLocaleString('de-DE'))}` : 'nicht einzeln unterschrieben'}</td></tr>`).join('')}</tbody></table>` : '')(jobDays(j.id).filter(x => x.tr?.sign))}`;
   // --- Interne Details (nur Büro / Fahrer, nicht für den Kunden) ---
   const intern = !full ? '' : `<div class="intern"><h3>Interne Details – nicht für den Kunden</h3>
   <h4>Einsätze ausführlich</h4>
@@ -2225,7 +2257,7 @@ function docHtml(jobId, full) {
   ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
-  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>Auftragsbericht</h2><small>Regiebericht / Lieferschein</small></div>
+  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
@@ -2269,16 +2301,23 @@ function fieldsTable(j) {
     <tfoot><tr><td colspan="4">Summe</td><td class="n">${esc(fmtArea(tot))}</td><td class="n">${de(sum('h'), 2)}</td><td class="n">${esc(haTxt(sum('ha')))}</td><td></td></tr></tfoot></table>`;
 }
 let docJob = null;
-function showDoc(jobId) {
-  docJob = jobId; $('dcView').innerHTML = docHtml(jobId, $('dcFull').checked);
-  $('dcEdit').hidden = !!repOf(jobId)?.sign;
+let docDay = null;
+function showDoc(jobId, day) {
+  if (jobId !== docJob) docDay = null;
+  if (day !== undefined) docDay = day || null;
+  docJob = jobId; $('dcView').innerHTML = withDay(docDay, () => docHtml(jobId, $('dcFull').checked));
+  $('dcDay').innerHTML = dayOpts(jobId, docDay); $('dcDayW').hidden = jobDays(jobId).length < 2 && !docDay;
+  $('dDoc').querySelector('.dh h2').textContent = docDay ? 'Tagesbericht' : 'Auftragsbericht';
+  $('dcEdit').hidden = !!(docDay ? trepOf(jobId, docDay)?.sign || repOf(jobId)?.sign : repOf(jobId)?.sign);
+  $('dcEdit').textContent = (docDay ? trepOf(jobId, docDay)?.sign : 0) ? 'Bearbeiten' : 'Bearbeiten / Unterschreiben';
   $('dDoc').showModal();
 }
 $('dcClose').addEventListener('click', () => $('dDoc').close());
-$('dcFull').addEventListener('change', () => { if (docJob) $('dcView').innerHTML = docHtml(docJob, $('dcFull').checked) });
+$('dcFull').addEventListener('change', () => { if (docJob) $('dcView').innerHTML = withDay(docDay, () => docHtml(docJob, $('dcFull').checked)) });
+$('dcDay').addEventListener('change', () => showDoc(docJob, $('dcDay').value));
 $('dcView').addEventListener('click', e => { const im = e.target.closest('img.beleg'); if (im) im.classList.toggle('big') });
 new MutationObserver(() => fillImgs($('dcView'))).observe($('dcView'), { childList: true });
-$('dcCsv').addEventListener('click', () => {
+$('dcCsv').addEventListener('click', () => withDay(docDay, () => {
   const j = objs[docJob], d = repData(docJob), r = repOf(docJob);
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
@@ -2288,8 +2327,8 @@ $('dcCsv').addEventListener('click', () => {
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvTxt, 'text/csv');
-});
-$('dcEdit').addEventListener('click', () => { $('dDoc').close(); openRep(docJob) });
+}));
+$('dcEdit').addEventListener('click', () => { $('dDoc').close(); openRep(docJob, docDay || '') });
 $('dcTank').addEventListener('click', () => { $('dDoc').close(); openTank(docJob) });
 // ---------- Tanken nachtragen (auch nach der Unterschrift; der Bericht selbst bleibt fest) ----------
 let tkJob = null, tkOrt = null, tkImg = null;
@@ -2351,9 +2390,9 @@ $('tkForm').addEventListener('submit', e => {
   $('dTank').close(); note(`Tanken gespeichert: ${de(liter, 2)} l (${tkOrt}) für „${j.name}“${tkImg ? ' mit Beleg-Foto' : ''}. Das Büro sieht es im Auftragsbericht.`);
 });
 $('dcPrint').addEventListener('click', () => {
-  $('printDoc').innerHTML = docHtml(docJob, $('dcFull').checked); fillImgs($('printDoc'));
+  $('printDoc').innerHTML = withDay(docDay, () => docHtml(docJob, $('dcFull').checked)); fillImgs($('printDoc'));
   const j = objs[docJob], old = document.title;
-  document.title = `Auftragsbericht ${repOf(docJob)?.nr || ''} ${j?.kunde || ''}`.trim();
+  document.title = (docDay ? `Tagesbericht ${docDay} ${withDay(docDay, () => repData(docJob)).nr || ''} ${j?.kunde || ''}` : `Auftragsbericht ${repOf(docJob)?.nr || ''} ${j?.kunde || ''}`).trim();
   $('dDoc').close();
   setTimeout(() => { window.print(); document.title = old; $('dDoc').showModal() }, 400);
 });
