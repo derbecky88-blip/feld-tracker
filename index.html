@@ -436,7 +436,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <b>⚠ Maschinenstunden weichen stark ab</b>
       <p class="info" id="cAbwTxt"></p>
       <label>Grund (Pflicht – antippen)</label>
-      <div class="seg" id="cAbwG"><button type="button" data-v="Wartezeit auf Häcksler">Wartezeit auf Häcksler</button><button type="button" data-v="Maschinendefekt">Maschinendefekt</button><button type="button" data-v="Sonstiges">Sonstiges</button></div>
+      <div class="seg" id="cAbwG"><button type="button" data-v="Wartezeit">Wartezeit</button><button type="button" data-v="Maschinendefekt">Maschinendefekt</button><button type="button" data-v="Sonstiges">Sonstiges</button></div>
+      <div id="cAbwWaitW" hidden><label for="cAbwWait">Auf welche Maschine wurde gewartet?</label><select id="cAbwWait"></select></div>
       <div id="cAbwDefW" hidden><label for="cAbwDef">Welche Maschine hatte den Defekt?</label><select id="cAbwDef"></select></div>
       <label for="cAbw" id="cAbwL">Bemerkung (optional)</label>
       <textarea id="cAbw" maxlength="500" placeholder="z.B. 40 Min. gewartet, Hydraulikschlauch geplatzt …"></textarea>
@@ -890,7 +891,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 26';
+const APP_VER = '19.12.2026 / 27';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1603,7 +1604,7 @@ function openClose(thenEnd) {
   $('cBhList').innerHTML = bhN.map(n => `<div class="rep cbr" data-m="${esc(n)}"><b>${esc(n)}</b><div class="two"><div><label>Zähler Start${e.bh?.[n] == null ? ' (Pflicht)' : ''}</label><input class="cbs" inputmode="decimal" maxlength="9" autocomplete="off" value="${e.bh?.[n] != null ? esc(de(e.bh[n], 1).replace(/\./g, '')) : ''}" placeholder="${machByName(n)?.bhLast != null ? 'zuletzt ' + esc(de(machByName(n).bhLast, 1)) : 'Stand bei Beginn'}"></div><div><label>Zähler Ende (Pflicht)</label><input class="cbe" inputmode="decimal" maxlength="9" autocomplete="off"></div></div><span class="s cbh">Maschinenstunden: –</span></div>`).join('');
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
-  segUi(); $('cErr').textContent = ''; $('cAbw').value = ''; $('cAbwDef').innerHTML = ''; $('cAbwG').querySelectorAll('button').forEach(b => b.classList.remove('on')); abwUi(); $('cAbwW').classList.remove('err'); abwCheck();
+  segUi(); $('cErr').textContent = ''; $('cAbw').value = ''; $('cAbwDef').innerHTML = ''; $('cAbwWait').innerHTML = ''; $('cAbwG').querySelectorAll('button').forEach(b => b.classList.remove('on')); abwUi(); $('cAbwW').classList.remove('err'); abwCheck();
   const j = objs[e.job], as = jobAreas(j), ft = fieldActSums(live, e.id);
   if (as.length === 1 && !ft[as[0].id] && x.arbeit > 0) ft[as[0].id] = { [e.taet || taetList(j)[0]]: x.arbeit };
   $('cBookW').hidden = !as.length;
@@ -1644,18 +1645,22 @@ function abwCheck() {
   return out;
 }
 function abwUi() {
-  const g = [...$('cAbwG').querySelectorAll('button.on')].map(b => b.dataset.v), def = g.includes('Maschinendefekt');
-  $('cAbwDefW').hidden = !def; $('cAbwL').textContent = g.includes('Sonstiges') ? 'Bemerkung (Pflicht bei „Sonstiges“)' : 'Bemerkung (optional)';
-  if (def && !$('cAbwDef').options.length) { const e = live?.eins, mine = e?.machines?.length ? e.machines : e?.machine ? [e.machine] : [], all = [...new Set([...mine, ...machines().map(m => m.name)])];
-    $('cAbwDef').innerHTML = '<option value="">– Maschine wählen –</option>' + all.map(n => `<option>${esc(n)}</option>`).join('') }
+  const g = [...$('cAbwG').querySelectorAll('button.on')].map(b => b.dataset.v), def = g.includes('Maschinendefekt'), wait = g.includes('Wartezeit');
+  $('cAbwDefW').hidden = !def; $('cAbwWaitW').hidden = !wait; $('cAbwL').textContent = g.includes('Sonstiges') ? 'Bemerkung (Pflicht bei „Sonstiges“)' : 'Bemerkung (optional)';
+  // nur Maschinen aus dem Auftrag (Auftrag, Einteilung je Fahrer und eigener Einsatz)
+  const e = live?.eins, j = objs[e?.job], all = [...new Set([...(e?.machines?.length ? e.machines : e?.machine ? [e.machine] : []), ...(j?.machines || []), ...Object.values(j?.plan || {}).flatMap(p => p?.machines || [])].filter(Boolean))];
+  const opts = '<option value="">– Maschine wählen –</option>' + all.map(n => `<option>${esc(n)}</option>`).join('');
+  if (def && !$('cAbwDef').options.length) $('cAbwDef').innerHTML = opts;
+  if (wait && !$('cAbwWait').options.length) $('cAbwWait').innerHTML = opts;
   return g;
 }
 function abwRead() {   // { grund: Text für Bericht, gruende: [...], defekt: Maschine, text } oder Fehlertext
-  const g = abwUi(), text = $('cAbw').value.trim(), def = g.includes('Maschinendefekt') ? $('cAbwDef').value : '';
+  const g = abwUi(), text = $('cAbw').value.trim(), def = g.includes('Maschinendefekt') ? $('cAbwDef').value : '', wait = g.includes('Wartezeit') ? $('cAbwWait').value : '';
   if (!g.length) return { err: 'den Grund, warum die Maschinenstunden abweichen (antippen)' };
+  if (g.includes('Wartezeit') && !wait) return { err: 'auf welche Maschine gewartet wurde' };
   if (g.includes('Maschinendefekt') && !def) return { err: 'welche Maschine den Defekt hatte' };
   if (g.includes('Sonstiges') && text.length < 3) return { err: 'eine Bemerkung zu „Sonstiges“' };
-  return { gruende: g, defekt: def || undefined, text: text || undefined, grund: g.map(x => x === 'Maschinendefekt' ? `Maschinendefekt (${def})` : x).join(', ') + (text ? ' – ' + text : '') };
+  return { gruende: g, defekt: def || undefined, warten: wait || undefined, text: text || undefined, grund: g.map(x => x === 'Maschinendefekt' ? `Maschinendefekt (${def})` : x === 'Wartezeit' ? `Wartezeit auf ${wait}` : x).join(', ') + (text ? ' – ' + text : '') };
 }
 $('cAbwG').addEventListener('click', ev => { const b = ev.target.closest('button[data-v]'); if (!b) return; b.classList.toggle('on'); $('cAbwW').classList.remove('err'); abwUi() });
 $('cMhList').addEventListener('input', abwCheck);
@@ -1779,7 +1784,7 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }, fb = { ...(ej.fieldsDoneBy || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { const v = r.querySelector('.bdone').checked; if (v && !fd[r.dataset.id]) fb[r.dataset.id] = { by: me.name || 'Ich', byId: me.id, t: now }; fd[r.dataset.id] = v }); putObj({ ...ej, fieldsDone: fd, fieldsDoneBy: fb, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: Object.keys(mhM).length ? mhM : undefined, mhSrc: Object.keys(mhSrc).length ? mhSrc : undefined, mhAbw: abwR ? { grund: abwR.grund, gruende: abwR.gruende, defekt: abwR.defekt, text: abwR.text, m: abw } : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bh: rowsBh.length ? { ...(done.bh || {}), ...bhSt } : done.bh, bhS: rowsBh.length ? Object.values(bhSt)[0] : done.bhS, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), bhEndM: rowsBh.length ? bhEnd : undefined, mhM: Object.keys(mhM).length ? mhM : undefined, mhSrc: Object.keys(mhSrc).length ? mhSrc : undefined, mhAbw: abwR ? { grund: abwR.grund, gruende: abwR.gruende, defekt: abwR.defekt, warten: abwR.warten, text: abwR.text, m: abw } : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
   for (const [n, v] of Object.entries(bhEnd)) { const m = machByName(n); if (m) putObj({ ...m, bhLast: v, by: me.name || 'Ich', byId: me.id, t: now + 1 }) }
