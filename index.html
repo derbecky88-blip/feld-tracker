@@ -187,6 +187,7 @@ table.h tfoot td{font-weight:700}
   <button id="jobFields" hidden>Flächen</button>
   <button id="jobWidth" hidden>Arbeitsbreite</button>
   <button id="jobEnd" class="pri" hidden>Einsatz beenden</button>
+  <button id="abfEnd" class="pri" hidden>Ankunft stempeln</button>
 </section>
 <section class="stats">
   <div><b id="curT">–</b><span id="curL">keine Tätigkeit</span></div>
@@ -295,8 +296,7 @@ table.h tfoot td{font-weight:700}
       <label class="ck"><input type="checkbox" id="sNoM"> Ohne Maschine tätig</label>
     <label for="sBreite">Arbeitsbreite in Metern (kommt von der Maschine, wird dort gespeichert)</label>
     <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
-    <label for="sBh">Betriebsstunden-Zähler Maschine 1 jetzt (optional)</label>
-    <input id="sBh" inputmode="decimal" maxlength="9" placeholder="z.B. 4512,5" autocomplete="off">
+    <div id="sBhW"></div>
     <p class="info err-t" id="sErr"></p>
     <button type="submit" class="pri" style="width:100%">Einsatz starten</button>
   </form>
@@ -306,6 +306,7 @@ table.h tfoot td{font-weight:700}
   <div class="dh"><h2>Einsatz beenden</h2><button id="cBack">Zurück</button></div>
   <form class="db" id="cForm" novalidate>
     <p class="info" id="cInfo"></p>
+    <div id="cBhList"></div>
     <div id="cMh">
       <div class="two">
         <div><label for="cBhS">Zähler Start</label><input id="cBhS" inputmode="decimal" maxlength="9" autocomplete="off"></div>
@@ -1004,7 +1005,7 @@ let live = migrateDay(load(K.live, null));
 let days = load(K.days, []).map(migrateDay);
 let lastSpeed = null, wake = null, pos = null, lastFix = 0;
 let gpsFree = load('gpstrack.gpsfree', true);
-const gpsOn = () => !!live?.job || gpsFree;
+const gpsOn = () => !!live?.job || !!live?.abf || gpsFree;
 const jobName = id => id ? (objs[id]?.name || 'Auftrag') : 'Ohne Auftrag';
 const cur = () => live?.segs.at(-1)?.e ? null : live?.segs.at(-1);
 const recording = () => !!cur() && cur().a !== 'pause' && gpsOn();
@@ -1041,7 +1042,7 @@ function newSeg(a) {
   if (c) c.e = now;
   const g = gpsOn();
   const start = a !== 'pause' && g && pos && now - pos[2] < 30000 ? [[pos[0], pos[1], now, pos[3]]] : [];
-  live.segs.push({ a, s: now, j: live.job || null, x: live.eins?.id || null, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' && live.field ? live.eins.breite || null : null, g, pts: start });
+  live.segs.push({ a, s: now, j: live.job || live.abf?.job || null, x: live.eins?.id || null, ab: live.abf?.id || undefined, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' && live.field ? live.eins.breite || null : null, g, pts: start });
 }
 function ensureDay() { if (!live) { const now = Date.now(); live = { id: now, start: now, segs: [], job: null } } }
 function dayChanged() { save(K.live, live); pubTag(live); save(K.objs, objs); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
@@ -1131,11 +1132,12 @@ function renderJob(force) {
   const j = live?.job && objs[live.job], e = live?.eins;
   const html = j
     ? `<b>${esc(j.name)}</b>${esc([j.kunde, e?.taet, e?.machine, e ? 'seit ' + hm(e.start) : '', live.field ? `Fläche ${jobAreas(j).findIndex(a => a.id === live.field) + 1}/${jobAreas(j).length}: ${objs[live.field]?.name || ''}` : '', e?.breite ? `Breite ${deN(e.breite, 2)} m` : '', (cv => cv != null ? `Abdeckung ${Math.round(cv * 100)} %` : '')(covNow()), 'GPS-Spur an'].filter(Boolean).join(' · '))}`
+    : live?.abf ? `<b>Abfahrt: ${esc(live.abf.jobName)}</b>${esc([live.abf.kunde, 'seit ' + hm(live.abf.start), 'Zeit und GPS-Spur laufen'].filter(Boolean).join(' · '))}`
     : `<b>Kein Auftrag</b>GPS-Spur ohne Auftrag ${gpsFree ? 'an' : 'aus'}`;
   if (html === jobHtml && !force) return;
   jobHtml = html; $('jobTxt').innerHTML = html;
-  $('gpsTg').hidden = !!j; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
-  $('jobBtn').hidden = !!j; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length;
+  $('gpsTg').hidden = !!j || !!live?.abf; $('abfEnd').hidden = !live?.abf || !!j; $('gpsFree').checked = gpsFree; $('gpsFreeL').textContent = gpsFree ? 'an' : 'aus';
+  $('jobBtn').hidden = !!j || !!live?.abf; $('jobEnd').hidden = !j; $('jobWidth').hidden = !e; $('jobWidth').textContent = e?.breite ? `Breite ${deN(e.breite, 2)} m` : 'Arbeitsbreite'; $('jobFields').hidden = !j || !jobAreas(j).length;
   $('jobNames').innerHTML = alive().filter(o => o.type === 'job').map(o => `<option value="${esc(o.name)}">`).join('');
 }
 $('gpsFree').addEventListener('change', () => {
@@ -1158,10 +1160,10 @@ function renderJobs() {
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
-    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
+    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
-    <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
+    <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
 }
 function jFormReset() {
   jSel = []; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); jTp = taetPick($('jTaet'), []); $('jAnf').value = ''; $('jDate').value = new Date().toLocaleDateString('sv'); $('jDateEnd').value = ''; $('jErr').textContent = ''; $('jResp').value = me.name || '';
@@ -1200,6 +1202,7 @@ function jobClick(e) {
   if (b.dataset.j === 'fields') openFields(o.id);
   if (b.dataset.j === 'tracks') openTracks(o.id);
   if (b.dataset.j === 'tank') openTank(o.id);
+  if (b.dataset.j === 'abf') startAbf(o.id);
 }
 $('jForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1236,7 +1239,7 @@ function openStart(jobId, fieldId) {
   const jm = j.machines?.length || j.noMach ? j : null;
   if (pl?.machines?.length) machSet('s', pl.machines, false);
   else machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
-  $('sBh').value = ''; $('sErr').textContent = ''; sBreiteFill();
+  $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill();
   $('dStart').showModal();
 }
 $('sClose').addEventListener('click', () => $('dStart').close());
@@ -1253,7 +1256,15 @@ function sBreiteFill() {
   const b = $('sNoM').checked ? null : m ? m.breite : me.lastBreite?.[(list[0] || '').toLowerCase()];
   $('sBreite').value = b ? deN(b, 2) : '';
 }
-$('sMach').querySelectorAll('input').forEach(i => i.addEventListener('change', sBreiteFill)); $('sNoM').addEventListener('change', sBreiteFill);
+$('sMach').querySelectorAll('input').forEach(i => { i.addEventListener('change', sBreiteFill); i.addEventListener('input', sBhFill) }); $('sNoM').addEventListener('change', () => { sBreiteFill(); sBhFill() });
+// Betriebsstundenzähler: bei Maschinen mit Zähler (Büro: Haken bei der Maschine), sonst bei Maschine 1
+const needBh = (n, i) => { const m = machByName(n); return m?.bhz === true || (m?.bhz == null && i === 0) };
+function sBhFill() {
+  const old = {}; $('sBhW').querySelectorAll('input[data-m]').forEach(i => old[i.dataset.m] = i.value);
+  const list = $('sNoM').checked ? [] : [...$('sMach').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
+  $('sBhW').innerHTML = list.filter(needBh).map(n => { const m = machByName(n);
+    return `<label>Betriebsstunden-Zähler ${esc(n)} jetzt (Pflicht)</label><input data-m="${esc(n)}" inputmode="decimal" maxlength="9" autocomplete="off" value="${esc(old[n] || '')}" placeholder="${m?.bhLast != null ? 'zuletzt ' + esc(de(m.bhLast, 1)) : 'z.B. 4512,5'}">` }).join('');
+}
 // Arbeitsbreite während des Einsatzes ändern
 $('jobWidth').addEventListener('click', () => {
   const e = live?.eins; if (!e) return;
@@ -1275,20 +1286,22 @@ $('sForm').addEventListener('submit', e => {
   if (!taet) { $('sErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
   const mm = machRead('s');
   if (!mm) { $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
+  const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return } bh[i.dataset.m] = v }
   machEnsure(mm.list);
   const br = num($('sBreite').value);
   if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
   const j = objs[startJob], mName = mm.list.join(' + '), fld = $('sField').value || null;
   ensureDay();
-  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bhS: num($('sBh').value) };
+  live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null };
   live.job = j.id; live.field = fld; live.taet = taet;
   saveMachWidth(mm.list, br || null); me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
-  newSeg(fld || !jobAreas(j).length ? 'arbeit' : 'fahrt'); dayChanged();
+  const anf = !fld && (jobAreas(j).length || j.anfahrt === true);   // Anfahrt wird gestempelt, bis „Arbeit“ gedrückt wird oder die Fläche erreicht ist
+  newSeg(anf ? 'fahrt' : 'arbeit'); dayChanged();
   $('dStart').close();
   renderObjs();
   const as = fld ? [objs[fld]] : jobAreas(j);
   if (as.length) { follow = false; map.fitBounds(L.latLngBounds(as.flatMap(a => a.c)), { padding: [40, 40] }) }
-  note(`Einsatz gestartet: ${j.name}${taet !== j.name ? ' – ' + taet : ''}${fld ? ' auf „' + (objs[fld]?.name || 'Fläche') + '“' : ''}${mName ? ' mit ' + mName : ''}. Zeit und GPS-Spur laufen.`);
+  note(`Einsatz gestartet: ${j.name}${taet !== j.name ? ' – ' + taet : ''}${fld ? ' auf „' + (objs[fld]?.name || 'Fläche') + '“' : ''}${mName ? ' mit ' + mName : ''}. Zeit und GPS-Spur laufen.${anf && !jobAreas(j).length ? ' Anfahrt läuft – bei Ankunft „Arbeit“ drücken.' : ''}`);
 });
 
 // Einsatz beenden
@@ -1298,7 +1311,9 @@ function openClose(thenEnd) {
   closeThenEnd = !!thenEnd;
   const x = segSums(live, e.id);
   $('cInfo').textContent = `${e.jobName}${e.kunde ? ' · ' + e.kunde : ''}${e.machine ? ' · ' + e.machine : ''} · ${hm(e.start)}–${hm(Date.now())} · Arbeit ${fmtHM(x.arbeit)} h, Fahrt ${fmtHM(x.fahrt)} h, ${de(x.km, 1)} km`;
-  $('cMh').hidden = !e.machine;
+  const bhN = Object.keys(e.bh || {});
+  $('cMh').hidden = !e.machine || bhN.length > 0;
+  $('cBhList').innerHTML = bhN.map(n => `<div class="rep cbr" data-m="${esc(n)}"><b>${esc(n)}</b><div class="two"><div><label>Zähler Start</label><input class="cbs" inputmode="decimal" maxlength="9" autocomplete="off" value="${esc(de(e.bh[n], 1).replace(/\./g, ''))}"></div><div><label>Zähler Ende (Pflicht)</label><input class="cbe" inputmode="decimal" maxlength="9" autocomplete="off"></div></div><span class="s cbh">Maschinenstunden: –</span></div>`).join('');
   $('cBhS').value = e.bhS != null ? de(e.bhS, 1).replace(/\./g, '') : ''; $('cBhE').value = ''; $('cMhV').value = '';
   $('cText').value = ''; cDiesel = null; cOrt = null; $('cLiter').value = ''; $('cOrtX').value = '';
   segUi(); $('cErr').textContent = '';
@@ -1312,7 +1327,11 @@ function openClose(thenEnd) {
         return `<tr data-k="${esc(t)}"><td>${esc(t)}${dienstByName(t)?.abr === 'ha' ? '<br><small>abgerechnet nach ha</small>' : ''}</td><td><input class="bh" inputmode="decimal" maxlength="6" value="${h ? deN(h, 2) : ''}" autocomplete="off" aria-label="Stunden ${esc(t)}"></td><td><input class="bha" inputmode="decimal" maxlength="8" value="${h ? haTxt(haOf(a)) : ''}" placeholder="${haTxt(haOf(a))}" autocomplete="off" aria-label="Hektar ${esc(t)}"></td></tr>` }).join('')}</tbody></table>
       <label class="ck"><input type="checkbox" class="bdone" ${j.fieldsDone?.[a.id] ? 'checked' : ''}> Fläche fertig</label></div>` }).join('');
   renderFragen(j, e);
-  { const ai = $('cFragen').querySelector('.fq[data-id="anfahrt"] .fval'); if (ai) { ai.placeholder = x.fahrt ? `laut GPS ca. ${Math.round(x.fahrt / 60000)}` : 'z.B. 30'; ai.inputMode = 'numeric' } }
+  { const ai = $('cFragen').querySelector('.fq[data-id="anfahrt"] .fval'); if (ai) {   // Anfahrt = gestempelte Fahrt bis zur ersten Arbeit (aus GPS/Zeit vorausgefüllt, änderbar)
+    let an = 0; for (const s of live.segs) { if (s.x !== e.id) continue; if (s.a === 'arbeit') break; if (s.a === 'fahrt') an += (s.e || Date.now()) - s.s }
+    const mi = Math.round(an / 60000); if (mi > 0) ai.value = String(mi);
+    ai.placeholder = 'z.B. 30'; ai.inputMode = 'numeric';
+    const hint = ai.closest('.fq')?.querySelector('.s'); if (hint && mi > 0) hint.textContent += ` · gestempelt: ${mi} Min. (bei Bedarf ändern)` } }
   $('dClose').showModal();
 }
 function segUi() {
@@ -1322,6 +1341,8 @@ function segUi() {
 }
 $('cDiesel').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cDiesel = b.dataset.v; segUi(); if (cDiesel === 'ja') $('cLiter').focus() } });
 $('cOrt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cOrt = b.dataset.v; segUi(); if (cOrt === 'andere') $('cOrtX').focus() } });
+$('cBhList').addEventListener('input', ev => { const r = ev.target.closest('.cbr'); if (!r) return; const a = num(r.querySelector('.cbs').value), b = num(r.querySelector('.cbe').value);
+  r.querySelector('.cbh').textContent = 'Maschinenstunden: ' + (a != null && b != null && b >= a ? de(b - a, 2) : '–') });
 ['cBhS', 'cBhE'].forEach(id => $(id).addEventListener('input', () => { const a = num($('cBhS').value), b = num($('cBhE').value); if (a != null && b != null && b > a) $('cMhV').value = de(b - a, 2) }));
 $('cBack').addEventListener('click', () => $('dClose').close());
 $('cBook').addEventListener('input', e => { const i = e.target.closest('.bh'); if (!i) return; const r = i.closest('.bk'), ha = i.closest('tr').querySelector('.bha'); r.classList.remove('err'); if (num(i.value) > 0 && !ha.value) ha.value = haTxt(+r.dataset.ha) });
@@ -1410,8 +1431,13 @@ $('cForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const e = live?.eins; if (!e) return;
   const errs = [];
-  const mh = num($('cMhV').value), text = $('cText').value.trim(), liter = num($('cLiter').value);
-  if (e.machine && !(mh > 0 && mh < 48)) errs.push('Maschinenstunden');
+  let mh = num($('cMhV').value); const text = $('cText').value.trim(), liter = num($('cLiter').value);
+  const mhM = {}, bhEnd = {}, rowsBh = [...$('cBhList').querySelectorAll('.cbr')];
+  for (const r of rowsBh) { const a = num(r.querySelector('.cbs').value), b = num(r.querySelector('.cbe').value); r.classList.remove('err');
+    if (a == null || b == null || b < a || b - a >= 48) { r.classList.add('err'); errs.push(`Zählerstand Ende bei ${r.dataset.m} (nicht kleiner als Start)`); continue }
+    mhM[r.dataset.m] = +(b - a).toFixed(2); bhEnd[r.dataset.m] = b }
+  if (rowsBh.length) mh = Object.values(mhM)[0] ?? null;
+  else if (e.machine && !(mh > 0 && mh < 48)) errs.push('Maschinenstunden');
   const dsel = [...$('cDienst').querySelectorAll('button.on')].map(b => b.dataset.v), hasCh = !$('cDienstW').hidden;
   if (hasCh && !dsel.length) { errs.push('was du gemacht hast (Dienstleistung antippen)'); $('cDienstW').classList.add('err') }
   if (!hasCh && text.length < 3) errs.push('was du gemacht hast');
@@ -1429,9 +1455,10 @@ $('cForm').addEventListener('submit', ev => {
   newSeg(a === 'pause' ? 'pause' : a);      // neuer Abschnitt ohne Auftrag
   const x = segSums(live, done.id);
   if (ej) { const fd = { ...(ej.fieldsDone || {}) }; $('cBook').querySelectorAll('.bk').forEach(r => { fd[r.dataset.id] = r.querySelector('.bdone').checked }); putObj({ ...ej, fieldsDone: fd, by: me.name || 'Ich', byId: me.id, t: now - 1 }) }
-  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bhE: num($('cBhE').value), mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
+  const obj = { ...done, type: 'eins', end: now, fields: fieldSums(live, done.id), book: jobAreas(ej).length ? bk.out : undefined, antw: fr.out.length ? fr.out : undefined, leist: jobAreas(ej).length ? undefined : actSums(live, done.id), arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause, km: x.km, bhE: rowsBh.length ? Object.values(bhEnd)[0] : num($('cBhE').value), mhM: rowsBh.length ? mhM : undefined, mh: e.machine ? mh : null, text: text || dsel.join(', '), dienste: hasCh ? dsel : undefined,
     diesel: cDiesel === 'ja' ? { ja: true, liter, ort: cOrt === 'andere' ? $('cOrtX').value.trim() : cOrt } : { ja: false }, day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now };
   putObj(obj);
+  for (const [n, v] of Object.entries(bhEnd)) { const m = machByName(n); if (m) putObj({ ...m, bhLast: v, by: me.name || 'Ich', byId: me.id, t: now + 1 }) }
   $('dClose').close(); dayChanged(); renderObjs();
   note(`Einsatz „${done.jobName}“ gespeichert: ${fmtHM(x.arbeit + x.fahrt)} h${obj.mh ? `, ${de(obj.mh, 2)} Masch.-Std.` : ''}${obj.diesel.ja ? `, ${de(liter, 0)} l Diesel` : ''}.`);
   if (closeThenEnd) openEnd();
@@ -1477,7 +1504,7 @@ function repData(jobId) {
   const r = repOf(jobId) || {}, ov = r.rows || {};
   const rows = einsOf(jobId).map(e => { const o = ov[e.id] || {}; return {
     id: e.id, date: e.start, who: e.by || '?', machine: o.machine ?? e.machine ?? '',
-    arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null,
+    arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null, mhM: o.mh == null ? e.mhM : undefined,
     liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: o.from ?? e.start, to: o.to ?? e.end, pause: o.pause ?? (e.pause || 0), timeEdited: o.from != null || o.to != null || o.pause != null } });
   return { rows: rows.concat((r.extra || []).map(x => ({ ...x, extra: true }))), note: r.note || '', sign: r.sign || null, nr: r.nr || null };
 }
@@ -1493,7 +1520,7 @@ function totals(rows) {
     t.arbeit += +r.arbeit || 0; t.fahrt += +r.fahrt || 0; t.mh += +r.mh || 0; t.liter += +r.liter || 0;
     t.st += stH(r) || 0;
     const w = r.who || '?'; t.who[w] = (t.who[w] || 0) + (stH(r) || 0);
-    if (r.machine) for (const m of String(r.machine).split(' + ').map(x => x.trim()).filter(Boolean)) t.mach[m] = (t.mach[m] || 0) + (+r.mh || 0);
+    if (r.machine) for (const m of String(r.machine).split(' + ').map(x => x.trim()).filter(Boolean)) t.mach[m] = (t.mach[m] || 0) + (+(r.mhM?.[m] ?? r.mh) || 0);
   }
   return t;
 }
@@ -1617,6 +1644,15 @@ async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('i
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
+const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId).sort((a, b) => (a.start || 0) - (b.start || 0));
+function abfDoc(j, d) {
+  const xs = abfOf(j.id); if (!xs.length) return '';
+  const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
+  const tm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return `<h4>Abfahrt / Rückfahrt (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
+    `<tr><td>${esc(new Date(x.start).toLocaleDateString('de-DE'))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(tm(x.start) + '–' + tm(x.end))}</td><td class="n">${esc(de(+x.h || 0, 2))}</td><td class="n">${esc(de(+x.km || 0, 1))}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">Summe Abfahrt</td><td class="n">${esc(de(sh, 2))}</td><td class="n">${esc(de(sk, 1))}</td></tr></tfoot></table>`;
+}
 const tanksOf = jobId => alive().filter(o => o.type === 'tank' && o.job === jobId).sort((a, b) => (a.when || 0) - (b.when || 0));
 const machOfJob = j => { const s = new Set(); for (const m of j?.machines || []) s.add(m); for (const e of einsOf(j.id)) for (const m of (e.machines?.length ? e.machines : String(e.machine || '').split(' + '))) if (m) s.add(m); return [...s] };
 function tankDoc(j, d) {
@@ -1684,7 +1720,7 @@ function docHtml(jobId) {
   <table>
     <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Beginn – Ende</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
     <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to && r.to > r.from ? esc(spanTxt(r)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') + (r.timeEdited ? '<br><small>Zeit nachbearbeitet</small>' : '') : '–'}</td><td>${esc(r.machine || '–')}</td>
-      <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
+      <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}${r.mhM && Object.keys(r.mhM).length > 1 ? '<br><small>' + Object.entries(r.mhM).map(([k, v]) => esc(k) + ' ' + n2(v)).join('<br>') + '</small>' : ''}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2">Summe</td><td><b>${n2(t.st)} h</b></td><td></td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>
   <h4>Zeiten im Überblick</h4>
@@ -1695,6 +1731,7 @@ function docHtml(jobId) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${abfDoc(j, d)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
@@ -1746,6 +1783,7 @@ $('dcCsv').addEventListener('click', () => {
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   const csvTxt = '\ufeff' + rows.map(r => r.map(v => /[;"\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvTxt, 'text/csv');
@@ -1832,7 +1870,27 @@ function extraRow(v = {}) {
   $('endExtra').appendChild(div);
 }
 const myEins = d => alive().filter(o => o.type === 'eins' && o.day === d.id && o.byId === me.id).sort((a, b) => a.start - b.start);
+// ---------- Abfahrt / Rückfahrt stempeln (auch nach der Unterschrift; der Bericht selbst bleibt fest) ----------
+function startAbf(jobId) {
+  const j = objs[jobId]; if (!j) return;
+  if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden – dann die Abfahrt stempeln.', true); return }
+  if (live?.abf) { note(`Es läuft schon eine Abfahrt (${live.abf.jobName}). Erst „Ankunft stempeln“.`, true); return }
+  ensureDay(); live.abf = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', start: Date.now() };
+  newSeg('fahrt'); dayChanged(); $('dJobs')?.close?.();
+  note(`Abfahrt gestempelt: ${j.name}. Zeit und GPS-Spur laufen – am Ziel „Ankunft stempeln“ drücken.`);
+}
+function endAbf() {
+  const a = live?.abf; if (!a) return;
+  const now = Date.now(); let ms = 0, km = 0;
+  for (const s of live.segs) if (s.ab === a.id && s.a !== 'pause') { ms += (s.e || now) - s.s; km += lenOf(s.pts) / 1000 }
+  live.abf = null; const c = cur(); newSeg(c?.a === 'pause' ? 'pause' : (c?.a || 'fahrt'));
+  putObj({ id: a.id, type: 'abf', job: a.job, jobName: a.jobName, kunde: a.kunde, start: a.start, end: now, h: ms2h(ms), km: +km.toFixed(2), day: live.id, by: me.name || 'Ohne Name', byId: me.id, t: now });
+  dayChanged(); renderObjs();
+  note(`Ankunft gestempelt: Abfahrt „${a.jobName}“ ${fmtHM(ms)} h, ${de(km, 1)} km. Steht im Auftragsbericht unter „Abfahrt / Rückfahrt“.`);
+}
+$('abfEnd').addEventListener('click', endAbf);
 function openEnd() {
+  if (live?.abf) endAbf();
   if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden – danach geht es mit dem Feierabend weiter.', true); openClose(true); return }
   const s = sums(live), none = segSums(live, null), dr = load(DRAFT, {});
   const draft = dr.day === live.id ? dr : {};

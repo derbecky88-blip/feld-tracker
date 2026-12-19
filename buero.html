@@ -337,6 +337,7 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="dh"><h2 id="mqTitle">Neue Maschine</h2><button id="mqClose">Abbrechen</button></div>
   <div class="db">
     <label for="mqName" style="display:block">Name / Kennzeichen *</label><input id="mqName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Fendt 724, Salzstreuer, Feldhäcksler">
+    <label style="display:block;margin-top:10px"><input type="checkbox" id="mqBhz"> Hat Betriebsstundenzähler – Zählerstand bei Start und Ende abfragen</label>
     <label for="mqBreite" style="display:block;margin-top:10px">Arbeitsbreite in m (für die Abdeckung auf der Fläche)</label><input id="mqBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3" style="max-width:160px">
     <h3 style="margin:16px 0 4px">Abfragepunkte beim Einsatz-Ende</h3>
     <p class="muted" style="margin-top:0">Kommen bei jedem Einsatz mit dieser Maschine – egal in welchem Auftrag. Beispiel Salzstreuer: Streumittel, Feldhäcksler: Siliermittel (von uns geliefert mit Menge oder vom Kunden gestellt).</p>
@@ -506,7 +507,7 @@ function repData(jobId) {
   const r = repOf(jobId) || {}, ov = r.rows || {};
   const rows = einsOf(jobId).map(e => { const o = ov[e.id] || {}; return {
     id: e.id, date: e.start, who: e.by || '?', machine: o.machine ?? e.machine ?? '',
-    arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null,
+    arbeit: o.arbeit ?? ms2h(e.arbeit), fahrt: o.fahrt ?? ms2h(e.fahrt), mh: o.mh ?? e.mh ?? null, mhM: o.mh == null ? e.mhM : undefined,
     liter: o.liter ?? (e.diesel?.ja ? e.diesel.liter : null), ort: o.ort ?? (e.diesel?.ja ? e.diesel.ort : ''), text: o.text ?? e.text ?? '', from: o.from ?? e.start, to: o.to ?? e.end, pause: o.pause ?? (e.pause || 0), timeEdited: o.from != null || o.to != null || o.pause != null } });
   return { rows: rows.concat((r.extra || []).map(x => ({ ...x, extra: true }))), note: r.note || '', sign: r.sign || null, nr: r.nr || null };
 }
@@ -522,7 +523,7 @@ function totals(rows) {
     t.arbeit += +r.arbeit || 0; t.fahrt += +r.fahrt || 0; t.mh += +r.mh || 0; t.liter += +r.liter || 0;
     t.st += stH(r) || 0;
     const w = r.who || '?'; t.who[w] = (t.who[w] || 0) + (stH(r) || 0);
-    if (r.machine) for (const m of String(r.machine).split(' + ').map(x => x.trim()).filter(Boolean)) t.mach[m] = (t.mach[m] || 0) + (+r.mh || 0);
+    if (r.machine) for (const m of String(r.machine).split(' + ').map(x => x.trim()).filter(Boolean)) t.mach[m] = (t.mach[m] || 0) + (+(r.mhM?.[m] ?? r.mh) || 0);
   }
   return t;
 }
@@ -533,6 +534,15 @@ async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('i
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
+const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId).sort((a, b) => (a.start || 0) - (b.start || 0));
+function abfDoc(j, d) {
+  const xs = abfOf(j.id); if (!xs.length) return '';
+  const after = x => d.sign && (x.start || 0) > d.sign.t, sh = xs.reduce((s, x) => s + (+x.h || 0), 0), sk = xs.reduce((s, x) => s + (+x.km || 0), 0);
+  const tm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return `<h4>Abfahrt / Rückfahrt (gestempelt${xs.some(after) ? ', nach der Unterschrift' : ''})</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Stunden</th><th class="n">km</th></tr></thead><tbody>${xs.map(x =>
+    `<tr><td>${esc(new Date(x.start).toLocaleDateString('de-DE'))}${after(x) ? '<br><small>nach Unterschrift</small>' : ''}</td><td>${esc(x.by || '')}</td><td>${esc(tm(x.start) + '–' + tm(x.end))}</td><td class="n">${esc(de(+x.h || 0, 2))}</td><td class="n">${esc(de(+x.km || 0, 1))}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">Summe Abfahrt</td><td class="n">${esc(de(sh, 2))}</td><td class="n">${esc(de(sk, 1))}</td></tr></tfoot></table>`;
+}
 const tanksOf = jobId => alive().filter(o => o.type === 'tank' && o.job === jobId).sort((a, b) => (a.when || 0) - (b.when || 0));
 const machOfJob = j => { const s = new Set(); for (const m of j?.machines || []) s.add(m); for (const e of einsOf(j.id)) for (const m of (e.machines?.length ? e.machines : String(e.machine || '').split(' + '))) if (m) s.add(m); return [...s] };
 function tankDoc(j, d) {
@@ -600,7 +610,7 @@ function docHtml(jobId) {
   <table>
     <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Beginn – Ende</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
     <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to && r.to > r.from ? esc(spanTxt(r)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') + (r.timeEdited ? '<br><small>Zeit nachbearbeitet</small>' : '') : '–'}</td><td>${esc(r.machine || '–')}</td>
-      <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
+      <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}${r.mhM && Object.keys(r.mhM).length > 1 ? '<br><small>' + Object.entries(r.mhM).map(([k, v]) => esc(k) + ' ' + n2(v)).join('<br>') + '</small>' : ''}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2">Summe</td><td><b>${n2(t.st)} h</b></td><td></td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>
   <h4>Zeiten im Überblick</h4>
@@ -611,6 +621,7 @@ function docHtml(jobId) {
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
+  ${abfDoc(j, d)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
@@ -928,6 +939,7 @@ function renderJobDetail() {
   $('jobDetail').innerHTML = `<div class="detail"><h3>${esc(j.name)} <span class="st ${c}">${l}</span></h3>
     <p class="muted">${esc([j.kunde, j.datum ? 'geplant ' + planTxt(j) : '', j.taet ? 'Dienstleistung: ' + j.taet : '', j.noMach ? 'ohne Maschine' : (j.machines || []).length ? 'Maschinen: ' + j.machines.join(' + ') : '', j.anfahrt === true ? 'mit Anfahrtskosten' : j.anfahrt === false ? 'ohne Anfahrtskosten' : '', j.resp ? 'verantwortlich: ' + j.resp : '', (j.assigned || []).length ? 'Fahrer: ' + j.assigned.map(id => (w[id] || j.assignedNames?.[id] || '?') + (j.plan?.[id] ? ' (' + [...j.plan[id].dienste, ...j.plan[id].machines].join(', ') + ')' : '')).join(', ') : 'noch keine Fahrer zugewiesen'].filter(Boolean).join(' · '))}</p>
     ${j.note ? `<p style="white-space:pre-wrap">${esc(j.note)}</p>` : ''}
+    ${(xs => xs.length ? `<p><b>Abfahrt gestempelt:</b> ${xs.length} · ${esc(de(xs.reduce((s, x) => s + (+x.h || 0), 0), 2))} h – siehe Bericht</p>` : '')(abfOf(j.id))}
     ${(ts => ts.length ? `<p><b>Tankbelege:</b> ${ts.length} · ${esc(de(ts.reduce((s, x) => s + (+x.liter || 0), 0), 2))} l Diesel – siehe Bericht</p>` : '')(tanksOf(j.id))}
     ${jobAreas(j).length ? (bk => `<p><b>Flächen:</b> ${jobAreas(j).map((a, i) => `${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))}${bk[a.id]?.h ? ', ' + de(bk[a.id].h, 2) + ' h' : ''}${bk[a.id]?.ha ? ', ' + esc(haTxt(bk[a.id].ha)) + ' ha bearbeitet' : ''})${j.fieldsDone?.[a.id] ? ' ✓' : ''}`).join(' · ')}</p>`)(fieldBook(j)) : ''}
     <div class="scroll"><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Arbeit</th><th class="n">Fahrt</th><th class="n">M.-Std.</th><th class="n">Diesel</th><th>Tätigkeit</th></tr></thead>
@@ -1094,6 +1106,7 @@ $('dcCsv').addEventListener('click', () => {
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
   for (const x of d.rows) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.from || x.date).toLocaleDateString('de-DE'), x.who, x.machine || '', h2(x.arbeit), h2(x.fahrt), h2(x.mh), x.liter ? h2(x.liter) : '', x.liter ? x.ort || '' : '', x.text, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const e of einsOf(j.id)) for (const a of e.antw || []) rows.push([d.nr || '', j.kunde || '', j.name, new Date(e.start).toLocaleDateString('de-DE'), e.by || '', '', '', '', '', '', '', `${a.text}: ${antwTxt(a)}`, d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
+  for (const x of abfOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.start).toLocaleDateString('de-DE'), x.by || '', '', '', h2(x.h), '', '', '', `Abfahrt gestempelt ${de(+x.km || 0, 1)} km` + (d.sign && (x.start || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   for (const x of tanksOf(j.id)) rows.push([d.nr || '', j.kunde || '', j.name, new Date(x.when || x.t).toLocaleDateString('de-DE'), x.by || '', x.machine || '', '', '', '', h2(x.liter), [x.ort, x.station].filter(Boolean).join(': '), 'Tankbeleg' + (d.sign && (x.t || 0) > d.sign.t ? ' (nach Unterschrift)' : ''), d.sign?.name || '', d.sign ? new Date(d.sign.t).toLocaleString('de-DE') : '']);
   download(`abrechnung-${(d.nr || j.name).replace(/[^\w-]+/g, '_')}.csv`, csvOf(rows), 'text/csv');
 });
@@ -1319,7 +1332,7 @@ let mqM = null, mqFr = [];
 function openMach(m) {
   mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
   $('mqTitle').textContent = m ? 'Maschine bearbeiten' : 'Neue Maschine';
-  $('mqName').value = m?.name || ''; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
+  $('mqName').value = m?.name || ''; $('mqBhz').checked = m ? m.bhz !== false : true; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
   frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); if (!m) $('mqName').focus();
 }
 $('machAdd').addEventListener('click', () => openMach(null));
@@ -1336,7 +1349,7 @@ $('mqSave').addEventListener('click', () => {
   if (!name) { $('mqErr').textContent = 'Bitte einen Namen eintragen.'; $('mqName').focus(); return }
   if (alive().some(o => o.type === 'machine' && o.id !== mqM && o.name.toLowerCase() === name.toLowerCase())) { $('mqErr').textContent = `Die Maschine „${name}“ gibt es schon.`; return }
   if (breite !== null && !(breite > 0 && breite <= 60)) { $('mqErr').textContent = 'Arbeitsbreite bitte zwischen 0 und 60 m.'; return }
-  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
   note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close();
 });
 $('machRows').addEventListener('click', e => {
