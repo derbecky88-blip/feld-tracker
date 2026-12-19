@@ -164,7 +164,28 @@ table.h tfoot td{font-weight:700}
 .korr button{min-height:36px;font-size:13px;margin-top:4px}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt}@page{margin:14mm}}
 @media(prefers-reduced-motion:reduce){.tg input,.tg input::after{transition:none}}
-@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+/* Handy: kompakter, große Knöpfe, Dialoge als ganze Seite mit festem Speichern-Knopf unten */
+form.db > .btns:last-child{position:sticky;bottom:-16px;z-index:2;background:var(--bg);box-shadow:0 -10px 12px -8px rgba(0,0,0,.18);margin:8px -16px -16px;padding:10px 16px max(12px,env(safe-area-inset-bottom))}
+form.db > button.pri:last-child{position:sticky;bottom:0;z-index:2;min-height:56px;font-size:17px;margin-top:8px;box-shadow:0 0 0 10px var(--bg),0 -12px 16px rgba(0,0,0,.18)}
+.seg button{min-width:76px}
+form.db > .btns:last-child button{min-height:52px}
+#jNewBtn{width:100%;min-height:52px;margin:4px 0 12px}
+details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}details.dn summary{font:600 17px "Space Grotesk",sans-serif;padding:10px 0;cursor:pointer;min-height:44px}
+#jList li,#jDone li{grid-template-columns:minmax(0,1fr)}
+#jList li,#jDone li{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+#jList .a,#jDone .a{grid-row:auto;grid-column:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:none;margin-top:8px}
+#jList .a button,#jDone .a button{min-height:44px;font-size:13px;padding:0 4px;line-height:1.15}
+#jList .a button.pri{grid-column:1/-1;min-height:52px;font-size:16px}
+@media(max-width:600px){
+  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
+  dialog[open]{display:flex;flex-direction:column}
+  .dh{padding-top:max(12px,env(safe-area-inset-top))}
+  .db{max-height:none;flex:1;min-height:0}
+  .stats div{padding:6px 8px}.stats b{font-size:18px}.stats span{font-size:11px;line-height:1.2;display:block}
+  .job{padding:8px 12px}.job .jt{flex-basis:100%}.job button{flex:1 1 auto;min-height:50px;font-size:15px}
+  .ctl{gap:6px;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ctl button{min-height:52px;font-size:15px;padding:0 4px}#end{font-size:13px}
+  header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}h1{font-size:20px}
+}
 </style>
 </head>
 <body>
@@ -252,6 +273,8 @@ table.h tfoot td{font-weight:700}
     <input id="jKunde" maxlength="80" list="kundenList" autocomplete="off">
     <h3 id="jOpenH">Offene Aufträge</h3>
     <ul class="l" id="jList"></ul>
+    <button type="button" id="jNewBtn">+ Neuer Auftrag</button>
+    <div id="jNewW">
     <h3 id="jNewH">Neuer Auftrag</h3>
     <form id="jForm">
       <label for="jName">Projekt / Auftrag</label>
@@ -277,8 +300,9 @@ table.h tfoot td{font-weight:700}
       <p class="info err-t" id="jErr"></p>
       <button type="submit" class="pri">Anlegen und starten</button>
     </form>
-    <h3>Abgeschlossene Aufträge</h3>
-    <ul class="l" id="jDone"></ul>
+    </div>
+    <details class="dn"><summary id="jDoneH">Abgeschlossene Aufträge</summary>
+    <ul class="l" id="jDone"></ul></details>
   </div>
 </dialog>
 
@@ -712,7 +736,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 1';
+const APP_VER = '19.12.2026 / 2';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -738,7 +762,7 @@ document.querySelectorAll('.appVer').forEach(e => e.textContent = APP_VER);
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
-    const v = (await r.text()).match(/const APP_VER = '([^']+)'/)?.[1]; if (!v || v === APP_VER) return;
+    const v = (await r.text()).match(/const APP_VER = '19.12.2026 / 2']+)'/)?.[1]; if (!v || v === APP_VER) return;
     const go = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
     if (!document.querySelector('dialog[open]')) go();
     else { note(`Neue App-Version ${v} verfügbar – tippe hier zum Aktualisieren.`); $('msg').onclick = () => { $('msg').onclick = null; go() } }
@@ -1149,7 +1173,9 @@ $('gpsFree').addEventListener('change', () => {
 
 // Auftragsliste
 // Erst Kunde wählen: Liste zeigt dann nur dessen Aufträge, der neue Auftrag gehört zu ihm
-function renderJobList() { $('jKunde').value = ''; renderJobs(); jFormReset() }
+let jNewOpen = false;
+function renderJobList() { $('jKunde').value = ''; jNewOpen = false; renderJobs(); jFormReset() }
+$('jNewBtn').addEventListener('click', () => { jNewOpen = true; renderJobs(); $('jNewW').scrollIntoView({ block: 'start', behavior: 'smooth' }) });
 $('jKunde').addEventListener('input', () => renderJobs());
 function renderJobs() {
   const kd = $('jKunde').value.trim().toLowerCase(), ofK = o => !kd || (o.kunde || '').trim().toLowerCase() === kd;
@@ -1162,6 +1188,7 @@ function renderJobs() {
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
     <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
+  $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgeschlossene Aufträge (${done.length})`;
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
 }
