@@ -223,6 +223,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}h1{font-size:20px}
 }
 #gps.grob{background:#fde68a;color:#7c2d12}
+#nxList label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #d7dbe6;border-radius:10px;margin:0 0 6px;font-weight:600}#nxList label small{font-weight:400;color:#555;display:block}#nxList input{width:auto;margin:0}
 </style>
 </head>
 <body>
@@ -577,6 +578,16 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   </div>
 </dialog>
 
+<dialog id="dNext">
+  <div class="dh"><h2>Fläche abgeschlossen</h2><button id="nxClose">Abbrechen</button></div>
+  <div class="db">
+    <p class="info" id="nxInfo"></p>
+    <h3 style="margin-top:4px">Welche Fläche fährst du als Nächstes an?</h3>
+    <div id="nxList"></div>
+    <p class="err" id="nxErr"></p>
+    <div class="btns"><button class="pri grow" id="nxGo">✓ Abschließen und alle informieren</button></div>
+  </div>
+</dialog>
 <dialog id="dFields">
   <div class="dh"><h2 id="fTitle">Flächen</h2><button id="fClose">Schließen</button></div>
   <div class="db">
@@ -856,7 +867,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 18';
+const APP_VER = '19.12.2026 / 19';
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
   const ks = kunden();
@@ -1703,15 +1714,35 @@ function nextField(j, doneId) {
   return null;
 }
 function fieldDone(jobId, areaId) {
-  const j = objs[jobId]; if (!j || !objs[areaId]) return; const now = Date.now();
-  putObj({ ...j, fieldsDone: { ...(j.fieldsDone || {}), [areaId]: true }, fieldsDoneBy: { ...(j.fieldsDoneBy || {}), [areaId]: { by: me.name || 'Ich', byId: me.id, t: now } }, by: me.name || 'Ich', byId: me.id, t: now });
+  const j = objs[jobId]; if (!j || !objs[areaId]) return;
+  const open = jobAreas(j).filter(a => a.id !== areaId && !j.fieldsDone?.[a.id]);
+  // Kolonnenführer wählt die nächste Fläche selbst aus; alle anderen melden nur „fertig“ (nächste Fläche = Route)
+  if (isLeader() && open.length) {
+    const as = jobAreas(j), sug = nextField(j, areaId); nxJob = jobId; nxArea = areaId;
+    $('nxInfo').textContent = `„${objs[areaId].name || 'Fläche'}“ (${j.name}) wird als erledigt gemeldet. Alle im Auftrag bekommen eine Nachricht mit der nächsten Fläche.`;
+    $('nxList').innerHTML = open.map(a => `<label><input type="radio" name="nx" value="${esc(a.id)}" ${a.id === sug?.id ? 'checked' : ''}><span>${as.findIndex(x => x.id === a.id) + 1}. ${esc(a.name || 'Fläche')}<small>${esc([a.kind, fmtArea(areaOf(a.c)), a.id === sug?.id ? 'nächste laut Route' : ''].filter(Boolean).join(' · '))}</small></span></label>`).join('')
+      + '<label><input type="radio" name="nx" value=""><span>Keine weitere Fläche<small>z.B. Feierabend oder anderer Auftrag</small></span></label>';
+    $('nxErr').textContent = ''; $('dNext').showModal(); return;
+  }
+  fieldDoneSave(jobId, areaId, undefined);
+}
+let nxJob = null, nxArea = null;
+$('nxClose').addEventListener('click', () => $('dNext').close());
+$('nxGo').addEventListener('click', () => {
+  const v = $('nxList').querySelector('input[name=nx]:checked'); if (!v) { $('nxErr').textContent = 'Bitte die nächste Fläche wählen.'; return }
+  $('dNext').close(); fieldDoneSave(nxJob, nxArea, v.value || null);
+});
+function fieldDoneSave(jobId, areaId, next) {
+  const j = objs[jobId]; if (!j) return; const now = Date.now();
+  const rec = { by: me.name || 'Ich', byId: me.id, t: now, ...(next !== undefined ? { next } : {}) };
+  putObj({ ...j, fieldsDone: { ...(j.fieldsDone || {}), [areaId]: true }, fieldsDoneBy: { ...(j.fieldsDoneBy || {}), [areaId]: rec }, by: me.name || 'Ich', byId: me.id, t: now });
   seenF[jobId + '/' + areaId] = now; save('gpstrack.seenf', seenF);
   renderObjs(); renderJob(true);
-  fieldDoneAsk(objs[jobId], areaId, null);
+  fieldDoneAsk(objs[jobId], areaId, null, next);
 }
-function fieldDoneAsk(j, areaId, who) {
-  const as = jobAreas(j), nx = nextField(j, areaId), a = objs[areaId], n = nx ? as.findIndex(x => x.id === nx.id) + 1 : 0;
-  const txt = `✓ Fläche „${a?.name || 'Fläche'}“ ist abgeschlossen${who ? ' (' + who + ')' : ' – alle im Auftrag sind informiert'}. ` + (nx ? `Nächste Fläche: ${n}/${as.length} „${nx.name || 'Fläche'}“ (${fmtArea(areaOf(nx.c))}).` : 'Alle Flächen des Auftrags sind erledigt.');
+function fieldDoneAsk(j, areaId, who, next) {
+  const as = jobAreas(j), nx = next === null ? null : next && objs[next] && !objs[next].deleted ? objs[next] : nextField(j, areaId), a = objs[areaId], n = nx ? as.findIndex(x => x.id === nx.id) + 1 : 0;
+  const txt = `✓ Fläche „${a?.name || 'Fläche'}“ ist abgeschlossen${who ? ' (' + who + ')' : ' – alle im Auftrag sind informiert'}. ` + (nx ? `Nächste Fläche: ${n}/${as.length} „${nx.name || 'Fläche'}“ (${fmtArea(areaOf(nx.c))})${next ? (who ? ', festgelegt vom Kolonnenführer' : '') : ''}.` : next === null ? 'Keine weitere Fläche geplant.' : 'Alle Flächen des Auftrags sind erledigt.');
   if (nx) { follow = false; map.fitBounds(L.latLngBounds(nx.c), { padding: [40, 40], maxZoom: 17 }) }
   const btns = nx ? [['pNextNav', '➜ Navigation', 'pri'], ...(live?.eins?.job === j.id ? [['pNextStart', 'Arbeit dort starten']] : []), ['pNo', 'OK']] : [['pNo', 'OK']];
   if (mode) note(txt); else ask('fdone', txt, btns, { id: nx?.id || null });
@@ -1727,7 +1758,7 @@ function checkFieldsDone() {
       const k = j.id + '/' + aid; if (!j.fieldsDone?.[aid] || !x?.t || (seenF[k] || 0) >= x.t) continue;
       seenF[k] = x.t; save('gpstrack.seenf', seenF);
       if (x.byId === me.id || now - x.t > 30 * 60000) continue;   // eigene oder alte Meldungen nicht anzeigen
-      const txt = fieldDoneAsk(j, aid, x.by);
+      const txt = fieldDoneAsk(j, aid, x.by, x.next);
       notify('Fläche abgeschlossen', txt, 'fd_' + k);
     }
   }
