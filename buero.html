@@ -141,6 +141,7 @@ body.noNames .leaflet-tooltip.fl{display:none}
 
 .doc .line{border-bottom:1px solid #111;height:60px}
 .doc small{color:#555}
+.doc .kpi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.doc .kpi div{flex:1 1 130px;border:1px solid #c9cfe0;border-left:4px solid #1240e0;border-radius:6px;padding:6px 8px;background:#f6f8ff}.doc .kpi b{display:block;font-size:18px;line-height:1.2}.doc .kpi span{font-size:12px;color:#444}.doc .intern{margin-top:22px;padding-top:8px;border-top:2px dashed #c2410c}.doc .intern h3{margin:0 0 4px;color:#c2410c;font-size:15px}
 #printDoc{display:none}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt;min-width:0}@page{margin:14mm}}
 header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
@@ -422,7 +423,7 @@ body.mapBig #drawBtns button{min-height:44px}
 
 <dialog id="dDoc">
   <div class="dh"><h2>Auftragsbericht</h2><button id="dcClose">Schließen</button></div>
-  <div class="db"><div class="scroll" id="dcView"></div>
+  <div class="db"><label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-weight:600"><input type="checkbox" id="dcFull" style="width:auto;margin:0"> Interne Details anzeigen (Arbeit/Fahrt, Diesel, Tankbelege, An-/Abfahrt – nicht für den Kunden)</label><div class="scroll" id="dcView"></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="dcPrint">Drucken / PDF</button><button id="dcCsv">CSV für Abrechnung</button><button id="dcTimes">Zeiten bearbeiten</button><button id="dcPaid"></button></div>
   </div>
 </dialog>
@@ -644,47 +645,78 @@ function fragenDoc(j) {
   return `${anf.n ? `<h4>Anfahrt (wird berechnet)</h4><table><tbody><tr><td>Anfahrtszeit gesamt (${anf.n} Einsatz/Einsätze)</td><td class="n">${esc(de(anf.min, 0))} Min. = ${esc(de(anf.min / 60, 2))} Std.</td></tr></tbody></table>` : ''}${ms.length ? `<h4>Material von uns geliefert</h4><table><thead><tr><th>Material</th><th class="n">Menge</th></tr></thead><tbody>${ms.map(([k, v]) => { const [m, u] = k.split('|'); return `<tr><td>${esc(m)}</td><td class="n">${esc(de(v, 2))} ${esc(u)}</td></tr>` }).join('')}</tbody></table>` : ''}
   <h4>Angaben beim Abschluss</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Abfrage</th><th>Angabe</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
-function docHtml(jobId) {
+function docHtml(jobId, full) {
   const j = objs[jobId], d = repData(jobId), t = totals(d.rows);
   const ds = d.rows.map(r => r.from).filter(Boolean), from = Math.min(...ds), to = Math.max(...ds);
   const n2 = x => x == null || x === '' ? '' : de(+x, 2);
   const img = d.sign?.img && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.sign.img) ? d.sign.img : '';
-  return `<div class="doc">
-  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>Auftragsbericht</h2><small>Regiebericht / Lieferschein</small></div>
-    <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
-  <table class="kv">
-    <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
-    <tr><th>Projekt / Auftrag</th><td>${esc(j.name)}</td></tr>${j.datum ? `<tr><th>Geplant</th><td>${esc(planTxt(j))}</td></tr>` : ''}
-    ${machOfJob(j).length ? `<tr><th>Maschinen</th><td>${esc(machOfJob(j).join(', '))}</td></tr>` : j.noMach ? '<tr><th>Maschinen</th><td>ohne Maschine</td></tr>' : ''}
-    ${j.anfahrt != null ? `<tr><th>Anfahrtskosten</th><td>${j.anfahrt ? 'werden berechnet' : 'werden nicht berechnet'}</td></tr>` : ''}
-    ${j.resp ? `<tr><th>Verantwortlich</th><td>${esc(j.resp)}</td></tr>` : ''}
-    ${ds.length ? `<tr><th>Zeitraum</th><td>${esc(new Date(from).toLocaleDateString('de-DE'))}${new Date(to).toDateString() !== new Date(from).toDateString() ? ' – ' + esc(new Date(to).toLocaleDateString('de-DE')) : ''}</td></tr>` : ''}
-  </table>
+  // --- Werte für den Kunden zusammenfassen ---
+  const { tot: lt } = leistOf(j), lk = Object.keys(lt), ab = k => dienstByName(k)?.abr || 'h';
+  const haSum = lk.reduce((s, k) => s + (lt[k].ha || 0), 0);
+  const mat = {}, extra = []; let anfMin = 0, anfN = 0;
+  for (const e of einsOf(j.id)) for (const a of e.antw || []) {
+    if (a.id === 'anfahrt') { anfN++; anfMin += +a.wert || 0 }
+    else if (a.typ === 'material') { if (a.herkunft === 'uns' || a.herkunft === 'kunde') { const k = [a.herkunft, a.material || a.text, a.einheit || ''].join('|'); mat[k] = (mat[k] || 0) + (+a.menge || 0) } }
+    else if (!String(a.id || '').startsWith('ha_')) extra.push([new Date(e.start).toLocaleDateString('de-DE'), a.text, antwTxt(a)]);
+  }
+  if (!anfN && j.anfahrt) { const xs = abfOf(j.id).filter(x => x.kind === 'anf'); anfN = xs.length; anfMin = xs.reduce((s, x) => s + (+x.h || 0) * 60, 0) }
+  const fu = fuhrenSum(fuhrenOf(j.id));
+  const dsl = t.liter + tanksOf(j.id).reduce((s, x) => s + (+x.liter || 0), 0), dslK = d.rows.filter(r => /kunde/i.test(r.ort || '')).reduce((s, r) => s + (+r.liter || 0), 0);
+  const kpi = [[n2(t.st) + ' h', 'Arbeitszeit gesamt'], haSum ? [haTxt(haSum) + ' ha', 'bearbeitete Fläche'] : null, t.mh ? [n2(t.mh) + ' Std.', 'Maschinenstunden'] : null,
+    fu.n ? [fu.n + (fu.n === 1 ? ' Fuhre' : ' Fuhren'), Object.entries(fu.by).filter(([u, b]) => b.m).map(([u, b]) => de(b.m, 2) + ' ' + u).join(' · ') || 'Fuhren'] : null,
+    anfN ? [de(anfMin, 0) + ' Min.', 'Anfahrt' + (anfMin >= 60 ? ` (${de(anfMin / 60, 2)} h)` : '')] : null, dsl ? [de(dsl, 0) + ' l', 'Diesel' + (dslK ? ` (davon ${de(dslK, 0)} l beim Kunden getankt)` : '')] : null].filter(Boolean);
+  const ms = Object.entries(mat);
+  const as = jobAreas(j), bk = fieldBook(j);
+  const fSum = (x, k) => x?.[k] || Object.values(x?.acts || {}).reduce((s, y) => s + (+y[k] || 0), 0), fHa = x => fSum(x, 'ha'), fH = x => fSum(x, 'h');
+  // --- Kundenansicht ---
+  const kunde = `
+  <div class="kpi">${kpi.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>
+  ${lk.length ? `<h4>Leistungen</h4><table><thead><tr><th>Dienstleistung</th><th class="n">Menge</th></tr></thead><tbody>${lk.map(k => `<tr><td>${esc(k)}</td><td class="n">${ab(k) === 'ha' ? (lt[k].ha ? `<b>${esc(haTxt(lt[k].ha))} ha</b>` : '<b style="color:#c00">ha fehlt</b>') : `<b>${n2(lt[k].h)} h</b>`}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${as.length ? `<h4>Flächen</h4><table><thead><tr><th>Fläche</th><th>Dienstleistung</th><th class="n">Größe</th><th class="n">bearbeitet</th></tr></thead><tbody>${as.map(a => { const x = bk[a.id];
+    return `<tr><td>${esc(a.name || 'Fläche')}</td><td>${esc((x?.acts ? Object.keys(x.acts) : x?.k || []).join(', '))}</td><td class="n">${esc(fmtArea(areaOf(a.c)))}</td><td class="n">${fHa(x) ? esc(haTxt(fHa(x))) + ' ha' : fH(x) ? n2(fH(x)) + ' h' : j.fieldsDone?.[a.id] ? 'erledigt' : '–'}</td></tr>` }).join('')}</tbody></table>` : ''}
+  <h4>Einsätze</h4>
+  <table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="n">Std.</th><th>Maschine</th><th>Tätigkeit</th></tr></thead>
+    <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${r.from && r.to && r.to > r.from ? esc(hm(r.from) + '–' + hm(r.to)) + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') : '–'}</td><td class="n">${n2(stH(r))}</td><td>${esc(r.machine || '–')}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">Summe</td><td class="n">${n2(t.st)}</td><td colspan="2"></td></tr></tfoot></table>
+  ${ms.length ? `<h4>Material</h4><table><thead><tr><th>Material</th><th>geliefert</th><th class="n">Menge</th></tr></thead><tbody>${ms.map(([k, v]) => { const [h, m, u] = k.split('|'); return `<tr><td>${esc(m)}</td><td>${h === 'uns' ? 'von uns' : 'vom Kunden gestellt'}</td><td class="n">${v ? esc(de(v, 2) + ' ' + u) : '–'}</td></tr>` }).join('')}</tbody></table>` : ''}
+  ${fuhrenDoc(j)}
+  ${extra.length ? `<h4>Weitere Angaben</h4><table><tbody>${extra.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${d.note ? `<h4>Bemerkung</h4><p style="white-space:pre-wrap;margin:0">${esc(d.note)}</p>` : ''}`;
+  // --- Interne Details (nur Büro / Fahrer, nicht für den Kunden) ---
+  const intern = !full ? '' : `<div class="intern"><h3>Interne Details – nicht für den Kunden</h3>
+  <h4>Einsätze ausführlich</h4>
   <table>
     <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Beginn – Ende</th><th>Maschine</th><th class="n">Arbeit h</th><th class="n">Fahrt h</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th>Tätigkeit</th></tr></thead>
     <tbody>${d.rows.map(r => `<tr><td>${esc(new Date(r.from || r.date).toLocaleDateString('de-DE'))}</td><td>${esc(r.who)}</td><td>${stH(r) != null ? (r.to && r.to > r.from ? esc(spanTxt(r)) + '<br>' : '') + '<b>' + n2(stH(r)) + ' h</b>' + (r.pause ? `<br><small>Pause ${Math.round(r.pause / 60000)} Min.</small>` : '') + (r.timeEdited ? '<br><small>Zeit nachbearbeitet</small>' : '') : '–'}</td><td>${esc(r.machine || '–')}</td>
       <td class="n">${n2(r.arbeit)}</td><td class="n">${n2(r.fahrt)}</td><td class="n">${n2(r.mh)}${r.mhM && Object.keys(r.mhM).length > 1 ? '<br><small>' + Object.entries(r.mhM).map(([k, v]) => esc(k) + ' ' + n2(v)).join('<br>') + '</small>' : ''}</td><td class="n">${r.liter ? n2(r.liter) + (r.ort ? `<br><small>${esc(r.ort)}</small>` : '') : ''}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2">Summe</td><td><b>${n2(t.st)} h</b></td><td></td><td class="n">${n2(t.arbeit)}</td><td class="n">${n2(t.fahrt)}</td><td class="n">${n2(t.mh)}</td><td class="n">${t.liter ? n2(t.liter) : ''}</td><td></td></tr></tfoot>
   </table>
-  <h4>Zeiten im Überblick</h4>
-  <table><tbody><tr><td>Gestempelte Zeit der Mitarbeiter (Einsatz Beginn bis Ende)</td><td class="n"><b>${n2(t.st)} h</b></td></tr>
-    <tr><td>davon Arbeit / Fahrt laut Aufzeichnung</td><td class="n">${n2(t.arbeit)} h / ${n2(t.fahrt)} h</td></tr>
-    ${t.mh ? `<tr><td>Maschinenstunden (Betriebsstundenzähler)</td><td class="n">${n2(t.mh)} Std.</td></tr>` : ''}</tbody></table>
+  ${j.anfahrt != null ? `<p style="margin:0 0 8px">Anfahrtskosten: ${j.anfahrt ? 'werden berechnet' : 'werden nicht berechnet'}</p>` : ''}
   ${leistTable(j)}
   ${fieldsTable(j)}
   ${fragenDoc(j)}
   ${tankDoc(j, d)}
   ${abfDoc(j, d, 'anf')}
   ${abfDoc(j, d)}
-  ${fuhrenDoc(j)}
   <h4>Gestempelte Stunden je Mitarbeiter</h4>
   <table><tbody>${Object.entries(t.who).map(([w, h]) => `<tr><td>${esc(w)}</td><td class="n">${n2(h)} h</td></tr>`).join('')}</tbody></table>
   ${Object.keys(t.mach).length ? `<h4>Maschinenstunden je Maschine</h4><table><tbody>${Object.entries(t.mach).map(([m, h]) => `<tr><td>${esc(m)}</td><td class="n">${n2(h)} Std.</td></tr>`).join('')}</tbody></table>` : ''}
-  ${d.note ? `<h4>Bemerkung</h4><p style="white-space:pre-wrap;margin:0">${esc(d.note)}</p>` : ''}
+  </div>`;
+  return `<div class="doc">
+  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>Auftragsbericht</h2><small>Regiebericht / Lieferschein</small></div>
+    <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
+  <table class="kv">
+    <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
+    <tr><th>Auftrag</th><td>${esc(j.name)}</td></tr>
+    ${ds.length ? `<tr><th>Zeitraum</th><td>${esc(new Date(from).toLocaleDateString('de-DE'))}${new Date(to).toDateString() !== new Date(from).toDateString() ? ' – ' + esc(new Date(to).toLocaleDateString('de-DE')) : ''}</td></tr>` : ''}
+    ${machOfJob(j).length ? `<tr><th>Maschinen</th><td>${esc(machOfJob(j).join(', '))}</td></tr>` : ''}
+  </table>
+  ${kunde}
   <div class="sig">
     <div>${img ? `<img src="${img}" alt="Unterschrift">` : '<div class="line"></div>'}<small>Unterschrift Kunde${d.sign ? `: ${esc(d.sign.name)}, ${esc(new Date(d.sign.t).toLocaleString('de-DE'))}` : ''}</small></div>
     <div><div class="line" style="${img ? 'height:20px' : ''}"></div><small>Auftragnehmer${firma() ? ': ' + esc(firma()) : ''}</small></div>
   </div>
+  ${intern}
 </div>`;
 }
 const splitList = v => [...new Set(String(v || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))];
@@ -1193,17 +1225,18 @@ $('tmSave').addEventListener('click', () => {
   $('dTimes').close(); showDoc(docJob); note('Zeiten im Auftragsbericht gespeichert. Die App zeigt sie vor der Unterschrift an.');
 });
 function showDoc(jobId) {
-  docJob = jobId; $('dcView').innerHTML = docHtml(jobId);
+  docJob = jobId; $('dcView').innerHTML = docHtml(jobId, $('dcFull').checked);
   const j = objs[jobId], r = repOf(jobId);
   $('dcTimes').hidden = !!r?.sign || !einsOf(jobId).length;
   $('dcPaid').hidden = !r?.sign; $('dcPaid').textContent = j.billed ? 'Als nicht abgerechnet markieren' : 'Als abgerechnet markieren';
   if (!$('dDoc').open) $('dDoc').showModal();
 }
 $('dcClose').addEventListener('click', () => $('dDoc').close());
+$('dcFull').addEventListener('change', () => { if (docJob) $('dcView').innerHTML = docHtml(docJob, $('dcFull').checked) });
 $('dcView').addEventListener('click', e => { const im = e.target.closest('img.beleg'); if (im) im.classList.toggle('big') });
 new MutationObserver(() => fillImgs($('dcView'))).observe($('dcView'), { childList: true });
 $('dcPaid').addEventListener('click', () => { const j = objs[docJob]; putObj({ ...j, billed: !j.billed, by: me.name, byId: me.id, t: Date.now() }); showDoc(docJob) });
-$('dcPrint').addEventListener('click', () => { $('printDoc').innerHTML = docHtml(docJob); fillImgs($('printDoc')); setTimeout(() => { const old = document.title; document.title = `Auftragsbericht ${repOf(docJob)?.nr || ''} ${objs[docJob]?.kunde || ''}`.trim(); window.print(); document.title = old }, 400) });
+$('dcPrint').addEventListener('click', () => { $('printDoc').innerHTML = docHtml(docJob, $('dcFull').checked); fillImgs($('printDoc')); setTimeout(() => { const old = document.title; document.title = `Auftragsbericht ${repOf(docJob)?.nr || ''} ${objs[docJob]?.kunde || ''}`.trim(); window.print(); document.title = old }, 400) });
 $('dcCsv').addEventListener('click', () => {
   const j = objs[docJob], d = repData(docJob);
   const rows = [['Bericht-Nr.', 'Kunde', 'Auftrag', 'Datum', 'Mitarbeiter', 'Maschine', 'Arbeit (Std.)', 'Fahrt (Std.)', 'Maschinenstd.', 'Diesel (l)', 'Tankort', 'Tätigkeit', 'Unterschrieben von', 'Unterschrieben am']];
