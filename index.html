@@ -656,9 +656,14 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div class="btns" style="margin-top:8px"><button type="button" id="lgReset">Passwort vergessen</button></div>
     </div>
     <div id="lgTeam" hidden>
+      <label for="lgLink">Einladungs-Link oder Team-Code einfügen</label><input id="lgLink" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#fb=…">
+      <div class="btns"><button type="button" class="pri grow" id="lgJoin">Team beitreten</button><button type="button" id="lgPaste">📋 Einfügen</button></div>
+      <p class="info">Den Link bekommst du vom Chef (z.B. per WhatsApp): lange drauf tippen → „Kopieren“, dann hier einfügen. Der Chef findet ihn in der App unter Team.</p>
+      <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Noch kein Team? Neues Team gründen (nur für den Chef)</summary>
       <label for="lgTName">Name des Teams / Betriebs</label><input id="lgTName" maxlength="60" placeholder="z.B. Lohnunternehmen Muster">
       <label for="lgMyName">Dein Name</label><input id="lgMyName" maxlength="30" autocomplete="name">
-      <div class="btns"><button type="button" class="pri grow" id="lgCreate">Neues Team gründen (ich bin Chef)</button></div>
+      <div class="btns"><button type="button" class="grow" id="lgCreate">Neues Team gründen (ich bin Chef)</button></div>
+      </details>
     </div>
     <p class="info err-t" id="lgErr"></p>
     <div class="btns" id="lgOutW" hidden style="margin-top:8px"><button type="button" id="lgOut">Abmelden</button></div>
@@ -891,7 +896,7 @@ const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 29';
+const APP_VER = '19.12.2026 / 30';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -3031,7 +3036,7 @@ function showLogin(state, err) {
   $('lgInfo').textContent = !u ? 'Melde dich mit deiner E-Mail an. Neu hier? Öffne den Einladungs-Link deines Chefs und tippe auf „Neues Konto“.'
     : state === 'wait' ? `Angemeldet als ${u.email}. Dein Chef muss dich noch freigeben (Team → Mitarbeiter und Rollen). Diese Seite aktualisiert sich dann von selbst.`
     : state === 'removed' ? 'Du bist nicht (mehr) in diesem Team. Bitte den Chef um einen neuen Einladungs-Link.'
-    : `Angemeldet als ${u.email}. Öffne den Einladungs-Link deines Chefs – oder gründe als Chef ein neues Team.`;
+    : `Angemeldet als ${u.email}. Füge den Einladungs-Link deines Teams ein (oder öffne ihn).`;
   $('lgErr').textContent = err || '';
   if (!$('lgMyName').value) $('lgMyName').value = me.name || '';
   if (!$('dLogin').open) $('dLogin').showModal();
@@ -3051,7 +3056,17 @@ $('lgReset').addEventListener('click', async () => {
   try { await FTFB.reset(m); $('lgErr').textContent = 'E-Mail zum Zurücksetzen wurde geschickt.' } catch (err) { $('lgErr').textContent = FTFB.errMsg(err) }
 });
 $('lgOut').addEventListener('click', () => FTFB.logout().then(() => location.reload()));
+const lgCode = v => (String(v || '').match(/fb=([A-Za-z0-9]{10,})/) || String(v || '').trim().match(/^([A-Za-z0-9]{10,})$/))?.[1] || null;
+$('lgJoin').addEventListener('click', () => {
+  const c = lgCode($('lgLink').value); if (!c) { $('lgErr').textContent = 'Das ist kein gültiger Einladungs-Link. Er enthält „#fb=“ und dahinter den Team-Code.'; return }
+  location.hash = 'fb=' + c; location.reload();
+});
+$('lgPaste').addEventListener('click', async () => {
+  try { const t = await navigator.clipboard.readText(); $('lgLink').value = t.trim(); $('lgErr').textContent = lgCode(t) ? '' : 'In der Zwischenablage ist kein Einladungs-Link.' }
+  catch { $('lgErr').textContent = 'Einfügen ging nicht automatisch – bitte lange ins Feld tippen und „Einfügen“ wählen.' }
+});
 $('lgCreate').addEventListener('click', async () => {
+  if (!confirm('Wirklich ein NEUES, leeres Team gründen? Wenn dein Betrieb schon ein Team hat, stattdessen den Einladungs-Link einfügen.')) return;
   const tn = $('lgTName').value.trim(), mn = $('lgMyName').value.trim();
   if (!tn || !mn) { $('lgErr').textContent = 'Bitte Team-Namen und deinen Namen eintragen.'; return }
   try { me.name = mn; save(K.me, me); const t = await FTFB.createTeam(tn, '', mn); save('gpstrack.fbteam', t); location.hash = 'fb=' + t; location.reload() }
