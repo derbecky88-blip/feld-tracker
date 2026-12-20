@@ -144,7 +144,9 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .doc{background:#fff;color:#111;font:13px/1.4 Inter,Arial,sans-serif;padding:16px;border:1px solid #ccd;border-radius:8px}
 .doc .hd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid #1240e0;padding-bottom:8px;margin-bottom:10px}
 .doc h2{font:600 24px "Space Grotesk",Arial,sans-serif;margin:2px 0;color:#111}
-.doc .fi{font-weight:600;font-size:15px}
+.doc .fi{font-weight:600;font-size:15px}.doc .lg{display:block;max-height:64px;max-width:220px;margin-bottom:4px}
+.hlogo{height:36px;max-width:150px;object-fit:contain;background:#fff;border-radius:6px;padding:2px 4px}
+#logoH:not([hidden])+h1{display:none}
 .doc table{border-collapse:collapse;width:100%;margin:0 0 12px}
 .doc th,.doc td{border:1px solid #c9cfe0;padding:4px 6px;text-align:left;vertical-align:top}
 .doc th{background:#eef2ff;font-weight:600}
@@ -246,7 +248,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 </head>
 <body>
 <header>
-  <h1>Feld-Tracker</h1>
+  <img id="logoH" class="hlogo" alt="Logo" hidden><h1>Feld-Tracker</h1>
   <span class="chip" id="gps">GPS …</span>
   <button class="chip" id="teamBtn">Team</button>
 </header>
@@ -950,7 +952,7 @@ document.addEventListener('DOMContentLoaded', allAUi); setTimeout(allAUi, 0);
 $('allA').addEventListener('change', () => { allAreas = $('allA').checked; save('gpstrack.allareas', allAreas); allAUi(); renderObjs() });
 const pickK = () => $('jKunde').value.trim().toLowerCase();
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 35';
+const APP_VER = '20.12.2026 / 36';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1020,6 +1022,7 @@ function putObj(o, fromNet, quiet) {
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr') scheduleNews();
+  if (o.id === 'cfg') try { logoHead() } catch {}
   if (o.type === 'kick' || o.type === 'dev') try { if (o.type === 'kick') devKickCheck(o); renderDevs() } catch {}
   return true;
 }
@@ -1428,6 +1431,9 @@ function dayOpts(jobId, sel) {
   return `<option value="">Alle Tage – ein Bericht für den ganzen Auftrag${r?.sign ? ' ✓ unterschrieben' : ''}</option>` + ds.map(x => `<option value="${x.d}"${x.d === sel ? ' selected' : ''}>Tagesbericht ${esc(dayTxt(x.d))} · ${x.n} ${x.n === 1 ? 'Einsatz' : 'Einsätze'}${x.tr?.sign ? ' ✓ unterschrieben' : ''}</option>`).join('');
 }
 const firma = () => objs.cfg?.firma || '';
+const logo = () => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(objs.cfg?.logo || '') ? objs.cfg.logo : '';
+function logoHead() { const v = logo(); if ($('logoH').getAttribute('src') !== v) { if (v) $('logoH').src = v; else $('logoH').removeAttribute('src') } $('logoH').hidden = !v }
+setTimeout(logoHead, 0);
 function fieldActSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') { const k = s.k || d.eins?.taet || 'Arbeit', o = r[s.f] || (r[s.f] = {}); o[k] = (o[k] || 0) + (s.e || now) - s.s } return r }
 function actSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.a === 'arbeit') { const k = s.k || 'Arbeit'; r[k] = +((r[k] || 0) + ((s.e || now) - s.s) / 3600000).toFixed(4) } for (const k in r) r[k] = +r[k].toFixed(2); return r }
 function fieldSums(d, x) { const r = {}, now = Date.now(); for (const s of d.segs) if (s.x === x && s.f && s.a === 'arbeit') r[s.f] = (r[s.f] || 0) + (s.e || now) - s.s; return r }
@@ -2357,7 +2363,7 @@ function docHtml(jobId, full) {
   ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
-  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
+  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="Logo">` : ''}${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
@@ -2997,7 +3003,7 @@ function newMembers(m) {
 }
 $('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tFirma').value = firma(); $('tRole').value = me.role || 'leiter'; renderTeam(); $('dTeam').showModal() });
 $('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me); allAUi(); renderObjs() });
-$('tFirma').addEventListener('change', () => putObj({ id: 'cfg', type: 'cfg', firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
+$('tFirma').addEventListener('change', () => putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
 $('tClose').addEventListener('click', () => $('dTeam').close());
 $('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); if (FB && fbOn && me.name) FTFB.setMember(fbTid, me.id, { name: me.name }).catch(() => {}); teamPos(true); renderTeam() });
 $('tNew').addEventListener('click', () => {

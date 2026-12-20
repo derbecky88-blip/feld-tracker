@@ -127,7 +127,8 @@ body.noNames .leaflet-tooltip.fl{display:none}
 .doc{background:#fff;color:#111;font:13px/1.4 Inter,Arial,sans-serif;padding:16px;border:1px solid #ccd;border-radius:8px;min-width:640px}
 .doc .hd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid #1240e0;padding-bottom:8px;margin-bottom:10px}
 .doc h2{font:600 24px "Space Grotesk",Arial,sans-serif;margin:2px 0;color:#111}
-.doc .fi{font-weight:600;font-size:15px}
+.doc .fi{font-weight:600;font-size:15px}.doc .lg{display:block;max-height:64px;max-width:220px;margin-bottom:4px}
+.hlogo{height:34px;max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px 4px}
 .doc table{border-collapse:collapse;width:100%;margin:0 0 12px;font-size:13px}
 .doc th,.doc td{border:1px solid #c9cfe0;padding:4px 6px;text-align:left;vertical-align:top;color:#111;position:static;background:none}
 .doc th{background:#eef2ff;font-weight:600}
@@ -174,7 +175,7 @@ body.mapBig #drawBtns button{min-height:44px}
 </head>
 <body>
 <header>
-  <h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
+  <img id="logoH" class="hlogo" alt="Logo" hidden><h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
   <button id="hMenu" type="button" aria-expanded="false">☰ Menü</button>
   <span class="sp"></span>
   <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button><button class="hb" id="hNewDienst">+ Dienstleistung</button><button class="hb" id="hInvite" style="background:#ffd34d;color:#3a2a00">Fahrer einladen</button>
@@ -461,6 +462,8 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="db">
     <div class="form">
       <label class="full">Firmenname (steht auf den Berichten)<input id="sFirma" maxlength="80"></label>
+      <label class="full">Firmenlogo (erscheint in der App, im Büro und auf den Berichten)<input type="file" id="sLogo" accept="image/*"></label>
+      <div class="full" id="sLogoW" style="display:flex;gap:12px;align-items:center"><img id="sLogoP" alt="Logo" style="max-height:64px;max-width:220px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px"><button type="button" id="sLogoDel">Logo entfernen</button></div>
       <label class="full">Dein Name (erscheint im Änderungsprotokoll)<input id="sName" maxlength="40"></label>
       <label class="full">Team-Link<input id="sLink" readonly></label>
     </div>
@@ -548,6 +551,7 @@ function dayOpts(jobId, sel) {
   return `<option value="">Alle Tage – ein Bericht für den ganzen Auftrag${r?.sign ? ' ✓ unterschrieben' : ''}</option>` + ds.map(x => `<option value="${x.d}"${x.d === sel ? ' selected' : ''}>Tagesbericht ${esc(dayTxt(x.d))} · ${x.n} ${x.n === 1 ? 'Einsatz' : 'Einsätze'}${x.tr?.sign ? ' ✓ unterschrieben' : ''}</option>`).join('');
 }
 const firma = () => objs.cfg?.firma || '';
+const logo = () => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(objs.cfg?.logo || '') ? objs.cfg.logo : '';
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
 function fillKunden() { $('kundenList').innerHTML = kunden().map(k => `<option value="${esc(k)}">`).join('') }
 const allEins = () => alive().filter(o => o.type === 'eins');
@@ -745,7 +749,7 @@ function docHtml(jobId, full) {
   ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
-  <div class="hd"><div>${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
+  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="Logo">` : ''}${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
@@ -1130,7 +1134,7 @@ function renderKpis() {
   $('kMh').textContent = de(today.reduce((s, e) => s + (e.mh || 0), 0), 1);
   $('kDiesel').textContent = de(today.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0);
   $('kBill').textContent = alive().filter(o => o.type === 'job' && repOf(o.id)?.sign && !o.billed).length;
-  $('firmaT').textContent = firma() ? firma() + ' · Büro' : 'Büro';
+  $('firmaT').textContent = firma() ? firma() + ' · Büro' : 'Büro'; if ($('logoH').getAttribute('src') !== logo()) { if (logo()) $('logoH').src = logo(); else $('logoH').removeAttribute('src') } $('logoH').hidden = !logo();
 }
 
 // ---------- Live ----------
@@ -1942,12 +1946,32 @@ let tab = 'live';
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tab = b.dataset.t;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-' + tab); schedule() });
-$('settingsBtn').addEventListener('click', () => { $('sFirma').value = firma(); $('sName').value = me.name === 'Büro' ? '' : me.name;
+$('settingsBtn').addEventListener('click', () => { $('sFirma').value = firma(); logoUi(); $('sName').value = me.name === 'Büro' ? '' : me.name;
   $('sLink').value = FB ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#fb=${fbTid}` : team ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#team=${team.room}.${team.key}` : '';
   $('sLeave').textContent = FB ? 'Abmelden' : 'Team trennen'; $('sFb').hidden = !FB; renderMembers(); $('dSet').showModal() });
 $('dsClose').addEventListener('click', () => $('dSet').close());
 $('sName').addEventListener('change', () => { me.name = $('sName').value.trim() || 'Büro'; save(K.me, me); if (FB && fbOn && $('sName').value.trim()) FTFB.setMember(fbTid, me.id, { name: me.name }).catch(() => {}) });
-$('sFirma').addEventListener('change', () => putObj({ id: 'cfg', type: 'cfg', firma: $('sFirma').value.trim(), by: me.name, byId: me.id, t: Date.now() }));
+$('sFirma').addEventListener('change', () => putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), firma: $('sFirma').value.trim(), by: me.name, byId: me.id, t: Date.now() }));
+// Firmenlogo: verkleinert (max. 480 px) im gemeinsamen Stand gespeichert, damit es überall erscheint
+function logoUi() { $('sLogoW').style.display = logo() ? 'flex' : 'none'; if (logo()) $('sLogoP').src = logo(); $('sLogo').value = '' }
+async function logoShrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild lässt sich nicht öffnen')); i.src = url });
+    const w0 = im.naturalWidth || 480, h0 = im.naturalHeight || 160;
+    for (const max of [480, 360, 260]) {
+      const k = Math.min(1, max / Math.max(w0, h0)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      let out = c.toDataURL('image/png'); if (out.length > 180000) out = c.toDataURL('image/webp', .85); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+      if (out.length <= 180000) return out;
+    }
+    throw new Error('Das Logo ist zu groß – bitte eine kleinere Datei wählen.');
+  } finally { URL.revokeObjectURL(url) }
+}
+$('sLogo').addEventListener('change', async () => { const f = $('sLogo').files[0]; if (!f) return;
+  try { const v = await logoShrink(f); putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), logo: v, by: me.name, byId: me.id, t: Date.now() }); logoUi(); note('Logo gespeichert. Es erscheint jetzt in der App, im Büro und auf den Berichten.') }
+  catch (err) { note('Logo: ' + err.message, true) } });
+$('sLogoDel').addEventListener('click', () => { putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), logo: '', by: me.name, byId: me.id, t: Date.now() }); logoUi() });
 $('sCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('sLink').value); $('sCopy').textContent = 'Kopiert ✓' } catch { $('sLink').select() } });
 $('sLeave').addEventListener('click', () => { if (FB) { FTFB.logout().then(() => location.reload()); return } if (client) client.end(true); localStorage.removeItem(K.team); location.hash = ''; location.reload() });
 
