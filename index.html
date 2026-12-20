@@ -713,6 +713,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <input id="tName" maxlength="30" autocomplete="name">
     <label for="tFirma">Firmenname (steht auf den Auftragsberichten)</label>
     <input id="tFirma" maxlength="80" autocomplete="organization">
+    <div id="tLogoW"><label for="tLogo">Firmenlogo (in der App, im Büro und auf den Berichten)</label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><img id="tLogoP" alt="Logo" hidden style="max-height:56px;max-width:180px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px"><input type="file" id="tLogo" accept="image/*" style="flex:1;min-width:0"><button type="button" id="tLogoDel" hidden>Logo entfernen</button></div></div>
     <label for="tRole">Deine Rolle</label>
     <select id="tRole"><option value="fahrer">Fahrer / Mitarbeiter</option><option value="leiter">Kolonnenführer / Admin</option></select>
     <div id="tOff">
@@ -952,7 +954,7 @@ document.addEventListener('DOMContentLoaded', allAUi); setTimeout(allAUi, 0);
 $('allA').addEventListener('change', () => { allAreas = $('allA').checked; save('gpstrack.allareas', allAreas); allAUi(); renderObjs() });
 const pickK = () => $('jKunde').value.trim().toLowerCase();
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 36';
+const APP_VER = '20.12.2026 / 37';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -3001,8 +3003,28 @@ function newMembers(m) {
   notify('Neuer Mitarbeiter', txt + ' Bitte unter Team freigeben und die Rolle wählen.', 'neu_' + names);
   if (mode) note(txt, true); else ask('member', txt, [['pMem', 'Jetzt freigeben', 'pri'], ['pNo', 'Später']], {});
 }
-$('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tFirma').value = firma(); $('tRole').value = me.role || 'leiter'; renderTeam(); $('dTeam').showModal() });
+$('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tFirma').value = firma(); tLogoUi(); $('tRole').value = me.role || 'leiter'; renderTeam(); $('dTeam').showModal() });
 $('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me); allAUi(); renderObjs() });
+// Firmenlogo auch am Handy hochladen (nur Kolonnenführer)
+function tLogoUi() { $('tLogoW').hidden = !canAll(); const v = logo(); $('tLogoP').hidden = !v; $('tLogoDel').hidden = !v; if (v) $('tLogoP').src = v; $('tLogo').value = '' }
+async function logoShrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Bild lässt sich nicht öffnen')); i.src = url });
+    const w0 = im.naturalWidth || 480, h0 = im.naturalHeight || 160;
+    for (const max of [480, 360, 260]) {
+      const k = Math.min(1, max / Math.max(w0, h0)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      let out = c.toDataURL('image/png'); if (out.length > 180000) out = c.toDataURL('image/webp', .85); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+      if (out.length <= 180000) return out;
+    }
+    throw new Error('Das Logo ist zu groß – bitte eine kleinere Datei wählen.');
+  } finally { URL.revokeObjectURL(url) }
+}
+$('tLogo').addEventListener('change', async () => { const f = $('tLogo').files[0]; if (!f) return;
+  try { const v = await logoShrink(f); putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), logo: v, by: me.name || 'Ich', byId: me.id, t: Date.now() }); tLogoUi(); note('Logo gespeichert – es erscheint jetzt bei allen in der App, im Büro und auf den Berichten.') }
+  catch (err) { note('Logo: ' + err.message, true) } });
+$('tLogoDel').addEventListener('click', () => { putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), logo: '', by: me.name || 'Ich', byId: me.id, t: Date.now() }); tLogoUi() });
 $('tFirma').addEventListener('change', () => putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
 $('tClose').addEventListener('click', () => $('dTeam').close());
 $('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); if (FB && fbOn && me.name) FTFB.setMember(fbTid, me.id, { name: me.name }).catch(() => {}); teamPos(true); renderTeam() });
