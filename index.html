@@ -216,6 +216,8 @@ form.db > button.pri:last-child{position:sticky;bottom:0;z-index:2;min-height:56
 #sFD button.on[data-v="½"],#sFA button.on[data-v="½"]{background:#d9a400;border-color:#d9a400;color:#111}
 #sFD button.on[data-v="¼"],#sFA button.on[data-v="¼"]{background:#e0262f;border-color:#e0262f}
 #sFA button.on[data-v=kein]{background:#4a5170;border-color:#4a5170}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--ink)}.chips b{font-size:13px}
+#cDiesel button.on[data-v=nein]{background:#4a5170;border-color:#4a5170}
 .go{width:100%;min-height:56px;font-size:18px;font-weight:700;background:#0d8a4f;border-color:#0d8a4f;color:#fff;border-radius:12px}
 .fillr{margin-bottom:6px}.fillr>b{display:block;margin-bottom:4px}.fillr .seg{margin-bottom:4px;flex-wrap:nowrap}.fillr .seg button{min-width:0;flex:1;padding-left:4px;padding-right:4px}#sFA [data-v=kein]{flex:2}
 form.db > .btns:last-child button{min-height:52px}
@@ -454,7 +456,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <dialog id="dClose">
   <div class="dh"><h2>Einsatz beenden</h2><button id="cBack">Zurück</button></div>
   <form class="db" id="cForm" novalidate>
-    <p class="info" id="cInfo"></p>
+    <div class="shead"><b id="cTitle"></b><span id="cInfo"></span><div class="chips" id="cChips"></div></div>
+    <section class="stp" id="ctp1" style="--c:#d97706"><h3><span class="n">1</span>Maschinen und Zählerstand</h3>
     <div id="cBhList"></div>
     <div id="cMhList"></div>
     <div id="cMh" hidden>
@@ -475,6 +478,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <label for="cAbw" id="cAbwL">Bemerkung (optional)</label>
       <textarea id="cAbw" maxlength="500" placeholder="z.B. 40 Min. gewartet, Hydraulikschlauch geplatzt …"></textarea>
     </div>
+    </section>
+    <section class="stp" id="ctp2" style="--c:#0d8a4f"><h3><span class="n">2</span>Was wurde gemacht?</h3>
     <div id="cBookW">
       <label>Auf die Flächen buchen (Stunden und bearbeitete Fläche)</label>
       <p class="info">Aus dem GPS vorausgefüllt – bitte prüfen und bei Bedarf ändern.</p>
@@ -487,6 +492,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <div id="cFragen"></div>
     <label for="cText" id="cTextL">Was hast du gemacht? (Pflicht)</label>
     <textarea id="cText" maxlength="2000"></textarea>
+    </section>
+    <section class="stp" id="ctp3" style="--c:#1240e0"><h3><span class="n">3</span>Diesel</h3>
     <label>Diesel getankt?</label>
     <div class="seg" id="cDiesel"><button type="button" data-v="nein">Nein</button><button type="button" data-v="ja">Ja</button></div>
     <div id="cDWrap" hidden>
@@ -496,11 +503,10 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div class="seg" id="cOrt"><button type="button" data-v="Beim Kunden">Beim Kunden</button><button type="button" data-v="Bei uns (Hof)">Bei uns (Hof)</button><button type="button" data-v="andere">Woanders …</button></div>
       <input id="cOrtX" maxlength="60" placeholder="Wo? z.B. Raiffeisen Tankstelle" hidden autocomplete="off">
     </div>
+    </section>
     <p class="info err-t" id="cErr"></p>
-    <div class="btns">
-      <button type="submit" class="pri grow" data-next="rep">Beenden und Bericht öffnen</button>
-      <button type="submit" data-next="">Nur beenden</button>
-    </div>
+    <button type="submit" class="pri go" data-next="rep">✓ Beenden und Bericht öffnen</button>
+    <button type="submit" data-next="" style="width:100%;margin-top:8px">Nur beenden</button>
   </form>
 </dialog>
 
@@ -964,7 +970,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 38';
+const APP_VER = '20.12.2026 / 39';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1661,6 +1667,18 @@ function stepUi() {   // Abschnitte im Start-Fenster: ✓ wenn ausgefüllt, Absc
   ['stp1', 'stp2', 'stp3'].forEach((id, i) => { const e = $(id); e.classList.toggle('ok', !!ok[i]); if (ok[i]) e.classList.remove('bad'); e.querySelector('.n').textContent = ok[i] ? '✓' : i + 1 });
 }
 $('sForm').addEventListener('input', stepUi); $('sForm').addEventListener('change', stepUi); $('sForm').addEventListener('click', () => setTimeout(stepUi, 0));
+function cStepUi(mark) {   // Abschnitte im Beenden-Fenster: ✓ wenn ausgefüllt
+  const s1 = $('cBhList').children.length || $('cMhList').children.length || !$('cMh').hidden || !$('cAbwW').hidden;
+  $('ctp1').hidden = !s1;
+  const cbeOk = [...$('cBhList').querySelectorAll('.cbe')].every(i => num(i.value) != null), abwOk = $('cAbwW').hidden || !!$('cAbwG').querySelector('button.on');
+  const t2 = $('cDienstW').hidden ? $('cText').value.trim().length >= 3 : !!$('cDienst').querySelector('button.on');
+  const d = $('cDiesel').querySelector('button.on')?.dataset.v, t3 = d === 'nein' || (d === 'ja' && num($('cLiter').value) > 0 && !!$('cOrt').querySelector('button.on'));
+  const ok = { ctp1: cbeOk && abwOk, ctp2: t2, ctp3: t3 }; let first = null;
+  for (const [id, v] of Object.entries(ok)) { const e = $(id); e.classList.toggle('ok', v); e.querySelector('.n').textContent = v ? '✓' : id.slice(-1); if (v) e.classList.remove('bad'); else if (mark && !e.hidden) { e.classList.add('bad'); first = first || e } }
+  if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (!mark && Object.entries(ok).every(([id, v]) => v || $(id).hidden)) $('cErr').textContent = '';
+}
+$('cForm').addEventListener('input', () => cStepUi()); $('cForm').addEventListener('change', () => cStepUi()); $('cForm').addEventListener('click', () => setTimeout(cStepUi, 0));
 function stepBad(id) { ['stp1', 'stp2', 'stp3'].forEach(x => $(x).classList.toggle('bad', x === id)); $(id).scrollIntoView({ block: 'center', behavior: 'smooth' }) }
 function fillReset() { for (const id of ['sFD', 'sFA']) $(id).querySelectorAll('button').forEach(b => b.classList.remove('on')); sFImg = null; $('sFFile').value = ''; $('sFPrev').hidden = true; fillUi() }
 for (const id of ['sFD', 'sFA']) $(id).addEventListener('click', ev => { const b = ev.target.closest('button[data-v]'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('sErr').textContent = '' });
@@ -1730,7 +1748,8 @@ function openClose(thenEnd) {
   const e = live?.eins; if (!e) return;
   closeThenEnd = !!thenEnd;
   const x = segSums(live, e.id);
-  $('cInfo').textContent = `${e.jobName}${e.kunde ? ' · ' + e.kunde : ''}${e.machine ? ' · ' + e.machine : ''} · ${hm(e.start)}–${hm(Date.now())} · Arbeit ${fmtHM(x.arbeit)} h, Fahrt ${fmtHM(x.fahrt)} h, ${de(x.km, 1)} km`;
+  $('cTitle').textContent = e.jobName; $('cInfo').textContent = [e.kunde, e.taet !== e.jobName ? e.taet : '', e.machine].filter(Boolean).join(' · ');
+  $('cChips').innerHTML = [['🕒', `${hm(e.start)}–${hm(Date.now())}`], ['Arbeit', fmtHM(x.arbeit) + ' h'], ['Fahrt', fmtHM(x.fahrt) + ' h'], ['', de(x.km, 1) + ' km']].map(([k, v]) => `<span>${k ? esc(k) + ' ' : ''}<b>${esc(v)}</b></span>`).join('');
   const bhN = [...new Set([...Object.keys(e.bh || {}), ...(e.machines || []).filter(needBh)])];
   $('cMh').hidden = true;
   const stH = +((x.arbeit + x.fahrt) / 3600000).toFixed(2), noBh = (e.machines?.length ? e.machines : e.machine ? [e.machine] : []).filter(n => !bhN.includes(n));
@@ -1754,7 +1773,7 @@ function openClose(thenEnd) {
     const mi = Math.round(an / 60000); if (mi > 0) ai.value = String(mi);
     ai.placeholder = 'z.B. 30'; ai.inputMode = 'numeric';
     const hint = ai.closest('.fq')?.querySelector('.s'); if (hint && mi > 0) hint.textContent += ` · gestempelt: ${mi} Min. (bei Bedarf ändern)` } }
-  $('dClose').showModal();
+  ['ctp1', 'ctp2', 'ctp3'].forEach(x => $(x).classList.remove('bad')); cStepUi(); $('dClose').showModal();
 }
 function segUi() {
   $('cDiesel').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cDiesel));
@@ -1912,7 +1931,7 @@ $('cForm').addEventListener('submit', ev => {
   else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden bei mindestens einer Fläche und Dienstleistung eintragen');
   const abw = abwCheck(), abwR = Object.keys(abw).length ? abwRead() : null; $('cAbwW').classList.remove('err');
   if (abwR?.err) { errs.push(abwR.err); $('cAbwW').classList.add('err'); $('cAbwW').scrollIntoView({ block: 'center' }) }
-  if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; return }
+  if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; cStepUi(true); return }
   const now = Date.now(), c = cur();
   const a = c?.a || 'arbeit';
   live.job = null; live.field = null; live.taet = null; const done = live.eins; live.eins = null;
