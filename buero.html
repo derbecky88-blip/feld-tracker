@@ -21,6 +21,7 @@ header .sp{flex:1}
 #msg{padding:8px 20px;font-size:14px;background:#fff4d6;color:#4a3500;display:none}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
+.kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .kpis div{padding:10px 16px;border-right:1px solid var(--line)}
@@ -385,6 +386,7 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="db">
     <label for="mqName" style="display:block">Name / Kennzeichen *</label><input id="mqName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Fendt 724, Salzstreuer, Feldhäcksler">
     <label style="display:block;margin-top:10px"><input type="checkbox" id="mqBhz"> Hat Betriebsstundenzähler – Zählerstand bei Start und Ende abfragen</label>
+    <label for="mqKat" style="display:block;margin-top:10px">Kategorie</label><select id="mqKat"><option value="">– keine –</option></select>
     <label style="display:block;margin-top:10px"><input type="checkbox" id="mqMiet"> Mietmaschine (gehört nicht uns)</label>
     <div id="mqMietW" hidden style="margin:6px 0 0 24px"><label for="mqVerm" style="display:block">Vermieter – von wem ist die Maschine? *</label><input id="mqVerm" style="width:100%" maxlength="80" autocomplete="off" placeholder="z.B. Maschinenring Unterallgäu"></div>
     <label for="mqBreite" style="display:block;margin-top:10px">Arbeitsbreite in m (für die Abdeckung auf der Fläche)</label><input id="mqBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3" style="max-width:160px">
@@ -1672,10 +1674,12 @@ function renderMl() {
 }
 function openMl(m) { mlName = m.name; $('mlTitle').textContent = 'Maschinenbuch: ' + m.name; renderMl(); $('dMachLog').showModal() }
 
+const MKATS = ['Traktor', 'LKW', 'Selbstfahrer / Erntemaschine', 'Anbaugerät', 'Anhänger', 'Sonstiges'];
 function renderMach() {
-  const ms = alive().filter(o => o.type === 'machine').sort((a, b) => a.name.localeCompare(b.name)), es = allEins();
-  $('machRows').innerHTML = ms.length ? ms.map(m => { const x = machLog(m.name);
-    return `<tr><td><b>${esc(m.name)}</b>${m.miet ? `<br><span class="mietb">Mietmaschine</span> <span class="muted">von ${esc(m.vermieter || '?')}</span>` : ''}${m.bhLast != null ? `<br><span class="muted">Zähler zuletzt ${esc(de(m.bhLast, 1))}</span>` : ''}</td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, r) => s + (+r.h || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
+  const ko = k => { const i = MKATS.indexOf(k); return i < 0 ? 99 : i };
+  const ms = alive().filter(o => o.type === 'machine').sort((a, b) => ko(a.kat) - ko(b.kat) || a.name.localeCompare(b.name)), es = allEins();
+  $('machRows').innerHTML = ms.length ? ms.map((m, i) => { const x = machLog(m.name), head = i === 0 || (ms[i - 1].kat || '') !== (m.kat || '') ? `<tr class="kath"><th colspan="6">${esc(m.kat || 'Ohne Kategorie')} (${ms.filter(y => (y.kat || '') === (m.kat || '')).length})</th></tr>` : '';
+    return head + `<tr><td><b>${esc(m.name)}</b>${m.miet ? `<br><span class="mietb">Mietmaschine</span> <span class="muted">von ${esc(m.vermieter || '?')}</span>` : ''}${m.bhLast != null ? `<br><span class="muted">Zähler zuletzt ${esc(de(m.bhLast, 1))}</span>` : ''}</td><td class="n">${x.length}</td><td class="n">${de(x.reduce((s, r) => s + (+r.h || 0), 0), 2)}</td><td class="n">${de(x.reduce((s, e) => s + (e.diesel?.ja ? e.diesel.liter : 0), 0), 0)}</td>
     <td><input data-w="${esc(m.id)}" inputmode="decimal" maxlength="5" value="${m.breite ? esc(String(m.breite).replace('.', ',')) : ''}" placeholder="z.B. 3" style="width:80px" aria-label="Arbeitsbreite in Metern"></td>
     <td><button data-m="log" data-id="${esc(m.id)}">Einsätze</button> ${m.miet ? `<button data-m="miet" data-id="${esc(m.id)}">Miet-Export${mietOpen(m.name) ? ' · ' + mietOpen(m.name) + ' offen' : ''}</button> ` : ''}<button data-m="fr" data-id="${esc(m.id)}">Bearbeiten${m.fragen?.length ? ' · ' + m.fragen.length + ' Abfrage' + (m.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-m="del" data-id="${esc(m.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Maschinen. Fahrer können sie auch in der App beim Einsatz-Start anlegen.</td></tr>';
@@ -1692,6 +1696,7 @@ function openMach(m, after) {
   mqAfter = after || null; mqM = m?.id || null; mqFr = (m?.fragen || []).map(q => ({ ...q }));
   $('mqTitle').textContent = m ? 'Maschine bearbeiten' : 'Neue Maschine';
   $('mqName').value = m?.name || ''; $('mqBhz').checked = m ? m.bhz !== false : true; $('mqBreite').value = m?.breite ? String(m.breite).replace('.', ',') : ''; $('mqErr').textContent = '';
+  $('mqKat').innerHTML = '<option value="">– keine –</option>' + MKATS.map(k => `<option>${esc(k)}</option>`).join(''); $('mqKat').value = m?.kat || '';
   $('mqMiet').checked = !!m?.miet; $('mqVerm').value = m?.vermieter || ''; $('mqMietW').hidden = !m?.miet;
   frEditor($('mqFragen'), mqFr); $('dMachQ').showModal(); if (!m) $('mqName').focus();
 }
@@ -1712,7 +1717,7 @@ $('mqSave').addEventListener('click', () => {
   if (breite !== null && !(breite > 0 && breite <= 60)) { $('mqErr').textContent = 'Arbeitsbreite bitte zwischen 0 und 60 m.'; return }
   const miet = $('mqMiet').checked, vermieter = miet ? $('mqVerm').value.trim() : '';
   if (miet && !vermieter) { $('mqErr').textContent = 'Bei einer Mietmaschine bitte eintragen, von wem sie ist (Vermieter).'; $('mqVerm').focus(); return }
-  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, miet, vermieter, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  putObj({ ...(m || { id: rid(12), type: 'machine' }), name, breite, kat: $('mqKat').value, miet, vermieter, bhz: $('mqBhz').checked, fragen: mqFr.slice(), by: me.name, byId: me.id, t: Date.now() });
   note(`Maschine „${name}“ gespeichert${mqFr.length ? ' mit ' + mqFr.length + ' Abfragepunkt(en)' : ''}. Die Fahrer sehen sie in der App.`); $('dMachQ').close(); if (mqAfter) { const f = mqAfter; mqAfter = null; f(name) }
 });
 $('machRows').addEventListener('click', e => {

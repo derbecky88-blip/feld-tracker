@@ -291,6 +291,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
         <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
       </div>
       <div id="devW" hidden><h3 style="margin:14px 0 4px">Meine anderen Geräte</h3><p class="s" style="margin:0 0 6px">Mit demselben Zugang angemeldet. Vergessen abzumelden? Hier dort beenden.</p><div id="devList"></div></div>
+      <div class="gpsrow" id="allAW"><span>Alle Flächen auf der Karte zeigen<br><small class="s">Aus: nur Flächen deiner Aufträge</small></span><label class="tg"><input type="checkbox" id="allA" aria-label="Alle Flächen auf der Karte"><span id="allAL">aus</span></label></div>
       <div class="gpsrow"><span>GPS-Spur auch ohne Auftrag aufzeichnen</span><label class="tg" id="gpsTg"><input type="checkbox" id="gpsFree" aria-label="GPS-Spur ohne Auftrag"><span id="gpsFreeL">an</span></label></div>
     </div>
   </div>
@@ -379,6 +380,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div id="jTeam"></div>
       <label>Flächen (in der Arbeitsreihenfolge aus der Liste wählen)</label>
       <div class="seg" id="jAShow"><button type="button" data-v="k" class="on">Nur Flächen des Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
+      <button type="button" id="jAMap" style="width:100%;margin-bottom:6px">🗺 Flächen auf der Karte antippen</button>
       <div id="jAreasW"></div>
       <label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
       <div id="jTaet" class="tp"></div>
@@ -909,8 +911,29 @@ let objs = load(K.objs, {});
 const alive = () => Object.values(objs).filter(o => !o.deleted).sort((a, b) => b.t - a.t);
 const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area');
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
+// Karte übersichtlich: nur Flächen der eigenen / laufenden Aufträge (+ gerade gezeigte, neu angelegte, Kunde aus „Kunden & Flächen“).
+// Alle Flächen nur beim Auswählen für einen neuen Auftrag oder (Kolonnenführer) mit dem Schalter „Alle Flächen auf der Karte“.
+const canAll = () => !['fahrer', 'neu'].includes(me.role);
+const tempShow = new Set(); let mapKunde = '', pickMode = false, allAreas = load('gpstrack.allareas', false);
+function myJobsNow() { return jobs().filter(j => (j.assigned || []).includes(me.id) || j.id === live?.job || j.id === live?.abf?.job || j.id === live?.eins?.job) }
+function listMarks() {   // Listen (Kunden & Flächen, Liste): Fahrer nur ihre Aufträge, Kolonnenführer alles
+  const all = marks(); if (canAll()) return all;
+  const js = myJobsNow(), ids = new Set(js.flatMap(j => jobAreas(j).map(a => a.id))), ks = new Set(js.map(j => (j.kunde || '').trim().toLowerCase()).filter(Boolean));
+  return all.filter(o => o.type === 'area' ? ids.has(o.id) : !(o.kunde || '').trim() || ks.has(o.kunde.trim().toLowerCase()));
+}
+function visMarks() {   // was auf der Karte gezeichnet wird
+  const all = listMarks(); if (pickMode) return all.filter(o => o.type === 'area' && (jAShow === 'all' || !pickK() || (o.kunde || '').trim().toLowerCase() === pickK()));
+  if (allAreas && canAll()) return all;
+  const js = myJobsNow(), ids = new Set(js.flatMap(j => jobAreas(j).map(a => a.id))), ks = new Set(js.map(j => (j.kunde || '').trim().toLowerCase()).filter(Boolean)), mk = mapKunde.toLowerCase();
+  if (mk) ks.add(mk);
+  return all.filter(o => tempShow.has(o.id) || (o.type === 'area' ? ids.has(o.id) || (mk && (o.kunde || '').trim().toLowerCase() === mk) : !(o.kunde || '').trim() || ks.has((o.kunde || '').trim().toLowerCase())));
+}
+function allAUi() { $('allAW').style.display = canAll() ? '' : 'none'; $('allA').checked = allAreas; $('allAL').textContent = allAreas ? 'an' : 'aus' }
+document.addEventListener('DOMContentLoaded', allAUi); setTimeout(allAUi, 0);
+$('allA').addEventListener('change', () => { allAreas = $('allA').checked; save('gpstrack.allareas', allAreas); allAUi(); renderObjs() });
+const pickK = () => $('jKunde').value.trim().toLowerCase();
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '19.12.2026 / 33';
+const APP_VER = '20.12.2026 / 34';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -961,7 +984,10 @@ function popHtml(o) {
 function renderObjs() {
   objLayer.clearLayers();
   const aj = live?.eins ? objs[live.eins.job] : null, ord = aj ? jobAreas(aj).map(a => a.id) : [];
-  for (const o of marks()) {
+  if (pickMode) { for (const o of visMarks()) { const i = jSel.indexOf(o.id);
+    L.polygon(o.c, { color: i >= 0 ? '#1240e0' : '#f0a400', weight: i >= 0 ? 4 : 3, fillOpacity: i >= 0 ? .4 : .18 }).on('click', () => pickToggle(o.id))
+      .bindTooltip(esc(`${i >= 0 ? i + 1 + '. ' : ''}${o.name || 'Fläche'}${o.kunde ? ' (' + o.kunde + ')' : ''} · ${fmtArea(areaOf(o.c))}`), { className: 'nm fl', permanent: i >= 0, sticky: i < 0, direction: 'center' }).addTo(objLayer) } return }
+  for (const o of visMarks()) {
     if (o.type === 'point') L.marker(o.c, { icon: pin('●', '#f0a400') }).bindPopup(() => popHtml(o)).bindTooltip(esc(o.name || 'Punkt'), { className: 'nm fl', direction: 'top', offset: [0, -12] }).addTo(objLayer);
     else {
       const n = ord.indexOf(o.id), act = live?.field === o.id;
@@ -984,7 +1010,7 @@ function putObj(o, fromNet, quiet) {
 // ---------- Bearbeiten-Dialog ----------
 let editing = null;
 function openEdit(o, isNew) {
-  editing = { o, isNew };
+  editing = { o, isNew }; if (o.id) tempShow.add(o.id);
   $('eTitle').textContent = isNew ? (o.type === 'area' ? 'Neue Fläche' : 'Neuer Punkt') : (o.type === 'area' ? 'Fläche' : 'Punkt');
   $('eInfo').textContent = objInfo(o) + (isNew ? '' : ` · zuletzt geändert von ${o.by || '?'}, ${ago(o.t)}`);
   $('eName').value = o.name || '';
@@ -1107,13 +1133,20 @@ async function detectField(ll) {
 // ---------- Flächen im Auftrag: Erkennen beim Hineinfahren ----------
 function pip(p, c) { let ins = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const a = c[i], b = c[j]; if ((a[0] > p[0]) !== (b[0] > p[0]) && p[1] < (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) + a[1]) ins = !ins } return ins }
 const jobAreas = j => (j?.areas || (j?.area ? [j.area] : [])).map(id => objs[id]).filter(a => a && !a.deleted);
+function pickBar() { setBar(`Flächen für den Auftrag antippen – Reihenfolge = Arbeitsfolge (${jSel.length} gewählt)`, [['pickDone', 'Fertig', 'pri'], ['pickAll', jAShow === 'all' ? 'Nur Kunde' : 'Alle Kunden']]) }
+function pickStart() {
+  pickMode = true; $('dJob').close(); renderObjs(); pickBar();
+  const as = visMarks(); if (as.length) { follow = false; map.fitBounds(L.latLngBounds(as.flatMap(a => a.c)), { paddingTopLeft: [30, 70], paddingBottomRight: [30, 170] }) } else note('Keine Flächen zum Auswählen' + (pickK() ? ' bei diesem Kunden – oben „Alle Kunden“ wählen.' : '.'), true);
+}
+function pickToggle(id) { const i = jSel.indexOf(id); if (i >= 0) jSel.splice(i, 1); else jSel.push(id); renderObjs(); pickBar() }
+function pickEnd() { pickMode = false; setBar(null); renderObjs(); $('dJob').showModal(); renderJAreas(); $('jAreasW').scrollIntoView({ block: 'center' }) }
 const isLeader = () => (me.role || 'leiter') !== 'fahrer';
 let geoIn, geoCnt = 0, prompt = null, lastUnknownAsk = 0;
 function ask(kind, txt, btns, data) { if (mode) return; prompt = { kind, ...data }; try { navigator.vibrate?.(250) } catch {} setBar(txt, btns) }
 function clearPrompt() { prompt = null; if (!mode) setBar() }
 function geoCheck(p) {
   if (mode) return;
-  const inside = marks().find(a => a.type === 'area' && pip(p, a.c))?.id || null;
+  const inside = (canAll() ? marks() : listMarks()).find(a => a.type === 'area' && pip(p, a.c))?.id || null;
   if (inside === geoIn) geoCnt++; else { geoIn = inside; geoCnt = 1 }
   if (geoCnt !== 2) { if (geoCnt > 2) maybeUnknown(inside); return }
   const ej = live?.eins ? objs[live.eins.job] : null;
@@ -1214,9 +1247,9 @@ function kuReady() {
   newKunde = k; $('dKu').close(); note(`Neue Fläche/Punkt für „${k}“: auf der Karte setzen.`); return true;
 }
 function renderKu() {
-  const k = $('kuK').value.trim().toLowerCase(); $('kuHint').textContent = '';
+  const k = $('kuK').value.trim().toLowerCase(); if (mapKunde.toLowerCase() !== k) { mapKunde = $('kuK').value.trim(); renderObjs() } $('kuHint').textContent = '';
   $('kuShow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === kuShow));
-  const xs = marks().filter(o => (o.type === 'area' || o.type === 'point') && (kuShow === 'all' || (k && (o.kunde || '').toLowerCase() === k)))
+  const xs = listMarks().filter(o => (o.type === 'area' || o.type === 'point') && (kuShow === 'all' || (k && (o.kunde || '').toLowerCase() === k)))
     .sort((a, b) => (a.kunde || '').localeCompare(b.kunde || '', 'de') || (a.type === 'area' ? 0 : 1) - (b.type === 'area' ? 0 : 1) || (a.name || '').localeCompare(b.name || '', 'de'));
   $('kuList').innerHTML = xs.length ? xs.map(o => `<li><span class="t">${o.type === 'area' ? '▱' : '•'} ${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span><span class="s">${esc([o.type === 'area' ? (o.kind || '') + ' ' + fmtArea(areaOf(o.c)) : 'Punkt', kuShow === 'all' ? o.kunde || 'ohne Kunde' : ''].filter(Boolean).join(' · '))}</span>
     <span class="a"><button type="button" data-ku="show" data-id="${esc(o.id)}">Zeigen</button>${navA(o)}</span></li>`).join('')
@@ -1236,6 +1269,8 @@ $('barBtns').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const a = b.dataset.b;
   if (a === 'cancel') endMode();
+  if (a === 'pickDone') pickEnd();
+  if (a === 'pickAll') { jAShow = jAShow === 'all' ? 'k' : 'all'; renderObjs(); pickBar() }
   if (a === 'here') { if (!pos) return note('Noch keine GPS-Position.'); newPoint(pos) }
   if (a === 'corner') { if (!pos) return note('Noch keine GPS-Position.'); draft.push(pos.slice(0, 2)); drawBar() }
   if (a === 'undo') { draft.pop(); drawBar() }
@@ -1402,7 +1437,7 @@ function machEnsure(list) {
   const have = new Set(machines().map(m => m.name.toLowerCase()));
   list.forEach((n, i) => { if (!have.has(n.toLowerCase())) { putObj({ id: rid(12), type: 'machine', name: n, by: me.name || 'Ich', byId: me.id, t: Date.now() + i }); have.add(n.toLowerCase()) } });
 }
-function fillMachList() { $('machList').innerHTML = machines().map(m => `<option value="${esc(m.name)}">`).join(''); $('taetList').innerHTML = [...new Set(alive().filter(o => o.type === 'job').flatMap(o => splitList(o.taet)))].map(t => `<option value="${esc(t)}">`).join('') }
+function fillMachList() { $('machList').innerHTML = machines().slice().sort((a, b) => (a.kat || 'zz').localeCompare(b.kat || 'zz', 'de') || a.name.localeCompare(b.name, 'de')).map(m => `<option value="${esc(m.name)}" label="${esc(m.name)}${m.kat ? ' – ' + esc(m.kat) : ''}${m.miet ? ' (Miete)' : ''}">`).join(''); $('taetList').innerHTML = [...new Set(alive().filter(o => o.type === 'job').flatMap(o => splitList(o.taet)))].map(t => `<option value="${esc(t)}">`).join('') }
 // Tätigkeit wählen: hinterlegte Tätigkeiten des Auftrags oder "Sonstige"
 function taetList(j) { const l = splitList(j?.taet); return l.length ? l : [j?.name || 'Arbeit'] }
 function taetSet(p, list, cur) {
@@ -1509,6 +1544,7 @@ function renderJAreas() {
   pickBox($('jAreasW'), { sel: jSel, num: true, opts: () => as.map(o => [o.id, lab(o)]), label: id => objs[id] ? lab(objs[id]) : 'Fläche', ph: '+ Fläche hinzufügen (Reihenfolge = Arbeitsfolge)',
     empty: k && jAShow === 'k' ? 'Dieser Kunde hat noch keine Flächen (Kunden & Flächen → + Fläche anlegen)' : 'Noch keine Flächen angelegt' });
 }
+$('jAMap').addEventListener('click', pickStart);
 $('jAShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { jAShow = b.dataset.v; renderJAreas() } });
 $('jobBtn').addEventListener('click', () => { renderJobList(); $('dJob').showModal() });
 $('jClose').addEventListener('click', () => $('dJob').close());
@@ -1619,7 +1655,9 @@ $('sForm').addEventListener('submit', e => {
   if (!taet) { $('sErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
   const mm = machRead('s');
   if (!mm) { $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
-  const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return } bh[i.dataset.m] = v }
+  const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return }
+    const last = machByName(i.dataset.m)?.bhLast; if (last != null && v < last) { $('sErr').textContent = `Der Zählerstand von ${i.dataset.m} (${de(v, 1)}) ist kleiner als der zuletzt eingetragene (${de(last, 1)}). Bitte den Stand im Cockpit nochmal genau ablesen.`; i.focus(); return }
+    bh[i.dataset.m] = v }
   const fD = fillVal('sFD'), fA = fillVal('sFA');
   if (!mm.no && (!fD || !fA)) { $('sErr').textContent = `Bitte den Füllstand bei Start antippen: ${[!fD && 'Diesel', !fA && 'AdBlue'].filter(Boolean).join(' und ')} (voll, ¾, ½ oder ¼).`; $('sFillW').scrollIntoView({ block: 'center' }); return }
   machEnsure(mm.list);
@@ -1631,6 +1669,7 @@ $('sForm').addEventListener('submit', e => {
   live.eins = { id: rid(12), job: j.id, jobName: j.name, kunde: j.kunde || '', machine: mName, machines: mm.list, taet, breite: br || null, start: Date.now(), bh: Object.keys(bh).length ? bh : undefined, bhS: Object.values(bh)[0] ?? null, anfMs: anfSt ? anfSt.ms : undefined, fill: mm.no ? undefined : { diesel: fD, adblue: fA, foto: !!sFImg } };
   if (!mm.no && sFImg) { const now = Date.now(); putObj({ id: 'fill_' + live.eins.id, type: 'fill', eins: live.eins.id, job: j.id, jobName: j.name, machine: mName, diesel: fD, adblue: fA, img: sFImg, hasImg: true, when: now, by: me.name || 'Ohne Name', byId: me.id, t: now }) }
   live.job = j.id; live.field = fld; live.taet = taet;
+  for (const [n, v] of Object.entries(bh)) { const m = machByName(n); if (m && (m.bhLast == null || v > m.bhLast)) putObj({ ...m, bhLast: v, by: me.name || 'Ich', byId: me.id, t: Date.now() }) }
   saveMachWidth(mm.list, br || null); me.lastMachs = mm.list; me.lastNoM = mm.no; if (mm.list[0]) me.lastBreite = { ...(me.lastBreite || {}), [mm.list[0].toLowerCase()]: br || null }; me.lastTaet = { ...(me.lastTaet || {}), [j.id]: taet }; save(K.me, me);
   const anf = !anfSt && !fld && (jobAreas(j).length || j.anfahrt === true);   // Anfahrt wird gestempelt, bis „Arbeit“ gedrückt wird oder die Fläche erreicht ist
   newSeg(anf ? 'fahrt' : 'arbeit'); dayChanged();
@@ -1809,6 +1848,7 @@ $('cForm').addEventListener('submit', ev => {
   let mh = num($('cMhV').value); const text = $('cText').value.trim(), liter = num($('cLiter').value);
   const mhM = {}, bhEnd = {}, bhSt = {}, rowsBh = [...$('cBhList').querySelectorAll('.cbr')];
   for (const r of rowsBh) { const a = num(r.querySelector('.cbs').value), b = num(r.querySelector('.cbe').value); r.classList.remove('err');
+    { const last = machByName(r.dataset.m)?.bhLast; if (a != null && last != null && a < last && e.bh?.[r.dataset.m] == null) { r.classList.add('err'); errs.push(`Zähler Start bei ${r.dataset.m} – darf nicht kleiner sein als der zuletzt eingetragene Stand ${de(last, 1)}`); continue } }
     if (a == null || b == null || b < a || b - a >= 48) { r.classList.add('err'); errs.push(`Zählerstand Ende bei ${r.dataset.m} (nicht kleiner als Start)`); continue }
     mhM[r.dataset.m] = +(b - a).toFixed(2); bhEnd[r.dataset.m] = b; bhSt[r.dataset.m] = a }
   const mhSrc = {};
@@ -2931,7 +2971,7 @@ function newMembers(m) {
   if (mode) note(txt, true); else ask('member', txt, [['pMem', 'Jetzt freigeben', 'pri'], ['pNo', 'Später']], {});
 }
 $('teamBtn').addEventListener('click', () => { $('tName').value = me.name; $('tFirma').value = firma(); $('tRole').value = me.role || 'leiter'; renderTeam(); $('dTeam').showModal() });
-$('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me) });
+$('tRole').addEventListener('change', () => { me.role = $('tRole').value; save(K.me, me); allAUi(); renderObjs() });
 $('tFirma').addEventListener('change', () => putObj({ id: 'cfg', type: 'cfg', firma: $('tFirma').value.trim(), by: me.name || 'Ich', byId: me.id, t: Date.now() }));
 $('tClose').addEventListener('click', () => $('dTeam').close());
 $('tName').addEventListener('change', () => { me.name = $('tName').value.trim(); save(K.me, me); if (FB && fbOn && me.name) FTFB.setMember(fbTid, me.id, { name: me.name }).catch(() => {}); teamPos(true); renderTeam() });
@@ -2987,7 +3027,7 @@ $('csvAll').addEventListener('click', () => {
   download(`arbeitszeiten-${new Date().toLocaleDateString('sv')}.csv`, csv(list.slice().reverse()), 'text/csv');
 });
 $('geo').addEventListener('click', () => {
-  const fc = { type: 'FeatureCollection', features: marks().map(o => ({
+  const fc = { type: 'FeatureCollection', features: listMarks().map(o => ({
     type: 'Feature',
     properties: { name: o.name, notiz: o.note, von: o.by, geaendert: new Date(o.t).toISOString(), ...(o.type === 'area' ? { flaeche_m2: Math.round(areaOf(o.c)), umfang_m: Math.round(perim(o.c)) } : {}) },
     geometry: o.type === 'area'
@@ -3081,7 +3121,7 @@ function renderList() {
     ${dayBar(d)}
     <span class="a"><button data-d="rep" data-id="${d.id}">Nachweis</button><button data-d="show" data-id="${d.id}">Zeigen</button><button data-d="csv" data-id="${d.id}">CSV</button><button data-d="gpx" data-id="${d.id}">GPX</button>${d.end ? `<button data-d="del" data-id="${d.id}">Löschen</button>` : ''}</span></li>` }).join('')
     : '<li class="empty">Noch keine Arbeitstage. Tippe unten auf Fahrt oder Arbeit, um zu starten.</li>';
-  const os = marks();
+  const os = listMarks();
   $('lObjs').innerHTML = os.length ? os.map(o => `<li><span class="t">${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span>
     <span class="s">${o.type === 'area' ? 'Fläche' : 'Punkt'} · ${esc(objInfo(o))} · ${esc(o.by || '')}${o.note ? ' · ' + esc(o.note.slice(0, 60)) : ''}</span>
     <span class="a"><button data-o="show" data-id="${esc(o.id)}">Zeigen</button>${navA(o)}<button data-o="edit" data-id="${esc(o.id)}">Bearbeiten</button></span></li>`).join('')
@@ -3092,7 +3132,7 @@ $('lClose').addEventListener('click', () => $('dList').close());
 $('lObjs').addEventListener('click', e => {
   const b = e.target.closest('button'); const o = b && objs[b.dataset.id]; if (!o) return;
   $('dList').close();
-  if (b.dataset.o === 'show') { follow = false; o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) }
+  if (b.dataset.o === 'show') { tempShow.add(o.id); renderObjs(); follow = false; o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) }
   else openEdit(o, false);
 });
 $('lDays').addEventListener('click', e => {
@@ -3183,7 +3223,7 @@ function fbMe(u, m) {
   if (m.role === 'neu') { fbStop(); showLogin('wait'); return }
   const restart = !fbOn || me.role !== m.role;
   if (me.id !== u.uid) { me.oldId = me.oldId || me.id; me.id = u.uid }
-  me.name = m.name || me.name; me.role = m.role; save(K.me, me);
+  me.name = m.name || me.name; me.role = m.role; save(K.me, me); allAUi(); renderObjs();
   if ($('dLogin').open) $('dLogin').close();
   if (restart) fbGo(); else renderTeam();
 }

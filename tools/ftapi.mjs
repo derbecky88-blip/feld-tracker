@@ -14,7 +14,7 @@ const HELP = `Befehle:
   kunden | maschinen | auftraege | mitarbeiter | flaechen     Liste ausgeben (JSON, ohne weitere Angaben)
   kunde       --name "Hof Meyer" [--ansprechpartner ".."] [--adresse ".."] [--tel ".."] [--tel2 ".."] [--email ".."] [--notiz ".."]
               (gibt es den Kunden schon, werden nur die genannten Angaben ergänzt/geändert)
-  maschine    --name "Fendt 724" [--vermieter "Maschinenring .."]   (mit Vermieter = Mietmaschine)
+  maschine    --name "Fendt 724" [--kategorie Traktor|LKW|Anbaugerät|Anhänger|..] [--vermieter ".."] (mit Vermieter = Mietmaschine)
   mitarbeiter --name "Ben" --email ben@firma.de [--rolle fahrer|leiter]
               (legt das Konto an und schickt eine E-Mail, mit der er sein Passwort selbst setzt)
   rolle       --email ben@firma.de --rolle fahrer|leiter|neu
@@ -95,8 +95,8 @@ async function kunde(o) {
 async function maschine(o) {
   const name = need(o, 'name', 'Name der Maschine');
   const old = (await objs('machine')).find(m => same(m.name, name));
-  const miet = o.vermieter ? { miet: true, vermieter: String(o.vermieter).trim() } : {};
-  if (old) { if (miet.miet && old.vermieter !== miet.vermieter) { await putObj({ ...old, ...miet }); return { ok: true, aktion: 'als Mietmaschine markiert', maschine: old.name, vermieter: miet.vermieter, id: old.id } } return { ok: true, aktion: 'gibt es schon', maschine: old.name, id: old.id } }
+  const miet = { ...(o.vermieter ? { miet: true, vermieter: String(o.vermieter).trim() } : {}), ...(o.kategorie ? { kat: String(o.kategorie).trim() } : {}) };
+  if (old) { if ((miet.miet && old.vermieter !== miet.vermieter) || (miet.kat && old.kat !== miet.kat)) { await putObj({ ...old, ...miet }); return { ok: true, aktion: 'geändert', maschine: old.name, ...miet, id: old.id } } return { ok: true, aktion: 'gibt es schon', maschine: old.name, id: old.id } }
   const m = await putObj({ id: rid(), type: 'machine', name, ...miet });
   return { ok: true, aktion: 'angelegt', maschine: m.name, id: m.id };
 }
@@ -137,7 +137,7 @@ async function auftrag(o) {
 }
 const lists = {
   kunden: async () => (await objs('kunde')).map(k => ({ name: k.name, ansprechpartner: k.person, adresse: k.adresse, tel: k.tel, tel2: k.tel2, email: k.email, notiz: k.note, id: k.id })),
-  maschinen: async () => (await objs('machine')).map(m => ({ name: m.name, id: m.id, ...(m.miet ? { mietmaschine: true, vermieter: m.vermieter || '' } : {}) })),
+  maschinen: async () => (await objs('machine')).map(m => ({ name: m.name, id: m.id, ...(m.kat ? { kategorie: m.kat } : {}), ...(m.miet ? { mietmaschine: true, vermieter: m.vermieter || '' } : {}) })),
   auftraege: async () => (await objs('job')).map(j => ({ name: j.name, kunde: j.kunde, datum: j.datum, erledigt: !!j.done, abgerechnet: !!j.billed, team: Object.values(j.assignedNames || {}), id: j.id })),
   flaechen: async () => (await objs('area')).map(a => ({ name: a.name, kunde: a.kunde || '', art: a.kind, id: a.id })),
   mitarbeiter: async () => (await list('members')).map(m => ({ name: m.name, email: m.email, rolle: m.role, id: m._id }))
