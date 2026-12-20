@@ -22,7 +22,8 @@ header .sp{flex:1}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
 .kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
-body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW){display:none!important}
+body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW){display:none!important}
+#kuAccW{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 12px;margin:10px 0}#kuAccW h3{margin:0 0 4px}#kuAccList div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line,#eee)}#kuAccW .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#kuAccW .row input{flex:1 1 220px}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .kpis div{padding:10px 16px;border-right:1px solid var(--line)}
@@ -344,6 +345,11 @@ body.mapBig #drawBtns button{min-height:44px}
       <label>E-Mail<input id="kuMail" maxlength="80" type="email"></label>
       <label class="full">Notiz<textarea id="kuNote" maxlength="1000"></textarea></label>
     </div>
+    <div id="kuAccW" hidden><h3>Kundenzugang in der App</h3>
+      <p class="muted" style="margin:0">Der Kunde meldet sich mit seiner E-Mail in der App an und sieht dann <b>nur seine Flächen und seine laufenden Aufträge</b> (Spuren, fertige Flächen, Fuhren). Er darf Flächen anlegen und ändern (Name, Art, Kontur) – sonst nur ansehen.</p>
+      <div id="kuAccList"></div>
+      <div class="row"><input id="kuAccMail" type="email" maxlength="80" placeholder="E-Mail des Kunden" aria-label="E-Mail für den Kundenzugang"><button type="button" id="kuAccGo" class="pri">Zugang anlegen</button></div>
+      <p class="muted" id="kuAccMsg" style="margin:6px 0 0"></p></div>
     <p class="muted" id="kuErr" style="color:var(--red)"></p>
     <div class="bar"><button type="submit" class="pri">Speichern</button><button type="button" id="kuDel" class="danger">Löschen</button></div>
   </form>
@@ -572,7 +578,7 @@ function workers() {   // id -> Name
   const w = {};
   for (const e of allEins()) if (e.byId) w[e.byId] = e.by || w[e.byId];
   for (const [id, p] of Object.entries(peers)) if (p.name) w[id] = p.name;
-  for (const [id, m] of Object.entries(fbMembers)) if (m.role !== 'neu') w[id] = m.name || w[id] || '?';
+  for (const [id, m] of Object.entries(fbMembers)) if (!['neu', 'kunde'].includes(m.role)) w[id] = m.name || w[id] || '?';
   return w;
 }
 function putObj(o, fromNet) {
@@ -948,6 +954,16 @@ $('joinBtn').addEventListener('click', () => { const t = parseLink($('joinLink')
 // ---------- Firebase (Anmeldung als Kolonnenführer/Admin) ----------
 var FB = window.FT_FIREBASE || null, fbTid = null, fbOn = false, fbMembers = {}, fbSinceT = null, fbFlushT = null, fbMeUnsub = null;
 const ROLES = { neu: 'neu – wartet auf Freigabe', fahrer: 'Fahrer / Mitarbeiter', dispo: 'Disponent (Aufträge)', leiter: 'Chef / Admin' };
+const kNorm = s => String(s || '').trim().toLowerCase();
+// Kundenzuordnung je Eintrag (Feld "kk" in der Datenbank) – der Kundenzugang sieht nur Einträge seines Kunden
+const KK_T = ['job', 'area', 'point', 'fuhre'];
+const kkOf = o => KK_T.includes(o?.type) && !o.deleted ? kNorm(o.kunde || objs[o.job]?.kunde || objs[o.area]?.kunde) : '';
+let needKK = {};
+function kkFix() {
+  if (me.role !== 'leiter' || !fbOn) { needKK = {}; return }
+  for (const id of Object.keys(needKK)) { const o = objs[id]; if (kkOf(o)) FTFB.pub('obj/' + id, o, { byId: o.byId }) }
+  needKK = {}; save('buero.kkfix.' + fbTid, true);
+}
 function hideApp() { $('app').hidden = true; $('app').style.display = 'none' }
 function showLogin(txt, err) {
   const u = window.FTFB?.user(); hideApp(); $('join').hidden = true; $('login').hidden = false;
@@ -972,25 +988,26 @@ async function fbBoot() {
     });
   });
 }
-function fbFlush() { fbFlushT = null; save(K.objs, objs); if (fbSinceT) save('buero.fbsince.' + fbTid, fbSinceT); schedule() }
+function fbFlush() { fbFlushT = null; save(K.objs, objs); kkFix(); if (fbSinceT) save('buero.fbsince.' + fbTid, fbSinceT); schedule() }
 function fbGo() {
   fbOn = true; team = { fb: fbTid }; $('login').hidden = true;
-  const since = load('buero.fbsince.' + fbTid, 0);
+  const since = load('buero.fbsince.' + fbTid, 0), kkAll = me.role === 'leiter' && !load('buero.kkfix.' + fbTid, false);
   FTFB.start(fbTid, {
-    onObj: o => { const old = objs[o.id]; if (!old || (old.t || 0) < (o.t || 0)) objs[o.id] = o; if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
+    onObj: (o, x) => { if (x && x.kk === undefined && me.role === 'leiter' && KK_T.includes(o.type)) needKK[o.id] = 1; const old = objs[o.id]; if (!old || (old.t || 0) < (o.t || 0)) objs[o.id] = o; if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
     onPos: (id, d) => onMsg(['pos', id], d),
     onTrail: (id, day, n, d) => onMsg(['trail', id, day, n], d),
-    onErr: m => note('Datenbank: ' + m, true)
-  }, { since: since ? since - 86400000 : 0, leader: true, trailFrom: filt ? midnight(filt - 1) : 0 });
+    onErr: m => note('Datenbank: ' + m, true),
+    kk: kkOf, kkJob: id => kkOf(objs[id])
+  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: true, trailFrom: filt ? midnight(filt - 1) : 0 });
   FTFB.watchTeam(fbTid, () => {});
-  FTFB.watchMembers(fbTid, m => { fbMembers = m; renderMembers(); schedule(); const n = Object.values(m).filter(x => x.role === 'neu').length; if (n) note(`${n} neue(r) Mitarbeiter wartet auf Freigabe – Einstellungen → Mitarbeiter und Rollen.`) });
+  FTFB.watchMembers(fbTid, m => { fbMembers = m; renderMembers(); kuAccUi(); schedule(); const n = Object.values(m).filter(x => x.role === 'neu').length; if (n) note(`${n} neue(r) Mitarbeiter wartet auf Freigabe – Einstellungen → Mitarbeiter und Rollen.`) });
   connUi(); showApp();
 }
 function renderMembers() {
   if (!FB) return;
   const ms = Object.entries(fbMembers).sort((a, b) => (a[1].role === 'neu' ? 0 : 1) - (b[1].role === 'neu' ? 0 : 1) || (a[1].name || '').localeCompare(b[1].name || '', 'de'));
   $('sMembers').innerHTML = ms.map(([id, m]) => `<tr><td><span class="sw" style="background:${colorOf(id)}"></span><b>${esc(m.name || '?')}</b>${id === me.id ? ' (du)' : ''}<br><span class="muted">${esc(m.email || '')}</span></td>
-    <td>${id === me.id ? esc(ROLES[m.role]) : `<select data-m="${esc(id)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.role === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`}</td>
+    <td>${m.role === 'kunde' ? `Kundenzugang: <b>${esc(m.kundeName || m.kunde || '?')}</b>` : id === me.id ? esc(ROLES[m.role]) : `<select data-m="${esc(id)}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${m.role === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`}</td>
     <td>${id === me.id ? '' : `<button data-rm="${esc(id)}" class="danger">Entfernen</button>`}</td></tr>`).join('');
 }
 $('nmGo').addEventListener('click', async () => {
@@ -1442,9 +1459,24 @@ function openKunde(name) {
   editKunde = alive().find(o => o.type === 'kunde' && o.name === name) || null;
   $('dkuTitle').textContent = editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde';
   $('kuName').value = editKunde?.name || name || ''; $('kuPerson').value = editKunde?.person || ''; $('kuTel2').value = editKunde?.tel2 || ''; $('kuAdr').value = editKunde?.adresse || ''; $('kuTel').value = editKunde?.tel || ''; $('kuMail').value = editKunde?.email || ''; $('kuNote').value = editKunde?.note || '';
+  kuAccUi(); $('kuAccMsg').textContent = ''; $('kuAccMail').value = editKunde?.email || '';
   $('kuErr').textContent = ''; $('kuDel').hidden = !editKunde; delete $('kuDel').dataset.sure; $('kuDel').textContent = 'Löschen';
   $('dKunde').showModal();
 }
+function kuAccUi() {
+  const w = $('kuAccW'); w.hidden = !FB || !fbOn || me.role !== 'leiter' || !editKunde; if (w.hidden) return;
+  const k = kNorm(editKunde.name), xs = Object.entries(fbMembers).filter(([, m]) => m.role === 'kunde' && kNorm(m.kunde) === k);
+  $('kuAccList').innerHTML = xs.length ? xs.map(([id, m]) => `<div><span>✓ ${esc(m.email || m.name || '?')}</span><button type="button" class="danger" data-kacc="${esc(id)}">Zugang löschen</button></div>`).join('') : '<p class="muted" style="margin:6px 0 0">Noch kein Zugang angelegt.</p>';
+}
+$('kuAccGo').addEventListener('click', async () => {
+  const email = $('kuAccMail').value.trim(), n = editKunde?.name; if (!n) return;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('kuAccMsg').textContent = 'Bitte eine gültige E-Mail-Adresse eintragen.'; $('kuAccMail').focus(); return }
+  $('kuAccGo').disabled = true; $('kuAccMsg').textContent = 'Lege an …';
+  try { await FTFB.createMember(fbTid, { name: n, email, role: 'kunde', kunde: kNorm(n), kundeName: n }); $('kuAccMsg').textContent = `Zugang angelegt. ${email} bekommt eine E-Mail zum Passwort-Setzen. Danach den App-Link (oben „Fahrer einladen“) an den Kunden schicken – er meldet sich dort mit dieser E-Mail an.` }
+  catch (err) { $('kuAccMsg').textContent = /email-already-in-use/.test(err?.code || '') ? `Für ${email} gibt es schon ein Konto (z.B. als Mitarbeiter). Bitte eine andere E-Mail-Adresse nehmen.` : FTFB.errMsg(err) }
+  finally { $('kuAccGo').disabled = false }
+});
+$('kuAccList').addEventListener('click', e => { const b = e.target.closest('button[data-kacc]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return } FTFB.removeMember(fbTid, b.dataset.kacc).then(() => $('kuAccMsg').textContent = 'Zugang gelöscht – der Kunde sieht nichts mehr.', err => note(FTFB.errMsg(err), true)) });
 $('kNew').addEventListener('click', () => openKunde(''));
 $('kSearch').addEventListener('input', renderKunden);
 $('kRows').addEventListener('click', e => { const b = e.target.closest('button[data-ku]'); if (b) openKunde(b.dataset.ku) });
@@ -1455,7 +1487,9 @@ $('dkuForm').addEventListener('submit', e => {
   if (alive().some(o => o.type === 'kunde' && o.name.toLowerCase() === name.toLowerCase() && o.id !== editKunde?.id)) { $('kuErr').textContent = 'Diesen Kunden gibt es schon.'; return }
   const old = editKunde?.name;
   putObj({ ...(editKunde || { id: rid(12), type: 'kunde' }), name, person: $('kuPerson').value.trim(), adresse: $('kuAdr').value.trim(), tel: $('kuTel').value.trim(), tel2: $('kuTel2').value.trim(), email: $('kuMail').value.trim(), note: $('kuNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
-  if (old && old !== name) { let i = 1; for (const o of alive()) if ((o.type === 'job' || o.type === 'area') && o.kunde === old) putObj({ ...o, kunde: name, by: me.name, byId: me.id, t: Date.now() + i++ }) }
+  if (old && old !== name) { let i = 1; for (const o of alive()) if ((o.type === 'job' || o.type === 'area') && o.kunde === old) putObj({ ...o, kunde: name, by: me.name, byId: me.id, t: Date.now() + i++ })
+    if (FB && fbOn) for (const f of alive()) if (f.type === 'fuhre' && objs[f.job]?.kunde === name) FTFB.pub('obj/' + f.id, f, { byId: f.byId });   // Kundenzuordnung der Fuhren nachziehen
+    if (FB && fbOn) for (const [id, m] of Object.entries(fbMembers)) if (m.role === 'kunde' && kNorm(m.kunde) === kNorm(old)) FTFB.setMember(fbTid, id, { kunde: kNorm(name), kundeName: name }).catch(() => {}) }
   $('dKunde').close();
 });
 $('kuDel').addEventListener('click', () => { const b = $('kuDel'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return } putObj({ id: editKunde.id, type: 'kunde', deleted: true, by: me.name, byId: me.id, t: Date.now() }); $('dKunde').close() });

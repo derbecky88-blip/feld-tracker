@@ -147,6 +147,13 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 .doc .fi{font-weight:600;font-size:15px}.doc .lg{display:block;max-height:64px;max-width:220px;margin-bottom:4px}
 .hlogo{height:36px;max-width:150px;object-fit:contain;background:#fff;border-radius:6px;padding:2px 4px}
 #logoH:not([hidden])+h1{display:none}
+/* Kundenzugang: nur ansehen + eigene Flächen pflegen */
+#kuView{display:none}body.kunde #kuView{display:block;padding:8px 16px 12px}
+body.kunde :is(#pTabs,#jobRow,#mini,.ctl,#listBtn,#teamBtn2,#teamBtn,#devW,#allAW,.gpsrow,#addPt,#kuShow,#kuCard,#eDel,#bigBtn){display:none!important}
+body.kunde #pg2{display:none}body.kunde #pg1{display:none}body.kunde #pg0{display:block!important}
+#kuView h3{margin:4px 0 6px}#kuView .kj{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 10px;margin:0 0 8px}
+#kuView .kj b{display:block;font-size:16px}#kuView .kj small{color:var(--mut,#667)}#kuView .kj ul{margin:6px 0;padding-left:18px}#kuView .kj li.ok{color:#0b6e40}
+#kuView .kbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#kuView .kbt button{flex:1 1 40%}
 .doc table{border-collapse:collapse;width:100%;margin:0 0 12px}
 .doc th,.doc td{border:1px solid #c9cfe0;padding:4px 6px;text-align:left;vertical-align:top}
 .doc th{background:#eef2ff;font-weight:600}
@@ -267,6 +274,9 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <div class="ptabs" id="pTabs" role="tablist"><button data-p="0" class="on" role="tab">Arbeit</button><button data-p="1" role="tab">Auftrag</button><button data-p="2" role="tab">Mehr</button></div>
   <div class="pages" id="pages">
     <div class="pg" id="pg0">
+      <div id="kuView"><h3 id="kvH">Ihre laufenden Aufträge</h3><div id="kvJobs"></div>
+        <div class="kbt"><button type="button" class="pri" id="kvAreas">🌾 Meine Flächen</button><button type="button" id="kvOut">Abmelden</button></div>
+        <p class="info" style="margin-top:6px">Hier sehen Sie Ihre Flächen und die laufenden Arbeiten darauf. Flächen können Sie selbst anlegen und ändern (Name, Art, Kontur).</p></div>
       <section class="job" id="jobRow">
         <span class="jt" id="jobTxt"><b>Kein Auftrag</b>GPS-Spur ohne Auftrag</span>
         <button id="jobBtn" class="pri">Auftrag wählen</button>
@@ -940,23 +950,29 @@ const marks = () => alive().filter(o => o.type === 'point' || o.type === 'area')
 const jobs = () => alive().filter(o => o.type === 'job' && !o.done);
 // Karte übersichtlich: nur Flächen der eigenen / laufenden Aufträge (+ gerade gezeigte, neu angelegte, Kunde aus „Kunden & Flächen“).
 // Alle Flächen nur beim Auswählen für einen neuen Auftrag oder (Kolonnenführer) mit dem Schalter „Alle Flächen auf der Karte“.
-const canAll = () => !['fahrer', 'neu'].includes(me.role);
+const canAll = () => !['fahrer', 'neu', 'kunde'].includes(me.role);
+const isKu = () => me.role === 'kunde';
+const kNorm = s => String(s || '').trim().toLowerCase();
+// Kundenzuordnung je Eintrag (Feld "kk" in der Datenbank): Kundenzugang sieht nur Einträge mit seinem Kunden
+const KK_T = ['job', 'area', 'point', 'fuhre'];
+const kkOf = o => KK_T.includes(o?.type) && !o.deleted ? kNorm(o.kunde || objs[o.job]?.kunde || objs[o.area]?.kunde) : '';
 const tempShow = new Set(); let mapKunde = '', pickMode = false, allAreas = load('gpstrack.allareas', false);
 function myJobsNow() { return jobs().filter(j => (j.assigned || []).includes(me.id) || j.id === live?.job || j.id === live?.abf?.job || j.id === live?.eins?.job) }
 function listMarks() {   // Listen (Kunden & Flächen, Liste): Fahrer nur ihre Aufträge, Kolonnenführer alles
   const all = marks(); if (canAll()) return all;
+  if (isKu()) return all.filter(o => kNorm(o.kunde) === me.kunde);
   const js = myJobsNow(), ids = new Set(js.flatMap(j => jobAreas(j).map(a => a.id))), ks = new Set(js.map(j => (j.kunde || '').trim().toLowerCase()).filter(Boolean));
   return all.filter(o => o.type === 'area' ? ids.has(o.id) : !(o.kunde || '').trim() || ks.has(o.kunde.trim().toLowerCase()));
 }
 function visMarks() {   // was auf der Karte gezeichnet wird
   const all = listMarks(); if (pickMode) return all.filter(o => o.type === 'area' && (jAShow === 'all' || !pickK() || (o.kunde || '').trim().toLowerCase() === pickK()));
-  if (allAreas && canAll()) return all;
+  if ((allAreas && canAll()) || isKu()) return all;
   const js = myJobsNow(), ids = new Set(js.flatMap(j => jobAreas(j).map(a => a.id))), ks = new Set(js.map(j => (j.kunde || '').trim().toLowerCase()).filter(Boolean)), mk = mapKunde.toLowerCase();
   if (mk) ks.add(mk);
   return all.filter(o => tempShow.has(o.id) || (o.type === 'area' ? ids.has(o.id) || (mk && (o.kunde || '').trim().toLowerCase() === mk) : !(o.kunde || '').trim() || ks.has((o.kunde || '').trim().toLowerCase())));
 }
 function allAUi() { $('allAW').style.display = canAll() ? '' : 'none'; $('allA').checked = allAreas; $('allAL').textContent = allAreas ? 'an' : 'aus' }
-document.addEventListener('DOMContentLoaded', allAUi); setTimeout(allAUi, 0);
+document.addEventListener('DOMContentLoaded', allAUi); setTimeout(() => { allAUi(); document.body.classList.toggle('kunde', isKu()); kuView() }, 0);
 $('allA').addEventListener('change', () => { allAreas = $('allA').checked; save('gpstrack.allareas', allAreas); allAUi(); renderObjs() });
 const pickK = () => $('jKunde').value.trim().toLowerCase();
 // Disponent: legt Aufträge an und verwaltet sie, aber keine Kunden, Dienstleistungen, Maschinen oder Firmendaten
@@ -970,14 +986,15 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 39';
+const APP_VER = '20.12.2026 / 40';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
 function fillKunden() {
-  const ks = kunden();
+  const ks = isKu() ? [me.kundeName] : kunden();
   $('kundenList').innerHTML = ks.map(k => `<option value="${esc(k)}">`).join('');
   document.querySelectorAll('select.kSel').forEach(sel => {
+    if (isKu()) { sel.hidden = true; $(sel.dataset.for).hidden = true; return }
     const inp = $(sel.dataset.for), v = inp.value.trim(), hit = ks.find(k => k.toLowerCase() === v.toLowerCase());
     sel.innerHTML = '<option value="">– Kunde wählen –</option>' + ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('') + (me.role === 'dispo' ? '' : '<option value="+">+ Neuer Kunde …</option>');
     sel.options[0].textContent = ks.length ? `– Kunde wählen (${ks.length}) –` : '– noch keine Kunden im Team –';
@@ -1034,6 +1051,7 @@ function renderObjs() {
   }
 }
 function putObj(o, fromNet, quiet) {
+  if (!fromNet && isKu()) { if (o.type !== 'area' || o.deleted) { if (o.type === 'point' || o.deleted) note('Mit dem Kundenzugang können Sie nur Flächen anlegen und ändern.', true); return false } o = { ...o, kunde: me.kundeName || o.kunde } }
   if (!fromNet && DISPO_NO(o)) { note('Das darf nur der Chef/Admin (Kunden, Maschinen, Dienstleistungen, Firmendaten).', true); return false }
   const old = objs[o.id];
   if (old && old.t >= o.t) return false;
@@ -1058,6 +1076,7 @@ function openEdit(o, isNew) {
   $('eKind').innerHTML = KINDS.map(k => `<option>${k}</option>`).join(''); $('eKind').value = o.kind || 'Acker';
   $('eKunde').value = o.kunde || (isNew && newKunde) || (o.type === 'area' && live?.eins ? live.eins.kunde || '' : ''); $('eKunde').style.borderColor = ''; fillKunden();
   $('eDel').hidden = isNew;
+  if (isKu()) { $('eKunde').value = me.kundeName; document.querySelector('select.kSel[data-for="eKunde"]').hidden = $('eKunde').hidden = true; $('eKindW').querySelector('label[for=eKunde]').hidden = true }
   $('dEdit').showModal();
   setTimeout(() => $('eName').focus(), 50);
 }
@@ -1179,7 +1198,7 @@ function pickStart() {
 }
 function pickToggle(id) { const i = jSel.indexOf(id); if (i >= 0) jSel.splice(i, 1); else jSel.push(id); renderObjs(); pickBar() }
 function pickEnd() { pickMode = false; setBar(null); renderObjs(); $('dJob').showModal(); renderJAreas(); $('jAreasW').scrollIntoView({ block: 'center' }) }
-const isLeader = () => (me.role || 'leiter') !== 'fahrer';
+const isLeader = () => !['fahrer', 'kunde'].includes(me.role || 'leiter');
 let geoIn, geoCnt = 0, prompt = null, lastUnknownAsk = 0;
 function ask(kind, txt, btns, data) { if (mode) return; prompt = { kind, ...data }; try { navigator.vibrate?.(250) } catch {} setBar(txt, btns) }
 function clearPrompt() { prompt = null; if (!mode) setBar() }
@@ -1258,8 +1277,8 @@ function kCard(k, name) {
 let kdHof = null;
 function renderKuCard() {
   const n = $('kuK').value.trim(), box = $('kuCard'); if (!n) { box.innerHTML = ''; $('kuForm').hidden = true; return }
-  const k = kundeOf(n); box.innerHTML = kCard(k, n) + (me.role === 'dispo' ? '' : `<button type="button" id="kuEdit">${k ? '✎ Kundendaten bearbeiten' : '+ Adresse und Kontakt ergänzen'}</button>`);
-  $('kuEdit').onclick = () => openKuForm(n);
+  const k = kundeOf(n); box.innerHTML = kCard(k, n) + (['dispo', 'kunde'].includes(me.role) ? '' : `<button type="button" id="kuEdit">${k ? '✎ Kundendaten bearbeiten' : '+ Adresse und Kontakt ergänzen'}</button>`);
+  if ($('kuEdit')) $('kuEdit').onclick = () => openKuForm(n);
 }
 function openKuForm(n) {
   const k = kundeOf(n); kdHof = k?.hof || null;
@@ -1294,7 +1313,7 @@ function renderKu() {
     <span class="a"><button type="button" data-ku="show" data-id="${esc(o.id)}">Zeigen</button>${navA(o)}</span></li>`).join('')
     : `<li class="empty">${k || kuShow === 'all' ? 'Noch keine Flächen' + (kuShow === 'all' ? '' : ' bei diesem Kunden') + '.' : 'Kunde wählen, um seine Flächen zu sehen.'}</li>`;
 }
-$('kuBtn').addEventListener('click', () => { $('kuK').value = $('kuK').value || newKunde || live?.eins?.kunde || live?.abf?.kunde || ''; fillKunden(); renderKu(); $('kuForm').hidden = true; renderKuCard(); $('dKu').showModal() });
+$('kuBtn').addEventListener('click', () => { $('kuK').value = isKu() ? me.kundeName : $('kuK').value || newKunde || live?.eins?.kunde || live?.abf?.kunde || ''; fillKunden(); renderKu(); $('kuForm').hidden = true; renderKuCard(); $('dKu').showModal() });
 $('kuClose').addEventListener('click', () => $('dKu').close());
 $('kuK').addEventListener('input', () => { renderKu(); renderKuCard() });
 $('kuShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { kuShow = b.dataset.v; renderKu() } });
@@ -1568,7 +1587,7 @@ function knownWorkers() {   // id -> Name (ohne Büro)
   const w = {};
   for (const o of alive()) if (o.type === 'eins' && o.byId) w[o.byId] = o.by || w[o.byId];
   for (const [id, p] of Object.entries(peers)) if (p.name && !id.startsWith('buero')) w[id] = p.name;
-  if (FB) for (const [id, m] of Object.entries(fbMembers || {})) if (m.role !== 'neu') w[id] = m.name || w[id] || '?';
+  if (FB) for (const [id, m] of Object.entries(fbMembers || {})) if (!['neu', 'kunde'].includes(m.role)) w[id] = m.name || w[id] || '?';
   w[me.id] = (me.name || 'Ich') + ' (ich)';
   return w;
 }
@@ -2872,6 +2891,7 @@ function teamLeave(silent) {
   if (!silent) { try { localStorage.removeItem('gpstrack.team') } catch {} if (location.hash) history.replaceState(null, '', location.pathname + location.search) }
 }
 function teamPub(sub, obj) {
+  if (isKu() && !(sub.startsWith('obj/') && obj?.type === 'area')) return;   // Kundenzugang: keine Position, Spur, Arbeitszeit
   if (FB) { if (fbOn) FTFB.pub(sub, obj); return }
   if (!client || !client.connected || !aesKey) return;
   enc(obj).then(s => client.publish(`${base}/${sub}`, s, { qos: 1, retain: true }));
@@ -2894,7 +2914,7 @@ function teamPos(force) {
 function myTrailPts(d) { return d ? d.segs.flatMap(s => s.a === 'pause' ? [] : s.pts.map(p => s.a === 'arbeit' && s.w && s.f ? [p[0], p[1], p[2], s.a, s.j || null, s.w, s.f] : [p[0], p[1], p[2], s.a, s.j || null])) : [] }
 function teamTrail(force, all) {
   if (!team || !teamOnline()) return;
-  const upK = 'gpstrack.fbup.' + fbTid, up = FB ? load(upK, {}) : {};
+  const upK = 'gpstrack.fbup2.' + fbTid, up = FB ? load(upK, {}) : {};
   const sendDay = d => {
     const pts = myTrailPts(d); if (!pts.length) return;
     const last = Math.floor((pts.length - 1) / CHUNK);
@@ -2928,6 +2948,7 @@ function trailLines(pts, test) {
   return out.filter(l => l.pts.length > 1);
 }
 function scopeTest(id) {
+  if (isKu()) return q => !isHidden(id, q[2]);
   if (trView) return q => q[4] === trView && !isHidden(id, q[2]);
   if (id === me.id || !filt) return null;
   const from = midnight(filt - 1);
@@ -3304,28 +3325,58 @@ function fbStop() { if (fbOn && window.FTFB) FTFB.stop(); fbOn = false; team = n
 function fbMe(u, m) {
   if (!m) { fbStop(); showLogin('removed'); return }
   if (m.role === 'neu') { fbStop(); showLogin('wait'); return }
-  const restart = !fbOn || me.role !== m.role;
+  const restart = !fbOn || me.role !== m.role || (me.kunde || '') !== kNorm(m.kunde);
   if (me.id !== u.uid) { me.oldId = me.oldId || me.id; me.id = u.uid }
-  me.name = m.name || me.name; me.role = m.role; save(K.me, me); allAUi(); renderObjs();
+  me.name = m.name || me.name; me.role = m.role; me.kunde = m.role === 'kunde' ? kNorm(m.kunde) : ''; me.kundeName = m.role === 'kunde' ? m.kundeName || m.kunde || '' : '';
+  if (restart && isKu()) { objs = {}; save(K.objs, objs) }   // Kundenzugang: nichts Fremdes aus früheren Anmeldungen auf diesem Gerät zeigen
+  document.body.classList.toggle('kunde', isKu()); save(K.me, me); allAUi(); renderObjs();
   if ($('dLogin').open) $('dLogin').close();
   if (restart) fbGo(); else renderTeam();
 }
-function fbFlush() { fbFlushT = null; save(K.objs, objs); renderObjs(); renderJob(true); if (fbSinceT) save('gpstrack.fbsince.' + fbTid, fbSinceT) }
+let needKK = {};
+function fbFlush() { fbFlushT = null; save(K.objs, objs); renderObjs(); renderJob(true); kuView(); kkFix(); if (fbSinceT) save('gpstrack.fbsince.' + fbTid, fbSinceT) }
 function fbGo() {
   fbStop(); team = { fb: fbTid }; fbOn = true;
-  const since = load('gpstrack.fbsince.' + fbTid, 0);
+  const since = load('gpstrack.fbsince.' + fbTid, 0), kkAll = me.role === 'leiter' && !load('gpstrack.kkfix.' + fbTid, false);   // Chef: einmal alles laden, um die Kundenzuordnung nachzutragen
   FTFB.start(fbTid, {
-    onObj: o => { putObj(o, true, true); if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
+    onObj: (o, x) => { if (x && x.kk === undefined && me.role === 'leiter' && KK_T.includes(o.type)) needKK[o.id] = 1; putObj(o, true, true); if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
     onPos: (id, d) => onMsg(['pos', id], d),
     onTrail: (id, day, n, d) => onMsg(['trail', id, day, n], d),
-    onErr: m => note('Datenbank: ' + m, true)
-  }, { since: since ? since - 86400000 : 0, leader: isLeader(), trailFrom: filt ? midnight(filt - 1) : 0 });
+    onErr: m => note('Datenbank: ' + m, true),
+    kk: kkOf, kkJob: id => kkOf(objs[id])
+  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: isLeader(), trailFrom: filt ? midnight(filt - 1) : 0, kunde: isKu() ? me.kunde || '-' : null });
   FTFB.watchTeam(fbTid, t => { fbTeamName = t?.name || ''; renderTeam() });
   if (isLeader()) fbMemUnsub = FTFB.watchMembers(fbTid, m => { fbMembers = m; renderTeam(); newMembers(m) });
   syncTags(); if (live) pubTag(live);
   teamPos(true); teamTrail(true, true); renderTeam(); renderObjs(); renderJob(true);
 }
 const ROLES = { neu: 'neu – wartet auf Freigabe', fahrer: 'Fahrer / Mitarbeiter', dispo: 'Disponent (Aufträge)', leiter: 'Chef / Admin' };
+// Chef: älteren Einträgen die Kundenzuordnung nachtragen (Urheber bleibt gleich)
+function kkFix() {
+  if (me.role !== 'leiter' || !fbOn) { needKK = {}; return }
+  for (const id of Object.keys(needKK)) { const o = objs[id], k = kkOf(o); if (k) FTFB.pub('obj/' + id, o, { byId: o.byId }) }
+  needKK = {}; save('gpstrack.kkfix.' + fbTid, true);
+}
+// Kundenzugang: laufende Aufträge mit erledigten Flächen und Fuhren
+function kuView() {
+  if (!isKu()) return;
+  const js = jobs().filter(j => kNorm(j.kunde) === me.kunde).sort((a, b) => (a.datum || '').localeCompare(b.datum || '') || b.t - a.t);
+  $('kvH').textContent = js.length ? `Ihre laufenden Aufträge (${js.length})` : 'Zurzeit keine laufenden Aufträge';
+  $('kvJobs').innerHTML = js.map(j => {
+    const as = jobAreas(j), fu = alive().filter(o => o.type === 'fuhre' && o.job === j.id), dn = as.filter(a => j.fieldsDone?.[a.id]).length;
+    const sum = xs => { const s = fuhrenSum(xs); return Object.entries(s.by).map(([u, b]) => b.m ? `${de(b.m, 2)} ${u}` : '').filter(Boolean).join(', ') };
+    const li = as.map(a => { const f = fu.filter(x => x.area === a.id), t = sum(f); return `<li class="${j.fieldsDone?.[a.id] ? 'ok' : ''}">${j.fieldsDone?.[a.id] ? '✓ ' : ''}${esc(a.name || 'Fläche')} · ${esc(fmtArea(areaOf(a.c)))}${f.length ? ` · ${f.length} Fuhre${f.length > 1 ? 'n' : ''}${t ? ' (' + esc(t) + ')' : ''}` : ''}</li>` }).join('');
+    const all = sum(fu);
+    return `<div class="kj"><b>${esc(j.name)}</b><small>${esc([j.datum ? 'geplant ' + planTxt(j) : '', as.length ? `${dn} von ${as.length} Flächen fertig` : '', fu.length ? `${fu.length} Fuhren${all ? ' · ' + all : ''}` : ''].filter(Boolean).join(' · '))}</small>${li ? `<ul>${li}</ul>` : ''}<button type="button" data-kv="${esc(j.id)}">🗺 Auf der Karte zeigen</button></div>`;
+  }).join('');
+}
+$('kvJobs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kv]'), j = b && objs[b.dataset.kv]; if (!j) return;
+  const pts = jobAreas(j).flatMap(a => a.c).concat(Object.keys(peers).flatMap(id => trailPts(id).filter(q => q[4] === j.id).map(q => [q[0], q[1]])));
+  if (pts.length) { follow = false; map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] }) } else note('Zu diesem Auftrag gibt es noch keine Flächen oder Spuren.');
+});
+$('kvAreas').addEventListener('click', () => $('kuBtn').click());
+$('kvOut').addEventListener('click', () => FTFB.logout().then(() => location.reload()));
 function fbTeamUi() {
   $('tFb').hidden = !FB; $('tRole').disabled = !!FB; $('tNew').hidden = !!FB;
   if (!FB) return;
@@ -3399,7 +3450,7 @@ const devMine = () => FB && fbOn && FTFB.user()?.uid === me.id;
 let devLast = null, devScanned = false;
 const kickOf = o => objs['kick_' + o.uid + '_' + o.dev];
 function devBeat(force) {
-  if (!devMine()) return;
+  if (!devMine() || isKu()) return;
   if (!devScanned) { devScanned = true; for (const k of Object.values(objs)) if (k.type === 'kick') devKickCheck(k) }
   const now = Date.now(), st = { act: cur()?.a || null, job: live?.job ? jobName(live.job) : null, eins: !!live?.eins };
   if (!force && devLast && devLast.act === st.act && devLast.job === st.job && now - devLast.t < 600000) return;

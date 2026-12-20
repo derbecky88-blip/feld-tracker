@@ -40,6 +40,9 @@ function listen(q, fn) {
   // eigene, noch nicht bestätigte Schreibvorgänge überspringen (die kennt die App schon; abgelehnte sollen nie erscheinen)
   subs.push(onSnapshot(q, s => s.docChanges().forEach(ch => { if (!ch.doc.metadata.hasPendingWrites && ch.type !== 'removed') fn(ch.doc.id, ch.doc.data(), ch.type) }), e => H.onErr?.(errMsg(e))));
 }
+// Objekt aus der Datenbank prüfen: Art und Löschmarke müssen zum Inhalt passen (schützt vor untergeschobenen Inhalten)
+function objOk(o, x) { return o && (o.type || '') === (x.type || '') && !!o.deleted === !!x.del }
+const kSafe = k => String(k).replace(/[^a-z0-9äöüß]+/g, '_').slice(0, 40) + '_' + [...String(k)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
 function trailFn(id, x, type) {
   if (type === 'removed') return;
   const d = P(x.d); if (d) H.onTrail(x.uid, String(x.day), String(x.n), d);
@@ -86,13 +89,13 @@ window.FTFB = {
   setMember: (t, id, patch) => setDoc(doc(db, 'teams', t, 'members', id), { ...patch, t: Date.now() }, { merge: true }),
   removeMember: (t, id) => deleteDoc(doc(db, 'teams', t, 'members', id)),
   // Mitarbeiter fest anlegen: Konto über eine zweite App-Instanz (der Chef bleibt angemeldet), Mitglied mit Rolle eintragen, E-Mail zum Passwort-Setzen schicken
-  async createMember(t, { name, email, role }) {
+  async createMember(t, { name, email, role, ...extra }) {
     const aux = initializeApp(CFG, 'neu-' + Date.now()), a2 = getAuth(aux);
     if (CFG.emulator) connectAuthEmulator(a2, 'http://' + CFG.emulator.auth, { disableWarnings: true });
     let nu;
     try { nu = (await createUserWithEmailAndPassword(a2, email, crypto.randomUUID() + 'Aa1!')).user.uid }
     finally { await signOut(a2).catch(() => {}); await deleteApp(aux).catch(() => {}) }
-    await setDoc(doc(db, 'teams', t, 'members', nu), { name, email, role, t: Date.now() });
+    await setDoc(doc(db, 'teams', t, 'members', nu), { name, email, role, ...extra, t: Date.now() });
     await sendPasswordResetEmail(auth, email).catch(() => {});
     return nu;
   },
@@ -102,7 +105,13 @@ window.FTFB = {
   start(t, h, opt) {
     this.stop(); tid = t; H = h;
     const since = opt.since || 0;
-    listen(query(col('objs'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (o) H.onObj({ ...o, byId: x.byId }) });
+    if (opt.kunde) {   // Kundenzugang: nur die eigenen Daten (Flächen, Aufträge, Fuhren), Firmenlogo und die Spuren auf den eigenen Aufträgen
+      listen(query(col('objs'), where('kk', '==', opt.kunde)), (id, x) => { const o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) });
+      subs.push(onSnapshot(dref('objs', 'cfg'), s => { const x = s.data(); const o = x && P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) }, () => {}));
+      subs.push(onSnapshot(query(col('ktrail'), where('kk', '==', opt.kunde)), s => s.docChanges().forEach(ch => trailFn(ch.doc.id, ch.doc.data(), ch.type)), e => H.onErr?.(errMsg(e))));
+      return;
+    }
+    listen(query(col('objs'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) });
     listen(col('pos'), (id, x, type) => { if (type !== 'removed' && id !== uid) { const d = P(x.d); if (d) H.onPos(id, d) } });
     if (opt.leader) listen(query(col('tags'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (o) H.onObj({ ...o, byId: x.uid, id: 'tag_' + id }) });
     const kq = opt.leader ? query(col('korr'), where('t', '>', since)) : query(col('korr'), where('worker', '==', uid));
@@ -126,7 +135,7 @@ window.FTFB = {
   stop() { subs.forEach(u => u()); subs = []; if (trailSub) { trailSub(); trailSub = null } tid = null },
 
   // Schreiben (gleiche "Themen" wie beim MQTT-Team)
-  pub(sub, o) {
+  pub(sub, o, opt = {}) {
     if (!tid || !uid) return Promise.resolve();
     const [kind, , a, b] = sub.split('/'), now = Date.now();
     const fail = e => H?.onErr?.(errMsg(e));
@@ -134,6 +143,9 @@ window.FTFB = {
     if (kind === 'trail') {
       const id = `${uid}_${a}_${b}`;
       if (!o) return deleteDoc(dref('trail', id)).catch(() => {});
+      // Kopie nur mit den Punkten je Kunde (für den Kundenzugang – der Kunde sieht nie die ganze Tagesspur)
+      const byK = {}; for (const p of o.pts) { const k = p[4] && H?.kkJob?.(p[4]); if (k) (byK[k] ||= []).push(p) }
+      for (const [k, pts] of Object.entries(byK)) setDoc(dref('ktrail', `${id}_${kSafe(k)}`), { uid, day: +a, n: +b, kk: k, d: J({ name: o.name, pts }), t: now }).catch(() => {});
       return setDoc(dref('trail', id), { uid, day: +a, n: +b, jobs: [...new Set(o.pts.map(p => p[4]).filter(Boolean))], d: J(o), t: now }).catch(fail);
     }
     if (o.type === 'tag') {
@@ -148,6 +160,6 @@ window.FTFB = {
       if (o.worker === uid && o.ack > (k.ack?.n || 0)) { k.ack = { n: o.ack, t: now }; ps.push(setDoc(dref('acks', `${tagDoc}_${o.ack}`), { tag: tagDoc, worker: uid, n: o.ack, t: now }).catch(fail)) }
       return Promise.all(ps);
     }
-    return setDoc(dref('objs', o.id), { d: J(o), type: o.type || '', byId: uid, t: o.t || now, del: !!o.deleted }).catch(fail);
+    return setDoc(dref('objs', o.id), { d: J(o), type: o.type || '', kk: H?.kk?.(o) || '', byId: opt.byId || uid, t: o.t || now, del: !!o.deleted }).catch(fail);
   }
 };

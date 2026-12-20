@@ -1,6 +1,7 @@
 rules_version = '2';
 // Feld-Tracker: Sicherheitsregeln für Cloud Firestore
-// Rollen je Team: neu (wartet auf Freigabe), fahrer, dispo (Disponent), leiter (Chef/Admin)
+// Rollen je Team: neu (wartet auf Freigabe), fahrer, dispo (Disponent), leiter (Chef/Admin),
+// kunde (Kundenzugang: sieht nur eigene Flächen/Aufträge/Spuren, darf nur eigene Flächen anlegen und ändern)
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
@@ -9,6 +10,8 @@ service cloud.firestore {
     function isMember(t) { return signedIn() && exists(memPath(t)) && role(t) in ['fahrer', 'dispo', 'leiter']; }
     function isStaff(t) { return signedIn() && exists(memPath(t)) && role(t) in ['dispo', 'leiter']; }
     function isLeader(t) { return signedIn() && exists(memPath(t)) && role(t) == 'leiter'; }
+    function isKunde(t) { return signedIn() && exists(memPath(t)) && role(t) == 'kunde'; }
+    function myK(t) { return get(memPath(t)).data.kunde; }
     function own() { return request.resource.data.uid == request.auth.uid; }
 
     match /teams/{t} {
@@ -23,21 +26,35 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == uid && (
           request.resource.data.role == 'neu' ||
           (request.resource.data.role == 'leiter' && getAfter(/databases/$(db)/documents/teams/$(t)).data.owner == uid))
-          || (isLeader(t) && uid != request.auth.uid && request.resource.data.role in ['neu', 'fahrer', 'dispo', 'leiter']);
+          || (isLeader(t) && uid != request.auth.uid && request.resource.data.role in ['neu', 'fahrer', 'dispo', 'leiter', 'kunde']);
         // Leiter ändern Rollen anderer; jeder darf den eigenen Namen ändern, nicht die eigene Rolle
         allow update: if (isLeader(t) && uid != request.auth.uid)
-          || (signedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role);
+          || (signedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role
+              && request.resource.data.get('kunde', null) == resource.data.get('kunde', null));
         allow delete: if isLeader(t) && uid != request.auth.uid;
       }
 
       // Aufträge, Flächen, Punkte, Maschinen, Einsätze, Berichte (Inhalt als JSON in "d")
       match /objs/{id} {
-        allow read: if isMember(t);
-        allow create, update: if isMember(t) && request.resource.data.byId == request.auth.uid
+        allow read: if isMember(t) || (isKunde(t) && (id == 'cfg' || resource.data.kk == myK(t)));
+        // Kunde: nur Flächen des eigenen Betriebs anlegen/ändern (nicht löschen)
+        allow create, update: if isKunde(t) && request.resource.data.byId == request.auth.uid && request.resource.data.type == 'area'
+          && request.resource.data.kk == myK(t) && request.resource.data.del == false
+          && (resource == null || (resource.data.type == 'area' && resource.data.kk == myK(t)));
+        // Leiter dürfen fremde Einträge neu speichern, ohne den Urheber zu ändern (z.B. Kunden-Zuordnung nachtragen)
+        allow create, update: if isMember(t) && (request.resource.data.byId == request.auth.uid
+            || (isLeader(t) && resource != null && request.resource.data.byId == resource.data.byId))
           && !(request.resource.data.type in ['tag', 'korr'])
           && (request.resource.data.type != 'cfg' || isLeader(t))
           // Disponent: keine Kunden, Dienstleistungen und neuen Maschinen anlegen/ändern
           && !(role(t) == 'dispo' && (request.resource.data.type in ['kunde', 'dienst'] || (request.resource.data.type == 'machine' && resource == null)));
+        allow delete: if false;
+      }
+
+      // Spur-Ausschnitte je Kunde (nur Punkte seiner Aufträge)
+      match /ktrail/{id} {
+        allow read: if isStaff(t) || (isKunde(t) && resource.data.kk == myK(t));
+        allow create, update: if isMember(t) && own();
         allow delete: if false;
       }
 

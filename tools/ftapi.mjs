@@ -80,7 +80,7 @@ async function objs(type) {
 }
 async function putObj(o) {
   o = { ...o, by: me.name, byId: me.id, t: Date.now() };
-  await call(`${DB}/teams/${TEAM}/objs/${encodeURIComponent(o.id)}`, 'PATCH', fields({ d: JSON.stringify(o), type: o.type, byId: me.id, t: o.t, del: !!o.deleted }), token);
+  await call(`${DB}/teams/${TEAM}/objs/${encodeURIComponent(o.id)}`, 'PATCH', fields({ d: JSON.stringify(o), type: o.type, kk: ['job', 'area', 'point'].includes(o.type) && !o.deleted ? String(o.kunde || '').trim().toLowerCase() : '', byId: me.id, t: o.t, del: !!o.deleted }), token);
   return o;
 }
 const need = (o, k, what) => (o[k] && String(o[k]).trim()) || die(`--${k} fehlt (${what}).`);
