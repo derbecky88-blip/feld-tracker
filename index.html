@@ -203,7 +203,19 @@ form.db > button.pri:last-child{position:sticky;bottom:0;z-index:2;min-height:56
 .seg button{min-width:76px}
 .devc{border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}.devc .s{display:block}.devc button{margin-top:6px}
 .devwarn{border:2px solid #f0a400;background:light-dark(#fff6df,#2e2306);border-radius:10px;padding:10px;margin:6px 0}
-.fillr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fillr>b{min-width:64px}.fillr .seg{margin-bottom:4px}.fillr .seg button{min-width:56px}
+.shead{background:light-dark(#eef2ff,#141a30);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:2px}.shead b{font-size:18px}.shead span{font-size:14px;color:var(--muted)}.shead #sPlan:not(:empty){color:var(--ink);font-weight:600;margin-top:4px}
+.stp{--cc:light-dark(var(--c),color-mix(in srgb,var(--c) 45%,#fff));border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-left:6px solid var(--c);border-radius:12px;padding:10px 12px 4px;margin:0 0 12px;background:color-mix(in srgb,var(--c) 7%,transparent)}
+.stp>h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;color:var(--cc)}
+.stp>h3 .n{width:28px;height:28px;flex:none;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px}
+.stp.ok>h3 .n{background:#0d8a4f}.stp.bad{border-color:var(--red);border-left-color:var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 30%,transparent)}
+.stp select,.stp input:not([type=checkbox]):not([type=file]){margin-bottom:10px}
+#sFD button.on[data-v=voll],#sFA button.on[data-v=voll]{background:#0d8a4f;border-color:#0d8a4f}
+#sFD button.on[data-v="¾"],#sFA button.on[data-v="¾"]{background:#5a9e1a;border-color:#5a9e1a}
+#sFD button.on[data-v="½"],#sFA button.on[data-v="½"]{background:#d9a400;border-color:#d9a400;color:#111}
+#sFD button.on[data-v="¼"],#sFA button.on[data-v="¼"]{background:#e0262f;border-color:#e0262f}
+#sFA button.on[data-v=kein]{background:#4a5170;border-color:#4a5170}
+.go{width:100%;min-height:56px;font-size:18px;font-weight:700;background:#0d8a4f;border-color:#0d8a4f;color:#fff;border-radius:12px}
+.fillr{margin-bottom:6px}.fillr>b{display:block;margin-bottom:4px}.fillr .seg{margin-bottom:4px;flex-wrap:nowrap}.fillr .seg button{min-width:0;flex:1;padding-left:4px;padding-right:4px}#sFA [data-v=kein]{flex:2}
 form.db > .btns:last-child button{min-height:52px}
 #jNewBtn{width:100%;min-height:52px;margin:4px 0 12px}
 details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}details.dn summary{font:600 17px "Space Grotesk",sans-serif;padding:10px 0;cursor:pointer;min-height:44px}
@@ -407,28 +419,33 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <dialog id="dStart">
   <div class="dh"><h2>Einsatz starten</h2><button id="sClose">Abbrechen</button></div>
   <form class="db" id="sForm" novalidate>
-    <p class="info" id="sInfo"></p>
+    <div class="shead"><b id="sTitle"></b><span id="sInfo"></span><span id="sPlan"></span></div>
     <div id="sOther" class="devwarn" hidden></div>
-    <label for="sField">Auf welcher Fläche startest du?</label>
+    <section class="stp" id="stp1" style="--c:#1240e0"><h3><span class="n">1</span>Wo und was?</h3>
+    <label for="sField">Fläche</label>
     <select id="sField"></select>
-    <label>Tätigkeit</label>
+    <label for="sTaet">Tätigkeit</label>
     <select id="sTaet" class="taSel"></select>
     <input id="sTaetX" maxlength="60" placeholder="Was machst du? z.B. Salz nachfüllen" hidden autocomplete="off">
-    <label>Welche Maschinen? (Maschine 1 ist Pflicht)</label>
+    </section>
+    <section class="stp" id="stp2" style="--c:#0d8a4f"><h3><span class="n">2</span>Maschinen</h3>
     <div class="m3" id="sMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (Pflicht), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
-      <label class="ck"><input type="checkbox" id="sNoM"> Ohne Maschine tätig</label>
-    <label for="sBreite">Arbeitsbreite in Metern (kommt von der Maschine, wird dort gespeichert)</label>
-    <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off">
+    <label class="ck"><input type="checkbox" id="sNoM"> Ohne Maschine tätig</label>
+    <div id="sBreiteW"><label for="sBreite">Arbeitsbreite in m <small class="s">(wird bei der Maschine gespeichert)</small></label>
+    <input id="sBreite" inputmode="decimal" maxlength="5" placeholder="z.B. 3 oder 12" autocomplete="off"></div>
+    </section>
+    <section class="stp" id="stp3" style="--c:#d97706"><h3><span class="n">3</span>Zählerstand und Tank</h3>
     <div id="sBhW"></div>
     <div id="sFillW">
-      <label>Füllstand Tankanzeige bei Start (Pflicht)</label>
+      <label>Füllstand Tankanzeige (Pflicht)</label>
       <div class="fillr"><b>Diesel</b><div class="seg" id="sFD"><button type="button" data-v="voll">voll</button><button type="button" data-v="¾">¾</button><button type="button" data-v="½">½</button><button type="button" data-v="¼">¼</button></div></div>
-      <div class="fillr"><b>AdBlue</b><div class="seg" id="sFA"><button type="button" data-v="voll">voll</button><button type="button" data-v="¾">¾</button><button type="button" data-v="½">½</button><button type="button" data-v="¼">¼</button><button type="button" data-v="kein">hat kein AdBlue</button></div></div>
-      <label for="sFFile">Foto der Tankanzeige (optional – Kamera oder Galerie)</label><input type="file" id="sFFile" accept="image/*">
+      <div class="fillr"><b>AdBlue</b><div class="seg" id="sFA"><button type="button" data-v="voll">voll</button><button type="button" data-v="¾">¾</button><button type="button" data-v="½">½</button><button type="button" data-v="¼">¼</button><button type="button" data-v="kein">kein AdBlue</button></div></div>
+      <label for="sFFile">📷 Foto der Tankanzeige <small class="s">(optional – Kamera oder Galerie)</small></label><input type="file" id="sFFile" accept="image/*">
       <img id="sFPrev" alt="Foto der Tankanzeige" hidden style="max-width:100%;max-height:200px;margin-top:6px;border-radius:8px">
     </div>
+    </section>
     <p class="info err-t" id="sErr"></p>
-    <button type="submit" class="pri" style="width:100%">Einsatz starten</button>
+    <button type="submit" class="pri go" id="sGo">▶ Einsatz starten</button>
   </form>
 </dialog>
 
@@ -933,7 +950,7 @@ document.addEventListener('DOMContentLoaded', allAUi); setTimeout(allAUi, 0);
 $('allA').addEventListener('change', () => { allAreas = $('allA').checked; save('gpstrack.allareas', allAreas); allAUi(); renderObjs() });
 const pickK = () => $('jKunde').value.trim().toLowerCase();
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 34';
+const APP_VER = '20.12.2026 / 35';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1585,18 +1602,18 @@ function openStart(jobId, fieldId) {
   if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden.', true); return }
   const j = objs[jobId]; startJob = jobId;
   const as = jobAreas(j), def = fieldId || (as.length === 1 ? as[0].id : as.find(a => !j.fieldsDone?.[a.id])?.id) || '';
-  $('sInfo').textContent = [j.name, j.kunde, areaTxt(j)].filter(Boolean).join(' · ');
+  $('sTitle').textContent = j.name; $('sInfo').textContent = [j.kunde, areaTxt(j)].filter(Boolean).join(' · '); $('sPlan').textContent = '';
   $('sField').innerHTML = (as.length ? '' : '<option value="">Keine Fläche im Auftrag</option>') + as.map((a, i) => `<option value="${esc(a.id)}">${i + 1}. ${esc(a.name || 'Fläche')} (${esc(fmtArea(areaOf(a.c)))})${j.fieldsDone?.[a.id] ? ' – erledigt' : ''}</option>`).join('') + (as.length ? '<option value="">Noch keine Fläche (erst Anfahrt)</option>' : '');
   $('sField').value = def; $('sField').disabled = !as.length;
   const pl = j.plan?.[me.id];   // Einteilung aus dem Büro: Vorschlag, der Fahrer kann ändern
-  if (pl) $('sInfo').textContent += ` · Für dich eingeteilt: ${[...(pl.dienste || []), ...(pl.machines || []), pl.noMach ? 'ohne Maschine' : ''].filter(Boolean).join(', ')}`;
+  if (pl) $('sPlan').textContent = `Für dich eingeteilt: ${[...(pl.dienste || []), ...(pl.machines || []), pl.noMach ? 'ohne Maschine' : ''].filter(Boolean).join(', ')}`;
   taetSet('s', [...new Set([...(pl?.dienste || []), ...taetList(j)])], me.lastTaet?.[jobId] || pl?.dienste?.[0]);
   fillMachList();
   const jm = j.machines?.length || j.noMach ? j : null;
   if (pl?.machines?.length) machSet('s', pl.machines, false);
   else if (pl?.noMach) machSet('s', [], true);
   else machSet('s', jm ? j.machines : (me.lastMachs || []), jm ? j.noMach : me.lastNoM);
-  $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill(); fillReset(); renderDevs();
+  $('sBhW').innerHTML = ''; $('sErr').textContent = ''; sBreiteFill(); sBhFill(); fillReset(); renderDevs(); ['stp1', 'stp2', 'stp3'].forEach(x => $(x).classList.remove('bad')); stepUi();
   $('dStart').showModal();
 }
 $('sClose').addEventListener('click', () => $('dStart').close());
@@ -1617,7 +1634,15 @@ $('sMach').querySelectorAll('input').forEach(i => { i.addEventListener('change',
 // Füllstand Diesel / AdBlue bei Einsatz-Start (+ optionales Foto der Anzeige)
 let sFImg = null;
 const fillVal = id => $(id).querySelector('button.on')?.dataset.v || '';
-function fillUi() { $('sFillW').hidden = $('sNoM').checked }
+function fillUi() { $('sFillW').hidden = $('sNoM').checked; stepUi() }
+function stepUi() {   // Abschnitte im Start-Fenster: ✓ wenn ausgefüllt, Abschnitt 3 nur wenn nötig
+  const no = $('sNoM').checked, bhOk = [...$('sBhW').querySelectorAll('input[data-m]')].every(i => num(i.value) != null);
+  const ok = [!!($('sTaet').value && ($('sTaet').value !== '+' || $('sTaetX').value.trim())), no || !!$('sMach').querySelector('input').value.trim(), no ? bhOk : bhOk && fillVal('sFD') && fillVal('sFA')];
+  $('stp3').hidden = no && !$('sBhW').querySelector('input'); $('sBreiteW').hidden = no;
+  ['stp1', 'stp2', 'stp3'].forEach((id, i) => { const e = $(id); e.classList.toggle('ok', !!ok[i]); if (ok[i]) e.classList.remove('bad'); e.querySelector('.n').textContent = ok[i] ? '✓' : i + 1 });
+}
+$('sForm').addEventListener('input', stepUi); $('sForm').addEventListener('change', stepUi); $('sForm').addEventListener('click', () => setTimeout(stepUi, 0));
+function stepBad(id) { ['stp1', 'stp2', 'stp3'].forEach(x => $(x).classList.toggle('bad', x === id)); $(id).scrollIntoView({ block: 'center', behavior: 'smooth' }) }
 function fillReset() { for (const id of ['sFD', 'sFA']) $(id).querySelectorAll('button').forEach(b => b.classList.remove('on')); sFImg = null; $('sFFile').value = ''; $('sFPrev').hidden = true; fillUi() }
 for (const id of ['sFD', 'sFA']) $(id).addEventListener('click', ev => { const b = ev.target.closest('button[data-v]'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('sErr').textContent = '' });
 $('sFFile').addEventListener('change', async () => {
@@ -1652,17 +1677,17 @@ $('wForm').addEventListener('submit', ev => {
 $('sForm').addEventListener('submit', e => {
   e.preventDefault();
   const taet = taetRead('s');
-  if (!taet) { $('sErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
+  if (!taet) { stepBad('stp1'); $('sErr').textContent = 'Bitte die Tätigkeit wählen oder bei „Sonstige“ eintragen.'; return }
   const mm = machRead('s');
-  if (!mm) { $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
-  const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return }
-    const last = machByName(i.dataset.m)?.bhLast; if (last != null && v < last) { $('sErr').textContent = `Der Zählerstand von ${i.dataset.m} (${de(v, 1)}) ist kleiner als der zuletzt eingetragene (${de(last, 1)}). Bitte den Stand im Cockpit nochmal genau ablesen.`; i.focus(); return }
+  if (!mm) { stepBad('stp2'); $('sErr').textContent = 'Bitte Maschine 1 eintragen – oder „Ohne Maschine tätig“ ankreuzen.'; $('sMach').querySelector('input').focus(); return }
+  const bh = {}; for (const i of $('sBhW').querySelectorAll('input[data-m]')) { const v = num(i.value); if (v == null || v < 0) { stepBad('stp3'); $('sErr').textContent = `Bitte den Betriebsstunden-Zähler von ${i.dataset.m} eintragen (Stand im Cockpit). Hat die Maschine keinen Zähler, im Büro bei der Maschine den Haken entfernen.`; i.focus(); return }
+    const last = machByName(i.dataset.m)?.bhLast; if (last != null && v < last) { stepBad('stp3'); $('sErr').textContent = `Der Zählerstand von ${i.dataset.m} (${de(v, 1)}) ist kleiner als der zuletzt eingetragene (${de(last, 1)}). Bitte den Stand im Cockpit nochmal genau ablesen.`; i.focus(); return }
     bh[i.dataset.m] = v }
   const fD = fillVal('sFD'), fA = fillVal('sFA');
-  if (!mm.no && (!fD || !fA)) { $('sErr').textContent = `Bitte den Füllstand bei Start antippen: ${[!fD && 'Diesel', !fA && 'AdBlue'].filter(Boolean).join(' und ')} (voll, ¾, ½ oder ¼).`; $('sFillW').scrollIntoView({ block: 'center' }); return }
+  if (!mm.no && (!fD || !fA)) { stepBad('stp3'); $('sErr').textContent = `Bitte den Füllstand bei Start antippen: ${[!fD && 'Diesel', !fA && 'AdBlue'].filter(Boolean).join(' und ')} (voll, ¾, ½ oder ¼).`;  return }
   machEnsure(mm.list);
   const br = num($('sBreite').value);
-  if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
+  if ($('sBreite').value.trim() && !(br > 0 && br <= 60)) { stepBad('stp2'); $('sErr').textContent = 'Bitte eine gültige Arbeitsbreite in Metern eintragen (z.B. 3) – oder das Feld leer lassen.'; return }
   const j = objs[startJob], mName = mm.list.join(' + '), fld = $('sField').value || null;
   let anfSt = null; if (live?.abf) { const k = live.abf.kind, jb = live.abf.job, r = endAbf(); if (k === 'anf' && jb === j.id) anfSt = r }
   ensureDay();
