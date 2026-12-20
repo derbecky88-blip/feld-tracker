@@ -22,6 +22,7 @@ header .sp{flex:1}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
 .kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
+body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW){display:none!important}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .kpis div{padding:10px 16px;border-right:1px solid var(--line)}
@@ -477,7 +478,7 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label>Name<input id="nmName" maxlength="30" autocomplete="off"></label>
         <label>E-Mail<input id="nmMail" type="email" autocomplete="off"></label>
-        <label>Rolle<select id="nmRole"><option value="fahrer">Fahrer / Mitarbeiter</option><option value="leiter">Kolonnenführer / Admin</option></select></label>
+        <label>Rolle<select id="nmRole"><option value="fahrer">Fahrer / Mitarbeiter</option><option value="dispo">Disponent (Aufträge)</option><option value="leiter">Chef / Admin</option></select></label>
         <div style="display:flex;align-items:flex-end"><button class="pri" id="nmGo" type="button">Mitarbeiter anlegen</button></div>
       </div>
       <p class="muted" id="nmMsg"></p>
@@ -552,6 +553,16 @@ function dayOpts(jobId, sel) {
 }
 const firma = () => objs.cfg?.firma || '';
 const logo = () => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(objs.cfg?.logo || '') ? objs.cfg.logo : '';
+// Disponent: legt Aufträge an und verwaltet sie, aber keine Kunden, Dienstleistungen, Maschinen oder Firmendaten
+const DISPO_NO = o => me.role === 'dispo' && !o.deleted ? ['kunde', 'dienst', 'cfg'].includes(o.type) || (o.type === 'machine' && !objs[o.id]) : me.role === 'dispo' && ['kunde', 'dienst', 'machine', 'cfg'].includes(o.type);
+function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent etwas Neues anlegen würde
+  if (me.role !== 'dispo') return '';
+  const ks = new Set(kunden().map(k => k.toLowerCase())), ms = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase()));
+  if (kunde && !ks.has(kunde.trim().toLowerCase())) return `Den Kunden „${kunde}“ gibt es noch nicht. Neue Kunden legt der Chef/Admin an – bitte einen vorhandenen Kunden wählen.`;
+  const m = (machs || []).find(n => n && !ms.has(n.trim().toLowerCase())); if (m) return `Die Maschine „${m}“ gibt es noch nicht. Neue Maschinen legt der Chef/Admin an.`;
+  const d = (dienste || []).find(n => n && !dienstByName(n)); if (d) return `Die Dienstleistung „${d}“ gibt es noch nicht. Neue Dienstleistungen legt der Chef/Admin an.`;
+  return '';
+}
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
 function fillKunden() { $('kundenList').innerHTML = kunden().map(k => `<option value="${esc(k)}">`).join('') }
 const allEins = () => alive().filter(o => o.type === 'eins');
@@ -565,6 +576,7 @@ function workers() {   // id -> Name
   return w;
 }
 function putObj(o, fromNet) {
+  if (!fromNet && DISPO_NO(o)) { note('Das darf nur der Chef/Admin (Kunden, Maschinen, Dienstleistungen, Firmendaten).', true); return false }
   const old = objs[o.id];
   if (old && (old.t || 0) >= (o.t || 0)) return false;
   objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img); save(K.objs, objs);
@@ -935,7 +947,7 @@ $('joinBtn').addEventListener('click', () => { const t = parseLink($('joinLink')
 
 // ---------- Firebase (Anmeldung als Kolonnenführer/Admin) ----------
 var FB = window.FT_FIREBASE || null, fbTid = null, fbOn = false, fbMembers = {}, fbSinceT = null, fbFlushT = null, fbMeUnsub = null;
-const ROLES = { neu: 'neu – wartet auf Freigabe', fahrer: 'Fahrer / Mitarbeiter', leiter: 'Kolonnenführer / Admin' };
+const ROLES = { neu: 'neu – wartet auf Freigabe', fahrer: 'Fahrer / Mitarbeiter', dispo: 'Disponent (Aufträge)', leiter: 'Chef / Admin' };
 function hideApp() { $('app').hidden = true; $('app').style.display = 'none' }
 function showLogin(txt, err) {
   const u = window.FTFB?.user(); hideApp(); $('join').hidden = true; $('login').hidden = false;
@@ -954,8 +966,8 @@ async function fbBoot() {
     if (!fbTid) { showLogin('Bitte den Büro-Link aus der App öffnen (Team → Büro-Dashboard).'); return }
     save('buero.fbteam', fbTid);
     fbMeUnsub?.(); fbMeUnsub = FTFB.watchMe(fbTid, m => {
-      if (!m || m.role !== 'leiter') { if (fbOn) FTFB.stop(); fbOn = false; showLogin(`Angemeldet als ${u.email}. Das Büro-Dashboard ist nur für Kolonnenführer/Admins dieses Teams.`); return }
-      me.id = u.uid; me.name = m.name || me.name; save(K.me, me);
+      if (!m || !['leiter', 'dispo'].includes(m.role)) { if (fbOn) FTFB.stop(); fbOn = false; showLogin(`Angemeldet als ${u.email}. Das Büro-Dashboard ist nur für Chef/Admin und Disponenten dieses Teams.`); return }
+      me.id = u.uid; me.name = m.name || me.name; me.role = m.role; save(K.me, me); document.body.classList.toggle('dispo', m.role === 'dispo'); schedule();
       if (!fbOn) fbGo();
     });
   });
@@ -1291,6 +1303,7 @@ $('djForm').addEventListener('submit', e => {
   { const have = new Set(alive().filter(o => o.type === 'machine').map(m => m.name.toLowerCase())); machinesL.forEach((n, i) => { if (!have.has(n.toLowerCase())) putObj({ id: rid(12), type: 'machine', name: n, by: me.name, byId: me.id, t: Date.now() - 10 + i }) }) }
   const w = workers(), assigned = [...$('fjWorkers').querySelectorAll('input:checked')].map(c => c.value);
   // Einteilung nur für zugewiesene Mitarbeiter; deren Dienstleistungen/Maschinen gehören auch zum Auftrag
+  { const ms = [...machinesL, ...as0.flatMap(id => fjPlan[id]?.noMach ? [] : fjPlan[id]?.machines || [])], ds = [...(as0.length ? [] : fjTp.get()), ...as0.flatMap(id => fjPlan[id]?.dienste || [])], er = dispoCheck(kunde, ms, ds); if (er) { $('fjErr').textContent = er; return } }
   const plan = {}; for (const id of assigned) { const pl = fjPlan[id] || {}, d = (pl.dienste || []).filter(Boolean), m = pl.noMach ? [] : (pl.machines || []).filter(Boolean); plan[id] = { dienste: d, machines: m, noMach: !!pl.noMach } }
   const taetL = as0.length ? [] : fjTp.get(); for (const p of Object.values(plan)) for (const d of p.dienste) if (!taetL.includes(d)) taetL.push(d);
   for (const p of Object.values(plan)) for (const m of p.machines) if (!machinesL.includes(m)) machinesL.push(m);

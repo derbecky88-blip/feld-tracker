@@ -15,9 +15,9 @@ const HELP = `Befehle:
   kunde       --name "Hof Meyer" [--ansprechpartner ".."] [--adresse ".."] [--tel ".."] [--tel2 ".."] [--email ".."] [--notiz ".."]
               (gibt es den Kunden schon, werden nur die genannten Angaben ergänzt/geändert)
   maschine    --name "Fendt 724" [--kategorie Traktor|LKW|Anbaugerät|Anhänger|..] [--vermieter ".."] (mit Vermieter = Mietmaschine)
-  mitarbeiter --name "Ben" --email ben@firma.de [--rolle fahrer|leiter]
+  mitarbeiter --name "Ben" --email ben@firma.de [--rolle fahrer|dispo|leiter]
               (legt das Konto an und schickt eine E-Mail, mit der er sein Passwort selbst setzt)
-  rolle       --email ben@firma.de --rolle fahrer|leiter|neu
+  rolle       --email ben@firma.de --rolle fahrer|dispo|leiter|neu
   auftrag     --name "Mähen" --kunde "Hof Meyer" [--datum 2026-12-20] [--team "Ben,Carl"]
               --maschinen "Fendt 724,Streuer" (bis zu 3) oder --ohne-maschine ja
               [--taetigkeit "Räumen,Streuen"] [--flaechen "Am Bach,Dreieck"] [--verantwortlich "Anna"] [--notiz ".."]
@@ -102,7 +102,7 @@ async function maschine(o) {
 }
 async function mitarbeiter(o) {
   const name = need(o, 'name', 'Name'), email = need(o, 'email', 'E-Mail'), role = o.rolle || 'fahrer';
-  if (!['fahrer', 'leiter'].includes(role)) die('--rolle muss fahrer oder leiter sein.');
+  if (!['fahrer', 'dispo', 'leiter'].includes(role)) die('--rolle muss fahrer, dispo oder leiter sein.');
   let uid;
   try { uid = (await authCall('accounts:signUp', { email, password: rid(16) + 'A1!', returnSecureToken: true })).localId }
   catch (e) {
