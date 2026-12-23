@@ -33,6 +33,18 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 - Versandprotokoll: wann was an wen ging
 - **Technik:** Für echten Mailversand braucht es einen kleinen Server-Teil, z. B. die Firebase-Erweiterung „Trigger Email“ mit dem Blaze-Tarif (Abrechnung nach Verbrauch, bei kleinen Mengen meist wenige Cent bis Euro). Dazu die SMTP-Zugangsdaten des eigenen Postfachs, damit die Mails vom eigenen Absender kommen. Die Zugangsdaten trägt der Chef selbst ein, nie im Chat.
 
+## Bankkonto, Zahlungsabgleich und Mahnungen
+- **Kontoverknüpfung** mit dem Geschäftskonto, täglicher automatischer Abruf der Umsätze
+- **Zahlungsabgleich:** Zahlungseingänge automatisch den offenen Rechnungen zuordnen, über Rechnungsnummer im Verwendungszweck, Betrag und Kunde. Unklare Fälle kommen in eine Liste zum Zuordnen per Hand. Teilzahlungen werden berücksichtigt.
+- **Mahnungen:** Bei überfälligen Rechnungen erzeugt die App automatisch Mahnungs-Entwürfe (Stufen einstellbar, z. B. Zahlungserinnerung, 1. Mahnung, 2. Mahnung, mit Tagen nach Fälligkeit). Sie werden **nur freigegeben** und dann per E-Mail an den Kunden geschickt. Push an die eingestellten Empfänger, wenn Mahnungen zur Freigabe bereitliegen.
+- Mahngebühren bzw. Verzugszinsen einstellbar. Bei Firmenkunden erlaubt § 288 BGB Verzugszinsen von 9 Prozentpunkten über dem Basiszins und 40 € Pauschale; Höhe und Einsatz mit dem Steuerberater oder Anwalt abstimmen.
+- **Anbindung (Stand Websuche, ungeprüft):**
+  - GoCardless Bank Account Data nimmt keine neuen Kunden mehr an.
+  - **Enable Banking:** „Restricted Production“ ist kostenlos, aber nur für selbst verknüpfte eigene Konten. Das passt für das eigene Geschäftskonto. Erster Kandidat.
+  - **finAPI:** etablierter deutscher Anbieter, aber mit monatlicher Lizenz (Angaben zwischen ca. 60 € und 200 €/Monat).
+  - Ausweichlösung ohne Anbieter: Kontoauszug als CAMT.053 bzw. CSV aus dem Online-Banking hochladen; die App gleicht dann ab.
+  - Braucht ebenfalls den Server-Teil (Firebase Blaze), weil die Bank-Schlüssel nicht in die App gehören. Die Bankfreigabe muss je nach Bank regelmäßig erneuert werden (PSD2, meist alle 90 bis 180 Tage).
+
 ## Rechnungsformat
 - Auswahl **pro Auftrag bzw. Rechnung: ZUGFeRD, XRechnung oder beides**
 - Standard-Format in den Einstellungen, zusätzlich ein Standard pro Kunde (z. B. Behörden → XRechnung)
@@ -74,7 +86,8 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 3. ZUGFeRD und XRechnung mit Auswahl pro Auftrag, Prüfung mit dem Validator
 4. E-Mail-Versand (per Klick und automatisch nach der Freigabe)
 5. Angebotstool
-6. Zahlungsstatus, Mahnungen, Export
+6. Bankverknüpfung, täglicher Zahlungsabgleich, automatische Mahnungs-Entwürfe mit Freigabe
+7. Export für den Steuerberater (DATEV)
 
 ## Offen
 - [ ] Firebase auf den Blaze-Tarif umstellen und SMTP-Daten des Absender-Postfachs bereithalten (für den E-Mail-Versand)
