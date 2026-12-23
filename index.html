@@ -314,6 +314,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div class="pgrid">
         <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
         <button id="prBtn" hidden style="border-left-color:#c22">💶 Fehlende Preise</button>
+        <button id="reBtn" hidden style="border-left-color:#1240e0">🧾 Rechnungen (Büro)</button>
         <button id="listBtn">🕒 Liste &amp; Stunden</button>
         <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
       </div>
@@ -327,7 +328,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 <dialog id="dPr">
   <div class="dh"><h2>Fehlende Preise</h2><button id="prClose">Schließen</button></div>
   <div class="db"><p class="info" style="margin-top:0">Preise netto in €. Die Rechnung selbst erstellt der Chef im Büro.</p><div id="prList"></div><p class="err" id="prErr"></p>
-    <button type="button" class="pri" id="prSave" style="width:100%">Preise speichern</button></div>
+    <button type="button" class="pri" id="prSave" style="width:100%">Preise speichern</button>
+    <button type="button" id="prOpen" style="width:100%;margin-top:8px">Entwürfe ansehen und Rechnung erstellen</button></div>
 </dialog>
 <dialog id="dKu">
   <div class="dh"><h2>Kunden &amp; Flächen</h2><button id="kuClose">Schließen</button></div>
@@ -992,7 +994,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '23.12.2026 / 41';
+const APP_VER = '23.12.2026 / 42';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -3341,7 +3343,7 @@ function fbMe(u, m) {
   if (restart) fbGo(); else renderTeam();
 }
 let needKK = {};
-function fbFlush() { fbFlushT = null; save(K.objs, objs); renderObjs(); renderJob(true); kuView(); kkFix(); if (fbSinceT) save('gpstrack.fbsince.' + fbTid, fbSinceT) }
+function fbFlush() { fbFlushT = null; save(K.objs, objs); renderObjs(); renderJob(true); kuView(); kkFix(); try { prUi() } catch {} if (fbSinceT) save('gpstrack.fbsince.' + fbTid, fbSinceT) }
 function fbGo() {
   fbStop(); team = { fb: fbTid }; fbOn = true;
   const since = load('gpstrack.fbsince.' + fbTid, 0), kkAll = me.role === 'leiter' && !load('gpstrack.kkfix.' + fbTid, false);   // Chef: einmal alles laden, um die Kundenzuordnung nachzutragen
@@ -3387,12 +3389,16 @@ $('kvOut').addEventListener('click', () => FTFB.logout().then(() => location.rel
 // ---------- Fehlende Preise in Rechnungsentwürfen ----------
 const PR_U = { h: 'Std.', ha: 'ha', t: 't', pausch: 'pauschal', stk: 'Stk.' };
 const prDrafts = () => alive().filter(o => o.type === 'rent' && o.missing && canAll());
-function prUi() { const n = prDrafts().reduce((s, o) => s + o.missing, 0); $('prBtn').hidden = !n; $('prBtn').textContent = `💶 Fehlende Preise (${n})` }
+function prUi() { const n = prDrafts().reduce((s, o) => s + o.missing, 0); $('prBtn').hidden = !n; $('prBtn').textContent = `💶 Fehlende Preise (${n})`;
+  const dr = alive().filter(o => o.type === 'rent').length; $('reBtn').hidden = !(FB && me.role === 'leiter'); $('reBtn').textContent = '🧾 Rechnungen (Büro)' + (dr ? ` · ${dr} Entw${dr > 1 ? 'ürfe' : 'urf'}` : '') }
+const goRe = () => { location.href = `buero.html#fb=${fbTid}&tab=bill` };
+$('reBtn').addEventListener('click', goRe);
 function prRender() {
   $('prList').innerHTML = prDrafts().map(d => `<h3 style="margin:10px 0 4px">${esc(d.kunde || '')} · ${esc(d.jobName)}</h3>` + d.pos.filter(x => x.p == null || x.p === '').map(x => `<div class="two" data-d="${esc(d.id)}" data-p="${esc(x.id)}" style="align-items:end"><div><label>${esc(x.text)} · ${esc(de(x.menge, 2))} ${esc(PR_U[x.u] || x.u)}</label><input class="prP" inputmode="decimal" placeholder="€ je ${esc(PR_U[x.u] || x.u)}"></div>${me.role === 'leiter' && x.key ? `<div><select class="prK"><option value="">nur diese Rechnung</option><option value="k">für ${esc(d.kunde || 'Kunden')} merken</option><option value="a">für alle merken</option></select></div>` : ''}</div>`).join('')).join('') || '<p class="info">Keine fehlenden Preise.</p>';
 }
 $('prBtn').addEventListener('click', () => { prRender(); $('prErr').textContent = ''; $('dPr').showModal() });
 $('prClose').addEventListener('click', () => $('dPr').close());
+$('prOpen').addEventListener('click', goRe);
 $('prSave').addEventListener('click', () => {
   const by = {}; let bad = 0, n = 0;
   $('prList').querySelectorAll('div[data-p]').forEach(r => { const v = r.querySelector('.prP').value.trim(); if (!v) return; const p = +v.replace(/\./g, '').replace(',', '.'); if (isNaN(p) || p < 0) { bad++; return } (by[r.dataset.d] ||= []).push([r.dataset.p, p, r.querySelector('.prK')?.value || '']) });

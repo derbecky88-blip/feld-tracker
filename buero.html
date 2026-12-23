@@ -22,7 +22,7 @@ header .sp{flex:1}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
 .kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
-body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW,#sReW,#kuPreisW,button[data-b=frei],#reMake,#rvStorno){display:none!important}
+body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW,#sReW,#kuPreisW,button[data-b=frei],#reDays,#reMake,#rvStorno){display:none!important}
 #kuAccW{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 12px;margin:10px 0}#kuAccW h3{margin:0 0 4px}#kuAccList div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line,#eee)}#kuAccW .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#kuAccW .row input{flex:1 1 220px}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
@@ -148,7 +148,7 @@ body.noNames .leaflet-tooltip.fl{display:none}
 .doc small{color:#555}
 .doc .kpi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.doc .kpi div{flex:1 1 130px;border:1px solid #c9cfe0;border-left:4px solid #1240e0;border-radius:6px;padding:6px 8px;background:#f6f8ff}.doc .kpi b{display:block;font-size:18px;line-height:1.2}.doc .kpi span{font-size:12px;color:#444}.doc .intern{margin-top:22px;padding-top:8px;border-top:2px dashed #c2410c}.doc .intern h3{margin:0 0 4px;color:#c2410c;font-size:15px}
 #printDoc{display:none}
-#p-bill h3{margin:14px 0 6px}#reRows input,#reRows select{padding:4px 6px;font-size:13px}#reRows tr.miss td{background:#fff3f3}#reRows input[data-f=text]{width:100%;min-width:200px}
+#p-bill h3{margin:14px 0 6px}.rdrow{display:flex;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid #e3e6ee;font-weight:500}.rdrow input{width:auto}.rdrow.off{opacity:.55}.tagx{font-size:12px;padding:1px 8px;border-radius:10px;background:#e8eaf0}.tagx.ok{background:#dcf3e6;color:#0b6e40}.tagx.warn{background:#fde8e8;color:#b00}#reRows input,#reRows select{padding:4px 6px;font-size:13px}#reRows tr.miss td{background:#fff3f3}#reRows input[data-f=text]{width:100%;min-width:200px}
 .strow{display:flex;gap:4px;align-items:center;margin:2px 0;font-size:13px}.strow input{width:70px;padding:3px 5px}.kpS button{font-size:12px;padding:2px 6px}
 #rs_push label{display:inline-flex;gap:6px;margin-right:14px;font-weight:500}
 .doc.re{position:relative;font-size:12.5px}.doc.re .rh{display:flex;justify-content:space-between;gap:12px;border-bottom:3px solid var(--rc);padding-bottom:8px;margin-bottom:14px}.doc.re .rs{text-align:right;font-size:12px}
@@ -159,6 +159,20 @@ body.noNames .leaflet-tooltip.fl{display:none}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt;min-width:0}@page{margin:14mm}}
 header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
 @media(max-width:700px){header{padding:8px 12px;gap:8px}h1{font-size:20px}main{grid-template-rows:34vh auto!important}.kpis div{padding:6px 10px}.kpis b{font-size:19px}.kpis span{font-size:12px}#mapW{min-height:220px}.pane table{display:block;overflow-x:auto;white-space:nowrap}.pane .bar{flex-wrap:wrap}}
+#hApp{display:none}
+@media(max-width:700px){#hApp{display:inline-block;padding:6px 10px}
+  #p-bill thead,#dRe thead{display:none}
+  #p-bill table,#dRe table{display:block!important;white-space:normal!important}
+  #p-bill tbody,#dRe tbody{display:block}
+  #p-bill tbody tr,#dRe tbody tr{display:flex;flex-wrap:wrap;gap:4px 10px;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#fff}
+  #p-bill tbody td,#dRe tbody td{border:0!important;padding:2px 0!important}
+  #p-bill tbody td:last-child,#dRe tbody td:last-child{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+  #p-bill tbody td.empty{flex-basis:100%}
+  #dRe tbody td:first-child{flex-basis:100%}#reRows input[data-f=text]{min-width:0}
+  #dRe .n input{width:90px!important}
+  #reRows td:nth-child(2)::before{content:'Menge ';font-size:12px;color:#555}#reRows td:nth-child(4)::before{content:'Preis € ';font-size:12px;color:#555}#reRows td:nth-child(5)::before{content:'USt ';font-size:12px;color:#555}#reRows td:nth-child(6)::before{content:'= ';font-size:12px;color:#555}#reRows td:nth-child(6){font-weight:700;align-self:center}
+  dialog{max-width:100vw}.doc.re{min-width:0!important}.doc.re .ra,.doc.re .rf{flex-direction:column}
+}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:50vh auto}#mapW{border-right:0;border-bottom:1px solid var(--line)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.form{grid-template-columns:1fr}}
 /* Beim Zeichnen nimmt die Karte den ganzen Bildschirm ein (PC und Handy) */
 body.mapBig{overflow:hidden}
@@ -186,7 +200,7 @@ body.mapBig #drawBtns button{min-height:44px}
 <body>
 <header>
   <img id="logoH" class="hlogo" alt="Logo" hidden><h1>Feld-Tracker <small id="firmaT">Büro</small></h1>
-  <button id="hMenu" type="button" aria-expanded="false">☰ Menü</button>
+  <button id="hMenu" type="button" aria-expanded="false">☰ Menü</button><a id="hApp" href="./" class="hb" style="text-decoration:none">📱 App</a>
   <span class="sp"></span>
   <button class="hb" id="hNewJob">+ Auftrag</button><button class="hb" id="hNewKunde">+ Kunde</button><button class="hb" id="hNewMach">+ Maschine</button><button class="hb" id="hNewDienst">+ Dienstleistung</button><button class="hb" id="hInvite" style="background:#ffd34d;color:#3a2a00">Fahrer einladen</button>
   <span class="chip" id="conn">nicht verbunden</span>
@@ -481,12 +495,20 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="db">
     <p class="muted" id="reInfo"></p>
     <div class="scroll"><table><thead><tr><th>Leistung</th><th class="n">Menge</th><th>Einheit</th><th class="n">Einzelpreis € netto</th><th>USt %</th><th class="n">Betrag</th><th></th></tr></thead><tbody id="reRows"></tbody></table></div>
-    <div class="bar" style="margin:6px 0"><button type="button" id="reAdd">+ Position</button><button type="button" id="reRedo">Neu aus dem Bericht berechnen</button></div>
+    <div class="bar" style="margin:6px 0"><button type="button" id="reAdd">+ Position</button><button type="button" id="reRedo">Neu aus dem Bericht berechnen</button><button type="button" id="reDays">Lieferscheine / Tage ändern</button></div>
     <p id="reSum" style="font-size:15px"></p>
     <label style="display:block;max-width:320px">Rechnung als<select id="reFmt"><option value="zugferd">ZUGFeRD-PDF</option><option value="xr">XRechnung</option><option value="both">ZUGFeRD + XRechnung</option></select></label>
     <p class="err" id="reErr" style="color:var(--red);font-weight:600"></p>
     <div class="bar" style="margin-top:12px"><button class="pri" id="reMake">Rechnung erstellen (festschreiben)</button><button id="rePrev">Vorschau / Drucken</button><button id="reDrop" class="danger">Entwurf verwerfen</button></div>
   </div>
+</dialog>
+<dialog id="dReDays">
+  <div class="dh"><h2 id="rdTitle">Lieferscheine abrechnen</h2><button id="rdClose">Schließen</button></div>
+  <div class="db"><p class="muted" style="margin-top:0">Welche Tage (Tages-Lieferscheine) sollen in diese Rechnung? Die übrigen bleiben offen – so geht eine Zwischenabrechnung.</p>
+    <div id="rdList"></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin-top:10px"><label>Art<select id="rdArt"><option value="re">Rechnung</option><option value="teil">Teilrechnung (Zwischenabrechnung)</option><option value="schluss">Schlussrechnung</option></select></label>
+    <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="rdSplit" style="width:auto"> Positionen je Tag einzeln aufführen</label></div>
+    <p id="rdMsg"></p><div class="bar"><button class="pri" id="rdGo">Entwurf anlegen</button></div></div>
 </dialog>
 <dialog id="dRech">
   <div class="dh"><h2 id="rvTitle">Rechnung</h2><button id="rvClose">Schließen</button></div>
@@ -1049,6 +1071,7 @@ async function fbBoot() {
 }
 function fbFlush() { fbFlushT = null; save(K.objs, objs); kkFix(); if (fbSinceT) save('buero.fbsince.' + fbTid, fbSinceT); schedule() }
 function fbGo() {
+  if (/[#&]tab=bill/.test(location.hash)) setTimeout(() => document.querySelector('#tabs button[data-t=bill]')?.click(), 300);
   fbOn = true; team = { fb: fbTid }; $('login').hidden = true;
   const since = load('buero.fbsince.' + fbTid, 0), kkAll = me.role === 'leiter' && !load('buero.kkfix.' + fbTid, false);
   FTFB.start(fbTid, {
@@ -2112,26 +2135,47 @@ function preisFor(kunde, key, menge) {
   return { p: null, src: '', ust: sp?.ust ?? reCfg().ust ?? 19 };
 }
 const tierTxt = (t, u) => t ? `Staffel ab ${de(t.ab, 2).replace(/,00$/, '')} ${UNIT[u] || u}` : '';
-// Positionen aus dem Auftragsbericht
-function rePositions(j) {
-  const pos = [], { tot } = leistOf(j), fu = fuhrenSum(fuhrenOf(j.id)); let tUsed = false;
-  const add = (key, text, menge, u) => { const m = r2(menge); const pr = preisFor(j.kunde, key, m); pos.push({ id: rid(6), key, text, menge: m, u, p: pr.p, ust: pr.ust, src: pr.src, info: tierTxt(pr.tier, u) }) };
-  for (const [k, x] of Object.entries(tot)) {
-    const u = dienstByName(k)?.abr || 'h';
-    if (u === 'ha') add('d:' + kKey(k), k, x.ha, 'ha');
-    else if (u === 't') { if (!tUsed) { tUsed = true; add('d:' + kKey(k), k, fu.by.t?.m || 0, 't') } }
-    else if (u === 'pausch') add('d:' + kKey(k), k, 1, 'pausch');
-    else add('d:' + kKey(k), k, x.h, 'h');
+// Positionen aus den Tages-Lieferscheinen (days = ['JJJJ-MM-TT', …]); split = je Tag eine Zeile
+const lsNr = (j, d) => trepOf(j.id, d)?.nr || (repOf(j.id)?.nr ? repOf(j.id).nr + '-' + d.slice(5).replace('-', '') : '');
+const dTxt = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+function rePositions(j, days, split) {
+  const raw = [];
+  for (const day of days) withDay(day, () => {
+    const { tot } = leistOf(j), fu = fuhrenSum(fuhrenOf(j.id)); let tUsed = false;
+    const add = (key, text, menge, u, once) => raw.push({ key, text, menge: +menge || 0, u, d: day, once });
+    for (const [k, x] of Object.entries(tot)) {
+      const u = dienstByName(k)?.abr || 'h';
+      if (u === 'ha') add('d:' + kKey(k), k, x.ha, 'ha');
+      else if (u === 't') { if (!tUsed) { tUsed = true; add('d:' + kKey(k), k, fu.by.t?.m || 0, 't') } }
+      else if (u === 'pausch') add('d:' + kKey(k), k, 1, 'pausch', true);
+      else add('d:' + kKey(k), k, x.h, 'h');
+    }
+    if (j.anfahrt) {
+      let n = 0, min = 0; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.id === 'anfahrt') { n++; min += +a.wert || 0 }
+      if (!n) { const xs = abfOf(j.id).filter(x => x.kind === 'anf'); n = xs.length; min = xs.reduce((s, x) => s + (+x.h || 0) * 60, 0) }
+      if (n) { if (objs.cfg?.pAnf?.e === 'pausch') add('anf', 'Anfahrt', n, 'pausch'); else add('anf', 'Anfahrt', min / 60, 'h') }
+    }
+    const mat = {}; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.typ === 'material' && a.herkunft === 'uns') { const k = (a.material || a.text) + '|' + (a.einheit || ''); mat[k] = (mat[k] || 0) + (+a.menge || 0) }
+    for (const [k, m] of Object.entries(mat)) { const [n, u] = k.split('|'); add('m:' + kKey(k), 'Material: ' + n, m, u || 'stk') }
+  });
+  const grp = {}; for (const x of raw) (grp[x.key + '|' + x.u] ||= []).push(x);
+  const pos = [];
+  for (const xs of Object.values(grp)) {
+    const f = xs[0], once = xs.some(x => x.once), total = r2(once ? 1 : xs.reduce((s, x) => s + x.menge, 0)), pr = preisFor(j.kunde, f.key, total);
+    const mk = (text, menge) => ({ id: rid(6), key: f.key, text, menge: r2(menge), u: f.u, p: pr.p, ust: pr.ust, src: pr.src, info: tierTxt(pr.tier, f.u) });
+    if (split && !once && xs.length > 1) { const per = {}; for (const x of xs) per[x.d] = (per[x.d] || 0) + x.menge; const ds = Object.keys(per).sort().filter(d => per[d]); for (const d of (ds.length ? ds : [xs[0].d])) pos.push({ ...mk(`${dTxt(d)}: ${f.text}`, per[d] || 0), info: '' }); if (pos.length && pr.tier) pos[pos.length - 1].info = tierTxt(pr.tier, f.u) + ' (Gesamtmenge)' }
+    else pos.push(mk(split && xs.length === 1 && !once ? `${dTxt(f.d)}: ${f.text}` : f.text, total));
   }
-  if (j.anfahrt) {
-    let n = 0, min = 0; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.id === 'anfahrt') { n++; min += +a.wert || 0 }
-    if (!n) { const xs = abfOf(j.id).filter(x => x.kind === 'anf'); n = xs.length; min = xs.reduce((s, x) => s + (+x.h || 0) * 60, 0) }
-    const a = objs.cfg?.pAnf; if (a?.e === 'pausch') add('anf', 'Anfahrt', n || 1, 'pausch'); else add('anf', 'Anfahrt', min / 60, 'h');
-  }
-  const mat = {}; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.typ === 'material' && a.herkunft === 'uns') { const k = (a.material || a.text) + '|' + (a.einheit || ''); mat[k] = (mat[k] || 0) + (+a.menge || 0) }
-  for (const [k, m] of Object.entries(mat)) { const [n, u] = k.split('|'); add('m:' + kKey(k), 'Material: ' + n, m, u || 'stk') }
   return pos;
 }
+// Tage eines Auftrags für die Abrechnung: unterschrieben? schon in einer Rechnung oder im Entwurf?
+function rechDaysOf(jid) { const m = {}, rs = rechs(); for (const r of rs) if (r.job === jid && !r.storno && !rs.some(s => s.storno === r.nr)) for (const d of r.days || ['*']) m[d] = r.nr; return m }
+function billDays(j) {
+  const set = new Set(jobDays(j.id).map(x => x.d)); withDay(null, () => fuhrenOf(j.id).forEach(f => set.add(dayKey(f.when || f.t))));
+  const done = rechDaysOf(j.id), rep = repOf(j.id), dr = rentOf(j.id)?.days || [];
+  return [...set].filter(Boolean).sort().map(d => ({ d, sign: !!(rep?.sign || trepOf(j.id, d)?.sign), signT: trepOf(j.id, d)?.sign?.t || rep?.sign?.t || 0, nr: done[d] || done['*'] || '', draft: dr.includes(d), ls: lsNr(j, d) }));
+}
+const openDays = j => billDays(j).filter(x => !x.nr && !x.draft);
 function reSums(pos) {
   const by = {}; let net = 0;
   for (const x of pos) { const l = r2((+x.menge || 0) * (+x.p || 0)); net += l; by[x.ust] = (by[x.ust] || 0) + l }
@@ -2145,24 +2189,48 @@ const fmtOf = j => j?.reFmt || kundeOf(j?.kunde)?.reFmt || reCfg().fmt || 'zugfe
 const FMT = { zugferd: 'ZUGFeRD-PDF', xr: 'XRechnung', both: 'ZUGFeRD + XRechnung' };
 const rentOf = jid => { const r = objs['rent_' + jid]; return r && !r.deleted ? r : null };
 const rechs = () => alive().filter(o => o.type === 'rech').sort((a, b) => b.n - a.n);
-const rechOfJob = jid => rechs().find(r => r.job === jid && !r.storno && !rechs().some(s => s.storno === r.nr));
 const zahlOf = nr => objs['zahl_' + nr];
-function leistZeit(j) { const ds = einsOf(j.id).flatMap(e => [e.start, e.end]).filter(Boolean); return ds.length ? { von: Math.min(...ds), bis: Math.max(...ds) } : { von: j.t, bis: j.t } }
+const leistZeit = days => ({ von: new Date(days[0] + 'T12:00').getTime(), bis: new Date(days[days.length - 1] + 'T12:00').getTime() });
 // Freigabe: Entwurf anlegen, fehlende Preise melden
-function reFreigabe(j) {
+// Freigabe: Lieferscheine (Tage) auswählen → Entwurf anlegen, fehlende Preise melden
+let rdJob = null, rdEdit = false;
+function openDayPick(j, edit) {
   if (me.role !== 'leiter') { note('Rechnungen gibt der Chef/Admin frei.', true); return }
-  const pos = rePositions(j), d = { id: 'rent_' + j.id, type: 'rent', job: j.id, jobName: j.name, kunde: j.kunde || '', pos, fmt: fmtOf(j), push: pushOf(j), lz: leistZeit(j), missing: reMissing(pos), by: me.name, byId: me.id, t: Date.now() };
+  rdJob = j.id; rdEdit = !!edit; const dr = rentOf(j.id), ds = billDays(j);
+  $('rdTitle').textContent = `Lieferscheine abrechnen · ${j.kunde || ''} · ${j.name}`;
+  $('rdList').innerHTML = ds.map(x => { const free = !x.nr && (!x.draft || edit), chk = edit ? x.draft : free && x.sign;
+    return `<label class="rdrow${free ? '' : ' off'}"><input type="checkbox" value="${esc(x.d)}" ${chk ? 'checked' : ''} ${free ? '' : 'disabled'}> <b>${esc(dayTxt(x.d))}</b> ${x.ls ? `<span class="muted">Lieferschein ${esc(x.ls)}</span>` : ''} ${x.nr ? `<span class="tagx">abgerechnet in ${esc(x.nr)}</span>` : x.draft && !edit ? '<span class="tagx">im Entwurf</span>' : x.sign ? '<span class="tagx ok">unterschrieben</span>' : '<span class="tagx warn">noch nicht unterschrieben</span>'}</label>` }).join('') || '<p class="empty">Keine Arbeitstage gefunden.</p>';
+  $('rdSplit').checked = edit ? !!dr?.split : ds.filter(x => !x.nr).length > 1;
+  $('rdArt').value = edit ? dr?.art || 're' : ''; rdUi(); $('dReDays').showModal();
+}
+function rdUi() {
+  const j = objs[rdJob], sel = [...$('rdList').querySelectorAll('input:checked')].map(i => i.value), ds = billDays(j);
+  const rest = ds.filter(x => !x.nr && !sel.includes(x.d) && !(x.draft && !rdEdit)).length, uns = ds.filter(x => sel.includes(x.d) && !x.sign).length;
+  if (!$('rdArt').dataset.touched) $('rdArt').value = rest ? 'teil' : ds.some(x => x.nr) ? 'schluss' : 're';
+  $('rdMsg').innerHTML = (sel.length ? `${sel.length} Tag${sel.length > 1 ? 'e' : ''} ausgewählt.` : 'Bitte mindestens einen Tag auswählen.') + (rest ? ` ${rest} Tag${rest > 1 ? 'e bleiben' : ' bleibt'} offen für eine spätere Rechnung.` : '') + (uns ? ` <b style="color:var(--red)">${uns} davon ohne Unterschrift.</b>` : '');
+  $('rdGo').disabled = !sel.length;
+}
+$('rdList').addEventListener('change', rdUi);
+$('rdArt').addEventListener('change', () => { $('rdArt').dataset.touched = 1 });
+$('rdClose').addEventListener('click', () => $('dReDays').close());
+$('rdGo').addEventListener('click', () => {
+  const j = objs[rdJob], days = [...$('rdList').querySelectorAll('input:checked')].map(i => i.value).sort(), split = $('rdSplit').checked, art = $('rdArt').value;
+  delete $('rdArt').dataset.touched; $('dReDays').close();
+  const pos = rePositions(j, days, split), ls = days.map(d => lsNr(j, d)).filter(Boolean);
+  if (rdEdit) { reJob = j.id; reSave({ pos, days, split, art, ls, lz: leistZeit(days) }); return }
+  const d = { id: 'rent_' + j.id, type: 'rent', job: j.id, jobName: j.name, kunde: j.kunde || '', pos, days, split, art, ls, fmt: fmtOf(j), push: pushOf(j), lz: leistZeit(days), missing: reMissing(pos), by: me.name, byId: me.id, t: Math.max(Date.now(), (objs['rent_' + j.id]?.t || 0) + 1) };
   putObj(d); note(d.missing ? `Entwurf angelegt – ${d.missing} Preis${d.missing > 1 ? 'e fehlen' : ' fehlt'}. Die eingestellten Personen bekommen eine Meldung in der App.` : 'Entwurf angelegt – alle Preise da. Bitte prüfen und die Rechnung erstellen.');
   openRe(j.id);
-}
+});
+const ART = { re: 'Rechnung', teil: 'Teilrechnung', schluss: 'Schlussrechnung' };
 // ---- Entwurf bearbeiten ----
 let reJob = null;
 function openRe(jid) { reJob = jid; renderRe(); $('dRe').showModal() }
 function renderRe() {
   const d = rentOf(reJob), j = objs[reJob]; if (!d || !j) return;
   const k = kundeOf(d.kunde), canM = me.role === 'leiter';
-  $('reTitle').textContent = `Rechnungsentwurf · ${d.kunde || 'ohne Kunde'} · ${d.jobName}`;
-  $('reInfo').innerHTML = `${k?.adresse ? esc(k.adresse) : '<b style="color:var(--red)">Beim Kunden fehlt die Adresse (Pflicht auf der Rechnung) – unter Kunden ergänzen.</b>'} · Leistung ${esc(new Date(d.lz.von).toLocaleDateString('de-DE'))}${new Date(d.lz.bis).toDateString() !== new Date(d.lz.von).toDateString() ? ' – ' + esc(new Date(d.lz.bis).toLocaleDateString('de-DE')) : ''}`;
+  $('reTitle').textContent = `Entwurf ${ART[d.art] || 'Rechnung'} · ${d.kunde || 'ohne Kunde'} · ${d.jobName}`;
+  $('reInfo').innerHTML = `${k?.adresse ? esc(k.adresse) : '<b style="color:var(--red)">Beim Kunden fehlt die Adresse (Pflicht auf der Rechnung) – unter Kunden ergänzen.</b>'} · Leistung ${esc(new Date(d.lz.von).toLocaleDateString('de-DE'))}${new Date(d.lz.bis).toDateString() !== new Date(d.lz.von).toDateString() ? ' – ' + esc(new Date(d.lz.bis).toLocaleDateString('de-DE')) : ''} · ${(d.days || []).length} Tag${(d.days || []).length === 1 ? '' : 'e'}${d.ls?.length ? ' · Lieferschein ' + esc(d.ls.join(', ')) : ''}<br><b>Noch ein Entwurf – alles änderbar.</b> Festgeschrieben wird erst mit „Rechnung erstellen“.`;
   $('reRows').innerHTML = d.pos.map(x => { const miss = x.p == null || x.p === '';
     return `<tr data-id="${esc(x.id)}" class="${miss ? 'miss' : ''}"><td><input data-f="text" value="${esc(x.text)}" maxlength="120">${x.info ? `<br><small class="muted">${esc(x.info)}</small>` : ''}${x.src === 'kunde' ? '<br><small class="muted">Kundenpreis</small>' : ''}</td>
       <td><input data-f="menge" class="n" inputmode="decimal" value="${esc(de(x.menge, 2))}" style="width:80px"></td>
@@ -2203,13 +2271,14 @@ $('reRows').addEventListener('click', e => { const b = e.target.closest('button[
 $('reAdd').addEventListener('click', () => { const d = rentOf(reJob); reSave({ pos: [...d.pos, { id: rid(6), key: '', text: 'Weitere Leistung', menge: 1, u: 'pausch', p: null, ust: reCfg().ust ?? 19, src: '' }] }) });
 $('reFmt').addEventListener('change', () => reSave({ fmt: $('reFmt').value }));
 $('reClose').addEventListener('click', () => $('dRe').close());
-$('reRedo').addEventListener('click', () => { const b = $('reRedo'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Änderungen gehen verloren'; return } delete b.dataset.sure; b.textContent = 'Neu aus dem Bericht berechnen'; const j = objs[reJob]; reSave({ pos: rePositions(j), lz: leistZeit(j) }) });
+$('reRedo').addEventListener('click', () => { const b = $('reRedo'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Änderungen gehen verloren'; return } delete b.dataset.sure; b.textContent = 'Neu aus dem Bericht berechnen'; const j = objs[reJob], d = rentOf(reJob); reSave({ pos: rePositions(j, d.days, d.split) }) });
+$('reDays').addEventListener('click', () => openDayPick(objs[reJob], true));
 $('rePrev').addEventListener('click', () => { const d = rentOf(reJob); rePrint(reDoc(draftAsRech(d), true)) });
 $('reDrop').addEventListener('click', () => { const b = $('reDrop'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich verwerfen?'; return } delete b.dataset.sure; b.textContent = 'Entwurf verwerfen'; putObj({ id: 'rent_' + reJob, type: 'rent', deleted: true, by: me.name, byId: me.id, t: Date.now() }); $('dRe').close() });
 // ---- Rechnung festschreiben ----
 function firmaSnap() { const c = reCfg(); return { name: firma() || c.name || '', str: c.str || '', plz: c.plz || '', ort: c.ort || '', tel: c.tel || '', mail: c.mail || '', web: c.web || '', stnr: c.stnr || '', ustid: c.ustid || '', iban: c.iban || '', bic: c.bic || '', bank: c.bank || '', inhaber: c.inhaber || '', hr: c.hr || '' } }
 function kundeSnap(name) { const k = kundeOf(name) || {}; return { name: name || '', person: k.person || '', adresse: k.adresse || '', email: k.email || '', ustid: k.ustid || '', nr: k.kdnr || '' } }
-function draftAsRech(d) { const c = reCfg(), now = Date.now(); return { nr: 'ENTWURF', n: 0, datum: now, faellig: now + (+c.ziel || 14) * 864e5, kunde: kundeSnap(d.kunde), firma: firmaSnap(), pos: d.pos, sums: reSums(d.pos), lz: d.lz, jobName: d.jobName, fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '', entwurf: true } }
+function draftAsRech(d) { const c = reCfg(), now = Date.now(); return { nr: 'ENTWURF', n: 0, datum: now, faellig: now + (+c.ziel || 14) * 864e5, kunde: kundeSnap(d.kunde), firma: firmaSnap(), pos: d.pos, sums: reSums(d.pos), lz: d.lz, ls: d.ls || [], art: d.art || 're', jobName: d.jobName, fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '', entwurf: true } }
 function reFehlt() { const f = firmaSnap(), out = []; if (!f.name) out.push('Firmenname'); if (!f.str || !f.plz || !f.ort) out.push('Firmenanschrift'); if (!f.stnr && !f.ustid) out.push('Steuernummer oder USt-IdNr.'); if (!f.iban) out.push('IBAN'); return out }
 async function nextReNr() {
   const c = reCfg(), start = Math.max(1, +c.start || 1), have = rechs().reduce((m, r) => Math.max(m, r.n), 0);
@@ -2225,12 +2294,11 @@ async function reMake(storno) {
   try {
     const n = await nextReNr(), c = reCfg(), now = Date.now();
     const base = storno ? { ...storno, pos: storno.pos.map(x => ({ ...x, menge: -x.menge })), storno: storno.nr, intro: `Stornorechnung zu Rechnung ${storno.nr} vom ${new Date(storno.datum).toLocaleDateString('de-DE')}.`, schluss: '' }
-      : { job: d.job, jobName: d.jobName, kunde: kundeSnap(d.kunde), pos: d.pos.map(({ id, key, text, menge, u, p, ust, info }) => ({ id, key, text, menge, u, p, ust, info })), lz: d.lz, fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '' };
+      : { job: d.job, jobName: d.jobName, kunde: kundeSnap(d.kunde), pos: d.pos.map(({ id, key, text, menge, u, p, ust, info }) => ({ id, key, text, menge, u, p, ust, info })), lz: d.lz, days: d.days || [], ls: d.ls || [], art: d.art || 're', fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '' };
     const r = { ...base, id: 'rech_' + n, type: 'rech', n, nr: reNrTxt(n), datum: now, faellig: storno ? now : now + (+c.ziel || 14) * 864e5, firma: firmaSnap(), sums: reSums(base.pos), by: me.name, byId: me.id, t: now };
     if (objs[r.id]) throw new Error('Nummer schon vergeben');
     if (!putObj(r)) throw new Error('nicht gespeichert');
-    if (!storno) { putObj({ id: 'rent_' + d.job, type: 'rent', deleted: true, by: me.name, byId: me.id, t: now + 1 }); const j = objs[d.job]; if (j) putObj({ ...j, billed: true, rech: r.nr, by: me.name, byId: me.id, t: now + 2 }) }
-    else { const j = objs[storno.job]; if (j) putObj({ ...j, billed: false, rech: null, by: me.name, byId: me.id, t: now + 2 }) }
+    if (!storno) putObj({ id: 'rent_' + d.job, type: 'rent', deleted: true, by: me.name, byId: me.id, t: now + 1 });
     if ($('dRe').open) $('dRe').close(); note(`Rechnung ${r.nr} erstellt und festgeschrieben.`); openRech(r.id);
   } catch (err) { note('Rechnung konnte nicht erstellt werden: ' + (err.message || err), true) }
   finally { btn.disabled = false }
@@ -2254,8 +2322,8 @@ function reDoc(r) {
   return `<div class="doc re" style="--rc:${col}">${r.entwurf ? '<div class="wm">ENTWURF</div>' : ''}
   <div class="rh"><div>${logo() ? `<img class="lg" src="${logo()}" alt="">` : ''}<div class="fi">${esc(f.name)}</div></div><div class="rs">${esc(f.str)}<br>${esc([f.plz, f.ort].filter(Boolean).join(' '))}${f.tel ? '<br>Tel. ' + esc(f.tel) : ''}${f.mail ? '<br>' + esc(f.mail) : ''}${f.web ? '<br>' + esc(f.web) : ''}</div></div>
   <div class="ra"><div><small>${esc(adr)}</small><br><b>${esc(k.name)}</b>${k.person ? '<br>' + esc(k.person) : ''}<br>${esc(k.adresse || '').replace(/,\s*/g, '<br>')}</div>
-  <table class="rm"><tr><td>Rechnungsnummer</td><td><b>${esc(r.nr)}</b></td></tr><tr><td>Rechnungsdatum</td><td>${d(r.datum)}</td></tr>${lz ? `<tr><td>Leistungszeitraum</td><td>${lz}</td></tr>` : ''}${k.nr ? `<tr><td>Kundennummer</td><td>${esc(k.nr)}</td></tr>` : ''}${r.jobName ? `<tr><td>Auftrag</td><td>${esc(r.jobName)}</td></tr>` : ''}</table></div>
-  <h2>${r.storno ? 'Stornorechnung' : 'Rechnung'} ${esc(r.nr)}</h2>${r.intro ? `<p style="white-space:pre-wrap">${esc(r.intro)}</p>` : ''}
+  <table class="rm"><tr><td>Rechnungsnummer</td><td><b>${esc(r.nr)}</b></td></tr><tr><td>Rechnungsdatum</td><td>${d(r.datum)}</td></tr>${lz ? `<tr><td>Leistungszeitraum</td><td>${lz}</td></tr>` : ''}${k.nr ? `<tr><td>Kundennummer</td><td>${esc(k.nr)}</td></tr>` : ''}${r.jobName ? `<tr><td>Auftrag</td><td>${esc(r.jobName)}</td></tr>` : ''}${r.ls?.length ? `<tr><td>Lieferschein${r.ls.length > 1 ? 'e' : ''}</td><td>${esc(r.ls.join(', '))}</td></tr>` : ''}</table></div>
+  <h2>${r.storno ? 'Stornorechnung' : ART[r.art] || 'Rechnung'} ${esc(r.nr)}</h2>${r.intro ? `<p style="white-space:pre-wrap">${esc(r.intro)}</p>` : ''}
   <table><thead><tr><th>Pos.</th><th>Leistung</th><th class="n">Menge</th><th>Einheit</th><th class="n">Einzelpreis</th><th class="n">USt</th><th class="n">Betrag</th></tr></thead>
   <tbody>${r.pos.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.text)}${x.info ? `<br><small>${esc(x.info)}</small>` : ''}</td><td class="n">${de(x.menge, 2)}</td><td>${esc(UNIT[x.u] || x.u)}</td><td class="n">${x.p == null ? '–' : eur(x.p)}</td><td class="n">${x.ust} %</td><td class="n">${x.p == null ? '–' : eur(r2(x.menge * x.p))}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td colspan="6">Summe netto</td><td class="n">${eur(r.sums.net)}</td></tr>${r.sums.tax.map(x => `<tr><td colspan="6">zzgl. ${x.ust} % USt auf ${eur(x.net)}</td><td class="n">${eur(x.tax)}</td></tr>`).join('')}<tr class="tot"><td colspan="6">Gesamtbetrag</td><td class="n">${eur(r.sums.gross)}</td></tr></tfoot></table>
@@ -2264,23 +2332,23 @@ function reDoc(r) {
 }
 // ---- Abrechnung (Liste) ----
 function renderBill() {
-  const signed = alive().filter(o => o.type === 'job' && repOf(o.id)?.sign).sort((a, b) => repOf(b.id).sign.t - repOf(a.id).sign.t);
-  const ready = signed.filter(j => !j.billed && !rentOf(j.id) && !rechOfJob(j.id)), drafts = alive().filter(o => o.type === 'rent').sort((a, b) => b.t - a.t), rs = rechs();
-  const old = ready.filter(j => Date.now() - repOf(j.id).sign.t > 150 * 864e5).length;
-  $('billRows').innerHTML = (old ? `<tr><td colspan="8" style="color:var(--red);font-weight:600">⚠ ${old} Bericht${old > 1 ? 'e sind' : ' ist'} älter als 5 Monate. Rechnungen müssen spätestens 6 Monate nach der Leistung gestellt werden.</td></tr>` : '') + (ready.length ? ready.map(j => { const r = repOf(j.id), d = repData(j.id), t = totals(d.rows);
-    return `<tr><td>${esc(r.nr || '')}</td><td>${esc(j.kunde || '')}</td><td>${esc(j.name)}</td><td>${esc(new Date(r.sign.t).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(r.sign.name)}</span></td>
+  const ready = alive().filter(o => o.type === 'job' && !o.billed).map(j => ({ j, od: openDays(j) })).filter(x => x.od.some(y => y.sign)).sort((a, b) => Math.max(...b.od.map(y => y.signT)) - Math.max(...a.od.map(y => y.signT)));
+  const drafts = alive().filter(o => o.type === 'rent').sort((a, b) => b.t - a.t), rs = rechs();
+  const old = ready.filter(x => x.od.some(y => y.sign && Date.now() - new Date(y.d + 'T12:00') > 150 * 864e5)).length;
+  $('billRows').innerHTML = (old ? `<tr><td colspan="8" style="color:var(--red);font-weight:600">⚠ Bei ${old} Auftr${old > 1 ? 'ägen sind' : 'ag ist'} Arbeitstage älter als 5 Monate. Rechnungen müssen spätestens 6 Monate nach der Leistung gestellt werden.</td></tr>` : '') + (ready.length ? ready.map(({ j, od }) => { const r = repOf(j.id) || {}, d = repData(j.id), t = totals(d.rows), sg = od.filter(y => y.sign), done = billDays(j).filter(y => y.nr).length;
+    return `<tr><td>${esc(r.nr || '')}</td><td>${esc(j.kunde || '')}</td><td>${esc(j.name)}</td><td><b>${sg.length} Tag${sg.length > 1 ? 'e' : ''} bereit</b>${od.length > sg.length ? `<br><span class="muted">${od.length - sg.length} ohne Unterschrift</span>` : ''}${done ? `<br><span class="muted">${done} schon abgerechnet</span>` : ''}</td>
     <td class="n">${de(t.arbeit + t.fahrt, 2)}</td><td class="n">${de(t.mh, 2)}</td><td class="n">${de(t.liter, 0)}</td>
-    <td><button data-b="doc" data-id="${esc(j.id)}">Bericht</button> <button data-b="frei" data-id="${esc(j.id)}" class="pri">Zur Abrechnung freigeben</button> <button data-b="paid" data-id="${esc(j.id)}" title="Ohne Rechnung aus dieser App (z.B. im alten Programm abgerechnet)">Woanders abgerechnet</button></td></tr>` }).join('')
-    : '<tr><td colspan="8" class="empty">Keine unterschriebenen Berichte offen.</td></tr>');
-  $('rentRows').innerHTML = drafts.length ? drafts.map(d => { const s = reSums(d.pos); return `<tr><td>${esc(d.kunde)}</td><td>${esc(d.jobName)}</td><td>${esc(FMT[d.fmt] || '')}</td><td class="n">${eur(s.net)}</td><td>${d.missing ? `<b style="color:var(--red)">${d.missing} Preis${d.missing > 1 ? 'e fehlen' : ' fehlt'}</b>` : '<span style="color:var(--green,#0b6e40)">bereit</span>'}</td><td><button data-b="re" data-id="${esc(d.job)}" class="pri">Öffnen</button></td></tr>` }).join('') : '<tr><td colspan="6" class="empty">Keine Entwürfe.</td></tr>';
+    <td><button data-b="doc" data-id="${esc(j.id)}">Bericht</button> ${rentOf(j.id) ? `<button data-b="re" data-id="${esc(j.id)}">Entwurf offen</button>` : `<button data-b="frei" data-id="${esc(j.id)}" class="pri">Zur Abrechnung freigeben</button>`} <button data-b="paid" data-id="${esc(j.id)}" title="Ohne Rechnung aus dieser App (z.B. im alten Programm abgerechnet)">Woanders abgerechnet</button></td></tr>` }).join('')
+    : '<tr><td colspan="8" class="empty">Keine unterschriebenen Lieferscheine offen.</td></tr>');
+  $('rentRows').innerHTML = drafts.length ? drafts.map(d => { const s = reSums(d.pos); return `<tr><td>${esc(d.kunde)}</td><td>${esc(d.jobName)}<br><span class="muted">${esc(ART[d.art] || 'Rechnung')} · ${(d.days || []).length} Tag${(d.days || []).length === 1 ? '' : 'e'}</span></td><td>${esc(FMT[d.fmt] || '')}</td><td class="n">${eur(s.net)}</td><td>${d.missing ? `<b style="color:var(--red)">${d.missing} Preis${d.missing > 1 ? 'e fehlen' : ' fehlt'}</b>` : '<span style="color:var(--green,#0b6e40)">bereit</span>'}</td><td><button data-b="re" data-id="${esc(d.job)}" class="pri">Öffnen</button></td></tr>` }).join('') : '<tr><td colspan="6" class="empty">Keine Entwürfe.</td></tr>';
   $('rechRows').innerHTML = rs.length ? rs.map(r => { const z = zahlOf(r.nr), st = rs.some(s => s.storno === r.nr), due = !r.storno && !st && !z?.paid && Date.now() > r.faellig;
-    return `<tr><td><b>${esc(r.nr)}</b></td><td>${new Date(r.datum).toLocaleDateString('de-DE')}</td><td>${esc(r.kunde?.name || '')}</td><td>${esc(r.jobName || '')}</td><td class="n">${eur(r.sums.gross)}</td>
+    return `<tr><td><b>${esc(r.nr)}</b></td><td>${new Date(r.datum).toLocaleDateString('de-DE')}</td><td>${esc(r.kunde?.name || '')}</td><td>${esc(r.jobName || '')}${!r.storno && r.art && r.art !== 're' ? `<br><span class="muted">${esc(ART[r.art])}</span>` : ''}</td><td class="n">${eur(r.sums.gross)}</td>
     <td>${r.storno ? 'Storno zu ' + esc(r.storno) : st ? 'storniert' : z?.paid ? '<span style="color:#0b6e40">bezahlt</span>' : due ? '<b style="color:var(--red)">überfällig</b>' : 'offen'}</td><td><button data-b="rv" data-id="${esc(r.id)}">Ansehen</button></td></tr>` }).join('') : '<tr><td colspan="7" class="empty">Noch keine Rechnungen.</td></tr>';
 }
 $('p-bill').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (!b) return; const j = objs[b.dataset.id];
   if (b.dataset.b === 'doc' && j) showDoc(j.id);
   if (b.dataset.b === 'paid' && j) putObj({ ...j, billed: !j.billed, by: me.name, byId: me.id, t: Date.now() });
-  if (b.dataset.b === 'frei' && j) reFreigabe(j);
+  if (b.dataset.b === 'frei' && j) openDayPick(j);
   if (b.dataset.b === 're') openRe(b.dataset.id);
   if (b.dataset.b === 'rv') openRech(b.dataset.id) });
 // ---- Einstellungen: Rechnungen ----
