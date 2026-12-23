@@ -1,4 +1,4 @@
-# Rechnungsmodul – Plan und Wünsche (Stand 23.12.2026)
+# Angebote, Lieferscheine, Rechnungen – Plan und Wünsche (Stand 23.12.2026)
 
 Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-Tracker statt in einem separaten Rechnungsprogramm.
 
@@ -17,6 +17,21 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 - **Pauschalen:** fester Betrag je Auftrag oder Position, z. B. Anfahrt
 - Pro Dienstleistung ein Standardpreis, dazu eigene Preise pro Kunde
 - Gemischt innerhalb eines Auftrags möglich, z. B. Hektar plus Anfahrtspauschale plus Material
+- **Preis-Reihenfolge:** Kundenpreis vor Standardpreis der Dienstleistung
+- **Preisstaffeln:** z. B. bis 10 ha 45 €/ha, ab 10 ha 40 €/ha, ab 50 ha 35 €/ha. Möglich als Standard und pro Kunde, für alle Einheiten (Std., ha, t).
+
+## Angebote
+- Angebotstool mit denselben Preisen, Staffeln und Positionen wie die Rechnungen
+- Angebot an den Kunden schicken; bei Annahme mit einem Klick daraus einen Auftrag machen
+- Angebotsnummern, Gültigkeitsdatum, Status (offen, angenommen, abgelehnt)
+- Gleicher Layout-Manager wie bei den Rechnungen
+
+## E-Mail-Versand
+- **Angebote, Lieferscheine und Rechnungen** direkt aus der App per E-Mail an den Kunden, mit einem Klick
+- **Automatik:** nach der Freigabe automatisch versenden. Einstellbar allgemein, pro Kunde und pro Auftrag, z. B. Lieferschein nach der Unterschrift automatisch, Rechnung nach der Freigabe automatisch.
+- Anhang je nach Format: ZUGFeRD-PDF und/oder XRechnung-XML
+- Versandprotokoll: wann was an wen ging
+- **Technik:** Für echten Mailversand braucht es einen kleinen Server-Teil, z. B. die Firebase-Erweiterung „Trigger Email“ mit dem Blaze-Tarif (Abrechnung nach Verbrauch, bei kleinen Mengen meist wenige Cent bis Euro). Dazu die SMTP-Zugangsdaten des eigenen Postfachs, damit die Mails vom eigenen Absender kommen. Die Zugangsdaten trägt der Chef selbst ein, nie im Chat.
 
 ## Rechnungsformat
 - Auswahl **pro Auftrag bzw. Rechnung: ZUGFeRD, XRechnung oder beides**
@@ -54,10 +69,13 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 - Export für den Steuerberater (DATEV)
 
 ## Reihenfolge
-1. Preisliste (Stunden, Hektar, Tonnen, Pauschalen), Firmendaten, Freigabe des Lieferscheins, automatischer Entwurf, Push bei fehlenden Preisen, Einstellungen für Push-Empfänger
+1. Preisliste (Stunden, Hektar, Tonnen, Pauschalen, Staffeln, Kundenpreise), Firmendaten, Freigabe des Lieferscheins, automatischer Entwurf, Push bei fehlenden Preisen, Einstellungen für Push-Empfänger
 2. Rechnung festschreiben, Nummernkreis, Layout-Manager, PDF
 3. ZUGFeRD und XRechnung mit Auswahl pro Auftrag, Prüfung mit dem Validator
-4. Zahlungsstatus, Mahnungen, Export
+4. E-Mail-Versand (per Klick und automatisch nach der Freigabe)
+5. Angebotstool
+6. Zahlungsstatus, Mahnungen, Export
 
 ## Offen
+- [ ] Firebase auf den Blaze-Tarif umstellen und SMTP-Daten des Absender-Postfachs bereithalten (für den E-Mail-Versand)
 - [ ] Welches Rechnungsprogramm wird bisher genutzt? (Nummernkreis fortführen, Kunden und Preise übernehmen)
