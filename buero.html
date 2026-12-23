@@ -157,6 +157,7 @@ body.noNames .leaflet-tooltip.fl{display:none}
 .doc.re .rf{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #999;margin-top:18px;padding-top:6px;font-size:10.5px;color:#333}.doc.re .rfx{font-size:10.5px;color:#333;text-align:center}
 .doc.re .wm{position:absolute;top:40%;left:0;right:0;text-align:center;font:700 72px Arial;color:rgba(200,0,0,.12);transform:rotate(-20deg);pointer-events:none}
 .flview .doc{min-width:0}.flsc{overflow-x:auto}.fldoc table{width:100%;border-collapse:collapse;font-size:12.5px}.fldoc th,.fldoc td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}.fldoc .n{text-align:right}.flan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.flan input{flex:1 1 140px;min-width:0}.flan #flJ{flex:0 0 80px}
+dialog.chat{width:min(560px,100vw);max-height:92vh}.chwrap{display:flex;flex-direction:column;height:min(75vh,640px);padding:0 12px 12px}.chwho{font-size:12px;color:#666;margin:6px 0}.chlist{flex:1;overflow-y:auto;background:#eef1f6;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.chm{display:flex}.chm.me{justify-content:flex-end}.chb{max-width:80%;background:#fff;color:#111;border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:2px;font-size:15px}.chm.me .chb{background:#d6e4ff}.chb b{font-size:12px;color:#1240e0}.chb small{font-size:11px;color:#666;align-self:flex-end}.chd{text-align:center;font-size:12px;color:#666;margin:4px 0}.chin{display:flex;gap:8px;margin-top:8px}.chin textarea{flex:1;resize:none;font-size:15px}.chbadge{background:#c22;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt;min-width:0}@page{margin:14mm}}
 header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
 @media(max-width:700px){header{padding:8px 12px;gap:8px}h1{font-size:20px}main{grid-template-rows:34vh auto!important}.kpis div{padding:6px 10px}.kpis b{font-size:19px}.kpis span{font-size:12px}#mapW{min-height:220px}.pane table{display:block;overflow-x:auto;white-space:nowrap}.pane .bar{flex-wrap:wrap}}
@@ -503,6 +504,11 @@ body.mapBig #drawBtns button{min-height:44px}
     <datalist id="flKL"><option>Mais</option><option>Silomais</option><option>Körnermais</option><option>Winterweizen</option><option>Wintergerste</option><option>Sommergerste</option><option>Roggen</option><option>Triticale</option><option>Hafer</option><option>Raps</option><option>Zuckerrüben</option><option>Kartoffeln</option><option>Grünland</option><option>Kleegras</option><option>Ackergras</option><option>Zwischenfrucht</option><option>Soja</option><option>Ackerbohnen</option><option>Erbsen</option></datalist>
     <div style="display:flex;gap:8px;margin-top:12px"><button type="button" id="flPrint">Drucken / PDF</button></div>
   </div>
+</dialog>
+<dialog id="dChat" class="chat">
+  <div class="dh"><h2 id="chTitle">Chat</h2><button type="button" id="chClose">Schließen</button></div>
+  <div class="chwrap"><p class="chwho" id="chWho"></p><div id="chList" class="chlist"></div>
+    <div class="chin"><textarea id="chText" rows="2" maxlength="2000" placeholder="Nachricht an alle im Auftrag …" aria-label="Nachricht"></textarea><button type="button" id="chSend" class="pri">Senden</button></div></div>
 </dialog>
 <dialog id="dRe">
   <div class="dh"><h2 id="reTitle">Rechnungsentwurf</h2><button id="reClose">Schließen</button></div>
@@ -1309,18 +1315,20 @@ function renderJobDetail() {
     <tbody>${es.length ? es.map(e => `<tr><td>${esc(new Date(e.start).toLocaleDateString('de-DE'))} ${hm(e.start)}–${hm(e.end)}</td><td>${esc(e.by)}</td><td>${esc(e.machine || '–')}</td><td class="n">${fmtHM(e.arbeit)}</td><td class="n">${fmtHM(e.fahrt)}</td><td class="n">${e.mh ? de(e.mh, 2) : ''}</td><td class="n">${e.diesel?.ja ? de(e.diesel.liter, 0) + ' l<br><span class="muted">' + esc(e.diesel.ort) + '</span>' : ''}</td><td>${esc(e.text)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Noch keine beendeten Einsätze.</td></tr>'}</tbody></table></div>
     <div class="bar" style="margin:12px 0 0">
       <button class="pri" data-a="edit">Bearbeiten</button>
+      <button data-a="chat">💬 Chat</button>
       <button data-a="doc">${r?.sign ? 'Bericht (unterschrieben)' : 'Berichtsentwurf'}</button>
       <button data-a="tracks">Spuren des Auftrags</button>
       ${r?.sign ? `<button data-a="paid">${j.billed ? 'Als nicht abgerechnet markieren' : 'Als abgerechnet markieren'}</button>` : ''}
       <button data-a="del" class="danger">Löschen</button>
     </div></div>`;
-  fillImgs($('jobDetail'));
+  fillImgs($('jobDetail')); try { chBadges() } catch {}
 }
 $('jobRows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (!tr) return; selJob = selJob === tr.dataset.id ? null : tr.dataset.id; schedule() });
 $('jobDetail').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); const j = b && objs[selJob]; if (!j) return;
   if (b.dataset.a === 'edit') openJob(j);
   if (b.dataset.a === 'doc') showDoc(j.id);
+  if (b.dataset.a === 'chat') openChat(j.id);
   if (b.dataset.a === 'tracks' && FB && fbOn) FTFB.jobTrails(j.id).then(() => { const bd = renderMap(); if (bd.length) map.fitBounds(L.latLngBounds(bd.concat(jobAreas(j).flatMap(a => a.c))), { padding: [40, 40] }) }).catch(() => {});
   if (b.dataset.a === 'tracks') { const bd = renderMap(); const all = bd.concat(jobAreas(j).flatMap(a => a.c)); if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [40, 40] }) }
   if (b.dataset.a === 'paid') putObj({ ...j, billed: !j.billed, by: me.name, byId: me.id, t: Date.now() });
@@ -2491,6 +2499,49 @@ $('flAdd').addEventListener('click', () => {
 });
 $('flAnL').addEventListener('click', e => { const b = e.target.closest('button[data-fldel]'); if (!b) return; const a = objs[flArea]; putObj({ ...a, anbau: (a.anbau || []).filter(p => String(p.j) !== b.dataset.fldel), by: me.name || 'Ich', byId: me.id, t: Math.max(Date.now(), (a.t || 0) + 1) }); flRender() });
 $('flPrint').addEventListener('click', () => { const a = objs[flArea]; $('printDoc').innerHTML = flDocHtml(a); const old = document.title; document.title = 'Fläche ' + (a.name || '') + ' ' + (a.kunde || ''); setTimeout(() => { window.print(); document.title = old }, 300) });
+const notify = null;
+// ---------- Chat pro Auftrag (gleich in App und Büro) ----------
+// Nachrichten sind Objekte {type:'msg', job, text}. Dabei sind: alle zugeteilten Mitarbeiter, wer am Auftrag gearbeitet hat, Chef und Disponent. Kunden sehen den Chat nicht.
+const CH_SEEN = 'ft.chatseen';
+const chMsgs = jid => alive().filter(o => o.type === 'msg' && o.job === jid).sort((a, b) => a.t - b.t);
+const chStaff = () => ['leiter', 'dispo'].includes(me.role || 'leiter');
+function chMine(j) { return !!j && j.type === 'job' && !j.deleted && (chStaff() || (j.assigned || []).includes(me.id) || alive().some(o => (o.type === 'eins' || o.type === 'msg') && o.job === j.id && o.byId === me.id)) }
+function chUnread(jid) { const s = load(CH_SEEN, {})[jid] || 0; return chMsgs(jid).filter(m => m.byId !== me.id && m.t > s).length }
+function chSeen(jid) { const s = load(CH_SEEN, {}); s[jid] = Date.now(); save(CH_SEEN, s) }
+function chPeople(j) { const n = new Set(); for (const id of j.assigned || []) n.add(j.assignedNames?.[id] || ''); for (const m of chMsgs(j.id)) n.add(m.by); n.delete(''); return [...n] }
+let chJob = null, chN = -1;
+function openChat(jid) { chJob = jid; chN = -1; chRender(); $('dChat').showModal(); setTimeout(() => $('chText').focus(), 50) }
+function chRender() {
+  const j = objs[chJob]; if (!j) return; const ms = chMsgs(chJob); chN = ms.length;
+  $('chTitle').textContent = '💬 ' + j.name + (j.kunde ? ' · ' + j.kunde : '');
+  $('chWho').textContent = 'Im Chat: alle im Auftrag und das Büro' + (chPeople(j).length ? ' – ' + chPeople(j).join(', ') : '');
+  let lastD = '';
+  $('chList').innerHTML = ms.map(m => { const d = new Date(m.t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }), mine = m.byId === me.id;
+    const sep = d !== lastD ? `<div class="chd">${esc(d)}</div>` : ''; lastD = d;
+    return sep + `<div class="chm${mine ? ' me' : ''}"><div class="chb">${mine ? '' : `<b>${esc(m.by || '?')}</b>`}<span style="white-space:pre-wrap">${esc(m.text)}</span><small>${esc(new Date(m.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))}${mine && Date.now() - m.t < 10 * 60000 ? ` · <a href="#" data-chdel="${esc(m.id)}">löschen</a>` : ''}</small></div></div>` }).join('') || '<p class="chd">Noch keine Nachrichten. Schreib die erste – alle im Auftrag bekommen eine Meldung.</p>';
+  $('chList').scrollTop = $('chList').scrollHeight; chSeen(chJob); chBadges();
+}
+function chSend() {
+  const t = $('chText').value.trim(); if (!t || !chJob) return; const now = Date.now();
+  putObj({ id: rid(12), type: 'msg', job: chJob, jobName: objs[chJob]?.name || '', text: t.slice(0, 2000), by: me.name || 'Ohne Name', byId: me.id, t: now });
+  $('chText').value = ''; chRender();
+}
+$('chSend').addEventListener('click', chSend);
+$('chText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chSend() } });
+$('chClose').addEventListener('click', () => $('dChat').close());
+$('chList').addEventListener('click', e => { const a = e.target.closest('[data-chdel]'); if (!a) return; e.preventDefault(); const m = objs[a.dataset.chdel]; if (m && m.byId === me.id) { putObj({ id: m.id, type: 'msg', job: m.job, deleted: true, by: me.name, byId: me.id, t: Date.now() }); chRender() } });
+// Neue Nachrichten melden (einmal je Nachricht) und Zähler aktualisieren
+let chTold = null;
+function chTick() {
+  if ($('dChat').open && chMsgs(chJob).length !== chN) chRender();
+  const told = chTold ?? (chTold = load('ft.chattold', Date.now())), news = alive().filter(m => m.type === 'msg' && m.t > told && m.byId !== me.id && chMine(objs[m.job]) && !($('dChat').open && m.job === chJob));
+  if (news.length) { chTold = Math.max(...news.map(m => m.t)); save('ft.chattold', chTold); const m = news.at(-1);
+    note(`💬 ${m.by} im Auftrag „${objs[m.job]?.name || ''}“: ${m.text.slice(0, 80)}`); try { notify?.(`💬 ${m.by} · ${objs[m.job]?.name || 'Auftrag'}`, m.text.slice(0, 120), 'chat_' + m.job) } catch {} }
+  chBadges();
+}
+setInterval(() => { try { chTick() } catch {} }, 2000);
+function chBadges() { const b = document.querySelector('#jobDetail button[data-a=chat]'); if (b && objs[selJob]) { const n = chUnread(selJob); b.innerHTML = '💬 Chat' + (n ? ` <span class="chbadge">${n}</span>` : '') }
+  document.querySelectorAll('#jobRows tr[data-id]').forEach(tr => { const n = chUnread(tr.dataset.id), el = tr.querySelector('.chbadge'); if (n && !el) tr.children[1].insertAdjacentHTML('beforeend', ` <span class="chbadge">💬 ${n}</span>`); else if (el) { if (n) el.textContent = '💬 ' + n; else el.remove() } }) }
 // ---------- Start ----------
 $('eFrom').value = dayStr(midnight(6)); $('eTo').value = dayStr(Date.now());
 if (FB) fbBoot();

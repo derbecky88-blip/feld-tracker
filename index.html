@@ -205,6 +205,7 @@ table.h tfoot td{font-weight:700}
 .korr{display:block;font-size:12px;color:#7a4a00;background:#fff4d6;border-radius:6px;padding:4px 6px;margin-top:4px}
 .korr button{min-height:36px;font-size:13px;margin-top:4px}
 .flview .doc{min-width:0}.flsc{overflow-x:auto}.fldoc table{width:100%;border-collapse:collapse;font-size:12.5px}.fldoc th,.fldoc td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}.fldoc .n{text-align:right}.flan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.flan input{flex:1 1 140px;min-width:0}.flan #flJ{flex:0 0 80px}
+dialog.chat{width:min(560px,100vw);max-height:92vh}.chwrap{display:flex;flex-direction:column;height:min(75vh,640px);padding:0 12px 12px}.chwho{font-size:12px;color:#666;margin:6px 0}.chlist{flex:1;overflow-y:auto;background:#eef1f6;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.chm{display:flex}.chm.me{justify-content:flex-end}.chb{max-width:80%;background:#fff;color:#111;border-radius:12px;padding:6px 10px;box-shadow:0 1px 2px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:2px;font-size:15px}.chm.me .chb{background:#d6e4ff}.chb b{font-size:12px;color:#1240e0}.chb small{font-size:11px;color:#666;align-self:flex-end}.chd{text-align:center;font-size:12px;color:#666;margin:4px 0}.chin{display:flex;gap:8px;margin-top:8px}.chin textarea{flex:1;resize:none;font-size:15px}.chbadge{background:#c22;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-left:4px}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt}@page{margin:14mm}}
 @media(prefers-reduced-motion:reduce){.tg input,.tg input::after{transition:none}}
 /* Handy: kompakter, große Knöpfe, Dialoge als ganze Seite mit festem Speichern-Knopf unten */
@@ -302,6 +303,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
         <button id="jobWidth" hidden>Arbeitsbreite</button>
         <button id="jobTank" hidden>⛽ Tanken</button>
         <button id="jobRep" hidden>📄 Bericht</button>
+        <button id="jobChat" hidden>💬 Chat</button>
         <button id="jobPick" class="pri">Auftrag wählen</button>
       </div>
       <section class="stats">
@@ -313,6 +315,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     </div>
     <div class="pg" id="pg2">
       <div class="pgrid">
+        <button id="chBtn" hidden>💬 Auftrags-Chats</button>
         <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
         <button id="prBtn" hidden style="border-left-color:#c22">💶 Fehlende Preise</button>
         <button id="reBtn" hidden style="border-left-color:#1240e0">🧾 Rechnungen (Büro)</button>
@@ -385,6 +388,15 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <datalist id="flKL"><option>Mais</option><option>Silomais</option><option>Körnermais</option><option>Winterweizen</option><option>Wintergerste</option><option>Sommergerste</option><option>Roggen</option><option>Triticale</option><option>Hafer</option><option>Raps</option><option>Zuckerrüben</option><option>Kartoffeln</option><option>Grünland</option><option>Kleegras</option><option>Ackergras</option><option>Zwischenfrucht</option><option>Soja</option><option>Ackerbohnen</option><option>Erbsen</option></datalist>
     <div style="display:flex;gap:8px;margin-top:12px"><button type="button" id="flPrint">Drucken / PDF</button></div>
   </div>
+</dialog>
+<dialog id="dChat" class="chat">
+  <div class="dh"><h2 id="chTitle">Chat</h2><button type="button" id="chClose">Schließen</button></div>
+  <div class="chwrap"><p class="chwho" id="chWho"></p><div id="chList" class="chlist"></div>
+    <div class="chin"><textarea id="chText" rows="2" maxlength="2000" placeholder="Nachricht an alle im Auftrag …" aria-label="Nachricht"></textarea><button type="button" id="chSend" class="pri">Senden</button></div></div>
+</dialog>
+<dialog id="dChats">
+  <div class="dh"><h2>💬 Auftrags-Chats</h2><button type="button" id="chsClose">Schließen</button></div>
+  <div class="db"><div id="chsList"></div></div>
 </dialog>
 <dialog id="dList">
   <div class="dh"><h2>Liste</h2><button id="lClose">Schließen</button></div>
@@ -1008,7 +1020,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '23.12.2026 / 43';
+const APP_VER = '23.12.2026 / 44';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1081,6 +1093,7 @@ function putObj(o, fromNet, quiet) {
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr' || o.type === 'rent') scheduleNews();
+  if (o.type === 'msg') setTimeout(() => { try { chTick() } catch {} }, 300);
   if (o.type === 'rent') try { prUi() } catch {}
   if (o.id === 'cfg') try { logoHead() } catch {}
   if (o.type === 'kick' || o.type === 'dev') try { if (o.type === 'kick') devKickCheck(o); renderDevs() } catch {}
@@ -1610,6 +1623,7 @@ function renderJob(force) {
 $('anfGo').addEventListener('click', () => { if (live?.abf?.kind === 'anf') openStart(live.abf.job) });
 $('jobTank').addEventListener('click', () => { if (live?.job) openTank(live.job) });
 $('jobRep').addEventListener('click', () => { if (live?.job) openRep(live.job) });
+$('jobChat').addEventListener('click', () => { if (live?.job) openChat(live.job) });
 $('jobPick').addEventListener('click', () => $('jobBtn').click());
 $('teamBtn2').addEventListener('click', () => $('teamBtn').click());
 // ---------- Seiten unten: Arbeit / Auftrag / Mehr (wischen oder antippen) ----------
@@ -3482,6 +3496,57 @@ $('prSave').addEventListener('click', () => {
   $('dPr').close(); prUi(); note(n ? `${n} Preis${n > 1 ? 'e' : ''} gespeichert.` : 'Nichts eingetragen.');
 });
 setTimeout(() => { try { prUi() } catch {} }, 0);
+// ---------- Chat pro Auftrag (gleich in App und Büro) ----------
+// Nachrichten sind Objekte {type:'msg', job, text}. Dabei sind: alle zugeteilten Mitarbeiter, wer am Auftrag gearbeitet hat, Chef und Disponent. Kunden sehen den Chat nicht.
+const CH_SEEN = 'ft.chatseen';
+const chMsgs = jid => alive().filter(o => o.type === 'msg' && o.job === jid).sort((a, b) => a.t - b.t);
+const chStaff = () => ['leiter', 'dispo'].includes(me.role || 'leiter');
+function chMine(j) { return !!j && j.type === 'job' && !j.deleted && (chStaff() || (j.assigned || []).includes(me.id) || alive().some(o => (o.type === 'eins' || o.type === 'msg') && o.job === j.id && o.byId === me.id)) }
+function chUnread(jid) { const s = load(CH_SEEN, {})[jid] || 0; return chMsgs(jid).filter(m => m.byId !== me.id && m.t > s).length }
+function chSeen(jid) { const s = load(CH_SEEN, {}); s[jid] = Date.now(); save(CH_SEEN, s) }
+function chPeople(j) { const n = new Set(); for (const id of j.assigned || []) n.add(j.assignedNames?.[id] || ''); for (const m of chMsgs(j.id)) n.add(m.by); n.delete(''); return [...n] }
+let chJob = null, chN = -1;
+function openChat(jid) { chJob = jid; chN = -1; chRender(); $('dChat').showModal(); setTimeout(() => $('chText').focus(), 50) }
+function chRender() {
+  const j = objs[chJob]; if (!j) return; const ms = chMsgs(chJob); chN = ms.length;
+  $('chTitle').textContent = '💬 ' + j.name + (j.kunde ? ' · ' + j.kunde : '');
+  $('chWho').textContent = 'Im Chat: alle im Auftrag und das Büro' + (chPeople(j).length ? ' – ' + chPeople(j).join(', ') : '');
+  let lastD = '';
+  $('chList').innerHTML = ms.map(m => { const d = new Date(m.t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }), mine = m.byId === me.id;
+    const sep = d !== lastD ? `<div class="chd">${esc(d)}</div>` : ''; lastD = d;
+    return sep + `<div class="chm${mine ? ' me' : ''}"><div class="chb">${mine ? '' : `<b>${esc(m.by || '?')}</b>`}<span style="white-space:pre-wrap">${esc(m.text)}</span><small>${esc(new Date(m.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))}${mine && Date.now() - m.t < 10 * 60000 ? ` · <a href="#" data-chdel="${esc(m.id)}">löschen</a>` : ''}</small></div></div>` }).join('') || '<p class="chd">Noch keine Nachrichten. Schreib die erste – alle im Auftrag bekommen eine Meldung.</p>';
+  $('chList').scrollTop = $('chList').scrollHeight; chSeen(chJob); chBadges();
+}
+function chSend() {
+  const t = $('chText').value.trim(); if (!t || !chJob) return; const now = Date.now();
+  putObj({ id: rid(12), type: 'msg', job: chJob, jobName: objs[chJob]?.name || '', text: t.slice(0, 2000), by: me.name || 'Ohne Name', byId: me.id, t: now });
+  $('chText').value = ''; chRender();
+}
+$('chSend').addEventListener('click', chSend);
+$('chText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chSend() } });
+$('chClose').addEventListener('click', () => $('dChat').close());
+$('chList').addEventListener('click', e => { const a = e.target.closest('[data-chdel]'); if (!a) return; e.preventDefault(); const m = objs[a.dataset.chdel]; if (m && m.byId === me.id) { putObj({ id: m.id, type: 'msg', job: m.job, deleted: true, by: me.name, byId: me.id, t: Date.now() }); chRender() } });
+// Neue Nachrichten melden (einmal je Nachricht) und Zähler aktualisieren
+let chTold = null;
+function chTick() {
+  if ($('dChat').open && chMsgs(chJob).length !== chN) chRender();
+  const told = chTold ?? (chTold = load('ft.chattold', Date.now())), news = alive().filter(m => m.type === 'msg' && m.t > told && m.byId !== me.id && chMine(objs[m.job]) && !($('dChat').open && m.job === chJob));
+  if (news.length) { chTold = Math.max(...news.map(m => m.t)); save('ft.chattold', chTold); const m = news.at(-1);
+    note(`💬 ${m.by} im Auftrag „${objs[m.job]?.name || ''}“: ${m.text.slice(0, 80)}`); try { notify?.(`💬 ${m.by} · ${objs[m.job]?.name || 'Auftrag'}`, m.text.slice(0, 120), 'chat_' + m.job) } catch {} }
+  chBadges();
+}
+setInterval(() => { try { chTick() } catch {} }, 2000);
+function chJobsMine() { return alive().filter(j => j.type === 'job' && chMine(j) && (!j.done || chMsgs(j.id).length)).map(j => ({ j, last: chMsgs(j.id).at(-1), n: chUnread(j.id) })).sort((a, b) => (b.last?.t || 0) - (a.last?.t || 0) || (b.j.t || 0) - (a.j.t || 0)) }
+function chBadges() {
+  const all = isKu() ? [] : chJobsMine(), tot = all.reduce((s, x) => s + x.n, 0);
+  $('chBtn').hidden = isKu() || !all.length; $('chBtn').innerHTML = '💬 Auftrags-Chats' + (tot ? ` <span class="chbadge">${tot}</span>` : '');
+  const jn = live?.job ? chUnread(live.job) : 0; $('jobChat').hidden = !live?.job || isKu(); $('jobChat').innerHTML = '💬 Chat' + (jn ? ` <span class="chbadge">${jn}</span>` : '');
+  if ($('dChats').open) chsRender();
+}
+function chsRender() { $('chsList').innerHTML = chJobsMine().map(({ j, last, n }) => `<button type="button" class="chsrow" data-chj="${esc(j.id)}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${esc(j.name)}</b>${j.kunde ? ' · ' + esc(j.kunde) : ''}${n ? ` <span class="chbadge">${n} neu</span>` : ''}<br><small>${last ? esc(last.by + ': ' + last.text.slice(0, 60)) : 'noch keine Nachrichten'}</small></button>`).join('') || '<p class="info">Keine Aufträge.</p>' }
+$('chBtn').addEventListener('click', () => { chsRender(); $('dChats').showModal() });
+$('chsClose').addEventListener('click', () => $('dChats').close());
+$('chsList').addEventListener('click', e => { const b = e.target.closest('[data-chj]'); if (!b) return; $('dChats').close(); openChat(b.dataset.chj) });
 function fbTeamUi() {
   $('tFb').hidden = !FB; $('tRole').disabled = !!FB; $('tNew').hidden = !!FB;
   if (!FB) return;

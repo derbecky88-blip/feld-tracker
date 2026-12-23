@@ -10,7 +10,9 @@ z. B. „Hey, hast du übermorgen Zeit zum Häckseln bei Meyer?“
 - **Weg 3 – WhatsApp voll automatisch:** über die WhatsApp Business Platform (Meta): eigene Nummer, Firmenprüfung, freigegebene Vorlagen, Firebase-Bezahlpaket, wenige Cent pro Nachricht. Antworten per Knopf laufen automatisch zurück.
 - Datenschutz: Minijobber stimmen einmal der Nutzung ihrer Handynummer zu.
 
-## Chat pro Auftrag
+## Chat pro Auftrag – gebaut (Version 44)
+Noch offen: Fotos im Chat, Kunde mit im Chat.
+
 - Jeder Auftrag hat einen eigenen Chat für alle zugeteilten Fahrer bzw. Mitarbeiter plus Chef (und Disponent)
 - Ersetzt zusätzliche WhatsApp-Gruppen
 - Push-Meldung bei neuer Nachricht, ungelesene Nachrichten markiert
