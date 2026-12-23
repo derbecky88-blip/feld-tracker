@@ -2,6 +2,11 @@
 
 Noch nicht gebaut.
 
+## Bereich „Mitarbeiter“ in der App
+- Eigener Knopf **„Mitarbeiter“** in der Handy-App
+- Dahinter sieht jeder Mitarbeiter seine eigenen Sachen: Stundenkonto, Überstunden, Urlaub, Auslagen (mit Status), Dokumente seiner Akte und die Notizen bzw. Rückmeldungen vom Büro
+- Chef und Büro sehen dort alle Mitarbeiter
+
 ## Mitarbeiterakte
 - Eine Akte pro Mitarbeiter mit allen Dokumenten (Vertrag, Führerschein, Unterweisungen, Bescheinigungen, Belege usw.)
 - Hochladen im Büro und teilweise vom Mitarbeiter in der App
