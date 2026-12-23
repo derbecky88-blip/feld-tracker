@@ -18,3 +18,15 @@ Noch offen: Fotos im Chat, Kunde mit im Chat.
 - Push-Meldung bei neuer Nachricht, ungelesene Nachrichten markiert
 - Möglich: Fotos und Standort teilen; Chat bleibt beim Auftrag als Verlauf erhalten
 - Offen: Kunde (Kundenzugang) mit im Chat oder nicht
+
+## Fassungsvermögen und automatische Mengenerfassung (Güllefass, Streuer, Anhänger)
+- Bei der Maschine ein **Fassungsvermögen** mit Einheit hinterlegen (m³, t, kg), z. B. Güllefass 18,5 m³
+- Das GPS-Tracking zählt, wie oft die Maschine bzw. der Fahrer auf die Fläche gefahren ist (Fahrten bzw. Fässer)
+- Beim Verlassen oder Abschließen der Fläche fragt die App nach, z. B.: „3 Fass erkannt × 18,5 m³ = 55,5 m³ – stimmt das?“
+  - Anzahl änderbar
+  - Teilmenge für das erste oder letzte Fass eintragbar
+  - Gesamtmenge direkt änderbar
+- Die Menge wird als Fuhre auf der Fläche gespeichert und erscheint in der Flächen-Dokumentation, im Lieferschein und in der Rechnung (auch Einheit m³)
+- Im Auftrag eine **geplante Menge pro Hektar** angeben (m³/ha, t/ha, kg/ha)
+  - Die App zeigt Soll (Fläche × Menge/ha) gegen Ist und wie viele Fässer bzw. Fuhren noch fehlen
+- Grenzen: Die Zählung beruht auf dem Handy-GPS im Schlepper. Bei Verschlauchung bzw. Zubringerfässern am Feldrand muss anders gezählt werden (z. B. Fässer am Übergabepunkt).
