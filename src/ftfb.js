@@ -7,7 +7,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, getDocs, deleteDoc, collection, query, where,
-  onSnapshot, writeBatch
+  onSnapshot, writeBatch, runTransaction
 } from 'firebase/firestore';
 
 let CFG = null, auth, db, tid = null, uid = null, subs = [], trailSub = null, H = null;
@@ -16,6 +16,7 @@ const J = o => JSON.stringify(o);
 const P = s => { try { return JSON.parse(s) } catch { return null } };
 const col = name => collection(db, 'teams', tid, name);
 const dref = (name, id) => doc(db, 'teams', tid, name, id);
+const FIN_T = ['rech', 'rent', 'zahl'];   // Rechnungen, Entwürfe, Zahlungen: eigene Sammlung, nur Chef/Disponent
 const errMsg = e => {
   const c = e?.code || '';
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-Mail oder Passwort falsch.';
@@ -99,6 +100,11 @@ window.FTFB = {
     await sendPasswordResetEmail(auth, email).catch(() => {});
     return nu;
   },
+  // Fortlaufende Nummer (z.B. Rechnungen) – in einer Transaktion, damit keine Nummer doppelt vergeben wird
+  nextNr: (t, kind, min = 0) => runTransaction(db, async tr => {
+    const r = doc(db, 'teams', t, 'nr', kind), s = await tr.get(r), n = Math.max(s.exists() ? s.data().n : 0, min) + 1;
+    tr.set(r, { n, by: uid, t: Date.now() }); return n;
+  }),
   setTeam: (t, patch) => setDoc(doc(db, 'teams', t), patch, { merge: true }),
 
   // Synchronisation starten. h = { onObj(o), onPos(id, d), onTrail(id, day, n, d), onErr(msg) }
@@ -113,6 +119,7 @@ window.FTFB = {
     }
     listen(query(col('objs'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) });
     listen(col('pos'), (id, x, type) => { if (type !== 'removed' && id !== uid) { const d = P(x.d); if (d) H.onPos(id, d) } });
+    if (opt.leader) listen(query(col('fin'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) });
     if (opt.leader) listen(query(col('tags'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (o) H.onObj({ ...o, byId: x.uid, id: 'tag_' + id }) });
     const kq = opt.leader ? query(col('korr'), where('t', '>', since)) : query(col('korr'), where('worker', '==', uid));
     const aq = opt.leader ? query(col('acks'), where('t', '>', since)) : query(col('acks'), where('worker', '==', uid));
@@ -160,6 +167,7 @@ window.FTFB = {
       if (o.worker === uid && o.ack > (k.ack?.n || 0)) { k.ack = { n: o.ack, t: now }; ps.push(setDoc(dref('acks', `${tagDoc}_${o.ack}`), { tag: tagDoc, worker: uid, n: o.ack, t: now }).catch(fail)) }
       return Promise.all(ps);
     }
+    if (FIN_T.includes(o.type)) return setDoc(dref('fin', o.id), { d: J(o), type: o.type, byId: opt.byId || uid, t: o.t || now, del: !!o.deleted }).catch(fail);
     return setDoc(dref('objs', o.id), { d: J(o), type: o.type || '', kk: H?.kk?.(o) || '', byId: opt.byId || uid, t: o.t || now, del: !!o.deleted }).catch(fail);
   }
 };

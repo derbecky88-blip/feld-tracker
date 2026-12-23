@@ -31,6 +31,7 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 - **Automatik:** nach der Freigabe automatisch versenden. Einstellbar allgemein, pro Kunde und pro Auftrag, z. B. Lieferschein nach der Unterschrift automatisch, Rechnung nach der Freigabe automatisch.
 - Anhang je nach Format: ZUGFeRD-PDF und/oder XRechnung-XML
 - Versandprotokoll: wann was an wen ging
+- **Stand:** vorbereiten, aber erst später aktivieren (genauso die Kontoverknüpfung).
 - **Technik:** Für echten Mailversand braucht es einen kleinen Server-Teil, z. B. die Firebase-Erweiterung „Trigger Email“ mit dem Blaze-Tarif (Abrechnung nach Verbrauch, bei kleinen Mengen meist wenige Cent bis Euro). Dazu die SMTP-Zugangsdaten des eigenen Postfachs, damit die Mails vom eigenen Absender kommen. Die Zugangsdaten trägt der Chef selbst ein, nie im Chat.
 
 ## Bankkonto, Zahlungsabgleich und Mahnungen
@@ -78,7 +79,8 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 
 ## Weitere Ausbaustufen
 - Zahlungsstatus (offen, bezahlt, überfällig), Mahnungen
-- Export für den Steuerberater (DATEV)
+- Export für den Steuerberater (DATEV-Datei)
+- **Direkte DATEV-Schnittstelle** (gewünscht): Rechnungen direkt an DATEV Unternehmen online übermitteln, z. B. über den DATEV-Rechnungsdatenservice. Dafür ist eine Anmeldung als DATEV-Schnittstellenpartner nötig.
 
 ## Reihenfolge
 1. Preisliste (Stunden, Hektar, Tonnen, Pauschalen, Staffeln, Kundenpreise), Firmendaten, Freigabe des Lieferscheins, automatischer Entwurf, Push bei fehlenden Preisen, Einstellungen für Push-Empfänger
@@ -87,7 +89,7 @@ Noch nicht gebaut. Ziel ist eine All-in-One-Lösung: Rechnungen direkt im Feld-T
 4. E-Mail-Versand (per Klick und automatisch nach der Freigabe)
 5. Angebotstool
 6. Bankverknüpfung, täglicher Zahlungsabgleich, automatische Mahnungs-Entwürfe mit Freigabe
-7. Export für den Steuerberater (DATEV)
+7. Export für den Steuerberater (DATEV-Datei), danach die direkte DATEV-Schnittstelle
 
 ## Offen
 - [ ] Firebase auf den Blaze-Tarif umstellen und SMTP-Daten des Absender-Postfachs bereithalten (für den E-Mail-Versand)

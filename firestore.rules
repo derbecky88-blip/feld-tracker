@@ -51,6 +51,24 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Rechnungen (rech), Entwürfe (rent), Zahlungen (zahl): nur Chef und Disponent.
+      // Rechnungen sind festgeschrieben: nur der Chef legt sie an, danach kein Ändern und kein Löschen (GoBD).
+      match /fin/{id} {
+        allow read: if isStaff(t);
+        allow create: if isStaff(t) && request.resource.data.byId == request.auth.uid
+          && (request.resource.data.type != 'rech' || isLeader(t));
+        allow update: if isStaff(t) && request.resource.data.byId == request.auth.uid
+          && resource.data.type != 'rech' && request.resource.data.type != 'rech';
+        allow delete: if false;
+      }
+      // Nummernkreise (z.B. Rechnungsnummern): nur aufwärts zählen
+      match /nr/{kind} {
+        allow read: if isStaff(t);
+        allow create: if isLeader(t) && request.resource.data.n is int && request.resource.data.n > 0;
+        allow update: if isLeader(t) && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+        allow delete: if false;
+      }
+
       // Spur-Ausschnitte je Kunde (nur Punkte seiner Aufträge)
       match /ktrail/{id} {
         allow read: if isStaff(t) || (isKunde(t) && resource.data.kk == myK(t));

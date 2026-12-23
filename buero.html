@@ -22,7 +22,7 @@ header .sp{flex:1}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
 .kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
-body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW){display:none!important}
+body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW,#sReW,#kuPreisW,button[data-b=frei],#reMake,#rvStorno){display:none!important}
 #kuAccW{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 12px;margin:10px 0}#kuAccW h3{margin:0 0 4px}#kuAccList div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line,#eee)}#kuAccW .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#kuAccW .row input{flex:1 1 220px}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
@@ -148,6 +148,14 @@ body.noNames .leaflet-tooltip.fl{display:none}
 .doc small{color:#555}
 .doc .kpi{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.doc .kpi div{flex:1 1 130px;border:1px solid #c9cfe0;border-left:4px solid #1240e0;border-radius:6px;padding:6px 8px;background:#f6f8ff}.doc .kpi b{display:block;font-size:18px;line-height:1.2}.doc .kpi span{font-size:12px;color:#444}.doc .intern{margin-top:22px;padding-top:8px;border-top:2px dashed #c2410c}.doc .intern h3{margin:0 0 4px;color:#c2410c;font-size:15px}
 #printDoc{display:none}
+#p-bill h3{margin:14px 0 6px}#reRows input,#reRows select{padding:4px 6px;font-size:13px}#reRows tr.miss td{background:#fff3f3}#reRows input[data-f=text]{width:100%;min-width:200px}
+.strow{display:flex;gap:4px;align-items:center;margin:2px 0;font-size:13px}.strow input{width:70px;padding:3px 5px}.kpS button{font-size:12px;padding:2px 6px}
+#rs_push label{display:inline-flex;gap:6px;margin-right:14px;font-weight:500}
+.doc.re{position:relative;font-size:12.5px}.doc.re .rh{display:flex;justify-content:space-between;gap:12px;border-bottom:3px solid var(--rc);padding-bottom:8px;margin-bottom:14px}.doc.re .rs{text-align:right;font-size:12px}
+.doc.re .ra{display:flex;justify-content:space-between;gap:16px;margin-bottom:14px}.doc.re .ra small{font-size:9.5px;color:#555;text-decoration:underline}.doc.re .rm{width:auto;margin:0}.doc.re .rm td{padding:1px 8px;border:0}
+.doc.re h2{color:var(--rc);font-size:20px}.doc.re thead th{background:var(--rc);color:#fff}.doc.re tfoot td{font-weight:500}.doc.re tr.tot td{font-weight:700;font-size:14px;border-top:2px solid #111}
+.doc.re .rf{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #999;margin-top:18px;padding-top:6px;font-size:10.5px;color:#333}.doc.re .rfx{font-size:10.5px;color:#333;text-align:center}
+.doc.re .wm{position:absolute;top:40%;left:0;right:0;text-align:center;font:700 72px Arial;color:rgba(200,0,0,.12);transform:rotate(-20deg);pointer-events:none}
 @media print{body>*{display:none!important}body{display:block;background:#fff}#printDoc{display:block!important}#printDoc .doc{border:0;padding:0;font-size:11pt;min-width:0}@page{margin:14mm}}
 header .hb{background:#fff;color:var(--cobalt);border:0;font-weight:600}
 @media(max-width:700px){header{padding:8px 12px;gap:8px}h1{font-size:20px}main{grid-template-rows:34vh auto!important}.kpis div{padding:6px 10px}.kpis b{font-size:19px}.kpis span{font-size:12px}#mapW{min-height:220px}.pane table{display:block;overflow-x:auto;white-space:nowrap}.pane .bar{flex-wrap:wrap}}
@@ -260,7 +268,13 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="scroll"><table><thead><tr><th>Kunde</th><th>Adresse</th><th>Kontakt</th><th class="n">Flächen</th><th class="n">Aufträge</th><th></th></tr></thead><tbody id="kRows"></tbody></table></div>
     </div>
     <div class="pane" id="p-bill" hidden>
+      <h3>1. Unterschriebene Berichte – zur Abrechnung freigeben</h3>
       <div class="scroll"><table><thead><tr><th>Nr.</th><th>Kunde</th><th>Auftrag</th><th>Unterschrieben</th><th class="n">Std.</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
+      <h3>2. Rechnungsentwürfe</h3>
+      <div class="scroll"><table><thead><tr><th>Kunde</th><th>Auftrag</th><th>Format</th><th class="n">Netto</th><th>Status</th><th></th></tr></thead><tbody id="rentRows"></tbody></table></div>
+      <h3>3. Rechnungen</h3>
+      <div class="scroll"><table><thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Auftrag</th><th class="n">Brutto</th><th>Status</th><th></th></tr></thead><tbody id="rechRows"></tbody></table></div>
+      <p class="muted">Eine erstellte Rechnung ist festgeschrieben und kann nicht mehr geändert oder gelöscht werden. Korrekturen nur über „Stornieren“ (erzeugt eine Stornorechnung) und eine neue Rechnung.</p>
     </div>
     <div class="pane" id="p-hours" hidden>
       <div class="bar">
@@ -325,6 +339,8 @@ body.mapBig #drawBtns button{min-height:44px}
         <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" id="fjNoM" style="width:20px;height:20px"> Ohne Maschine tätig</label></div>
       <div class="full" id="fjPlanW" hidden><label style="margin-bottom:6px">Einteilung je Mitarbeiter – jeder bekommt seine Dienstleistung und Maschine (beides Pflicht; der Fahrer kann es beim Start noch ändern)</label><div id="fjPlan"></div></div>
       <label class="full">Anfahrtskosten *<select id="fjAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select></label>
+      <label>Rechnung als<select id="fjFmt"><option value="">Standard (Kunde / Einstellungen)</option><option value="zugferd">ZUGFeRD-PDF</option><option value="xr">XRechnung</option><option value="both">ZUGFeRD + XRechnung</option></select></label>
+      <div class="full"><label style="margin-bottom:6px">Meldungen zur Abrechnung (fehlende Preise) an – leer = wie in den Einstellungen</label><div class="chk" id="fjPush"></div></div>
       <div class="full"><label style="margin-bottom:6px">Abfragen beim Abschluss (werden beim Beenden des Einsatzes abgefragt)</label><div id="fjFragen"></div></div>
       <label class="full">Notiz für die Fahrer<textarea id="fjNote" maxlength="1000"></textarea></label>
     </div>
@@ -345,6 +361,10 @@ body.mapBig #drawBtns button{min-height:44px}
       <label>E-Mail<input id="kuMail" maxlength="80" type="email"></label>
       <label class="full">Notiz<textarea id="kuNote" maxlength="1000"></textarea></label>
     </div>
+    <div id="kuPreisW" hidden style="border:1px solid var(--line,#ccd);border-left:6px solid #d97706;border-radius:10px;padding:8px 12px;margin:10px 0"><h3 style="margin:0 0 4px">Rechnung und Kundenpreise</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label>Kundennummer<input id="kuNr" maxlength="20" style="width:140px"></label><label>USt-IdNr. des Kunden<input id="kuUstid" maxlength="20" style="width:160px"></label><label>Rechnungsformat<select id="kuFmt"><option value="">Standard (Einstellungen)</option><option value="zugferd">ZUGFeRD-PDF</option><option value="xr">XRechnung (z.B. Behörden)</option><option value="both">beides</option></select></label></div>
+      <p class="muted" style="margin:6px 0">Leer = Standardpreis der Dienstleistung. Ein Kundenpreis (mit Staffel) hat Vorrang.</p>
+      <div class="scroll"><table><thead><tr><th>Leistung</th><th class="n">Standard</th><th>Kundenpreis</th><th>Staffel</th></tr></thead><tbody id="kuPreise"></tbody></table></div></div>
     <div id="kuAccW" hidden><h3>Kundenzugang in der App</h3>
       <p class="muted" style="margin:0">Der Kunde meldet sich mit seiner E-Mail in der App an und sieht dann <b>nur seine Flächen und seine laufenden Aufträge</b> (Spuren, fertige Flächen, Fuhren). Er darf Flächen anlegen und ändern (Name, Art, Kontur) – sonst nur ansehen.</p>
       <div id="kuAccList"></div>
@@ -410,7 +430,9 @@ body.mapBig #drawBtns button{min-height:44px}
   <div class="dh"><h2 id="dnTitle">Neue Dienstleistung</h2><button id="dnClose">Abbrechen</button></div>
   <div class="db">
     <label for="dnName" style="display:block">Name *</label><input id="dnName" style="width:100%" maxlength="60" autocomplete="off" placeholder="z.B. Mähen, Häckseln, Winterdienst Räumen, Streuen">
-    <label for="dnAbr" style="display:block;margin-top:10px">Abrechnung nach *</label><select id="dnAbr" style="max-width:320px"><option value="h">Stunden</option><option value="ha">Hektar (bearbeitete Fläche)</option></select>
+    <label for="dnAbr" style="display:block;margin-top:10px">Abrechnung nach *</label><select id="dnAbr" style="max-width:320px"><option value="h">Stunden</option><option value="ha">Hektar (bearbeitete Fläche)</option><option value="t">Tonnen (aus den Fuhren)</option><option value="pausch">Pauschale (fester Betrag je Auftrag)</option></select>
+    <div class="dnPW" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px"><label>Standardpreis € netto<input id="dnPreis" inputmode="decimal" style="width:140px" placeholder="z.B. 45,00"></label><label>USt<select id="dnUst"><option>19</option><option>7</option><option>0</option></select></label></div>
+    <label class="dnPW" style="display:block;margin-top:8px">Preisstaffel (optional – der Preis der erreichten Stufe gilt für die ganze Menge; Kundenpreise beim Kunden)</label><div class="dnPW" id="dnStaffel"></div>
     <label for="dnNote" style="display:block;margin-top:10px">Beschreibung (optional)</label><input id="dnNote" style="width:100%" maxlength="200" autocomplete="off">
     <h3 style="margin:16px 0 4px">Abfragepunkte beim Einsatz-Ende</h3>
     <p class="muted" style="margin-top:0">Kommen bei jedem Einsatz mit dieser Dienstleistung – egal in welchem Auftrag. Beispiel Streuen: Streumittel, Häckseln: Siliermittel (von uns geliefert mit Menge oder vom Kunden gestellt). Die Fahrer müssen sie beantworten.</p>
@@ -454,6 +476,24 @@ body.mapBig #drawBtns button{min-height:44px}
   </div>
 </dialog>
 
+<dialog id="dRe">
+  <div class="dh"><h2 id="reTitle">Rechnungsentwurf</h2><button id="reClose">Schließen</button></div>
+  <div class="db">
+    <p class="muted" id="reInfo"></p>
+    <div class="scroll"><table><thead><tr><th>Leistung</th><th class="n">Menge</th><th>Einheit</th><th class="n">Einzelpreis € netto</th><th>USt %</th><th class="n">Betrag</th><th></th></tr></thead><tbody id="reRows"></tbody></table></div>
+    <div class="bar" style="margin:6px 0"><button type="button" id="reAdd">+ Position</button><button type="button" id="reRedo">Neu aus dem Bericht berechnen</button></div>
+    <p id="reSum" style="font-size:15px"></p>
+    <label style="display:block;max-width:320px">Rechnung als<select id="reFmt"><option value="zugferd">ZUGFeRD-PDF</option><option value="xr">XRechnung</option><option value="both">ZUGFeRD + XRechnung</option></select></label>
+    <p class="err" id="reErr" style="color:var(--red);font-weight:600"></p>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="reMake">Rechnung erstellen (festschreiben)</button><button id="rePrev">Vorschau / Drucken</button><button id="reDrop" class="danger">Entwurf verwerfen</button></div>
+  </div>
+</dialog>
+<dialog id="dRech">
+  <div class="dh"><h2 id="rvTitle">Rechnung</h2><button id="rvClose">Schließen</button></div>
+  <div class="db"><p class="muted" id="rvInfo"></p><div class="scroll" id="rvView"></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="rvPrint">Drucken / PDF</button><button id="rvPaid"></button><button id="rvStorno" class="danger">Stornieren</button></div></div>
+</dialog>
+
 <dialog id="dTimes">
   <div class="dh"><h2>Beginn und Ende bearbeiten</h2><button id="tmClose">Abbrechen</button></div>
   <div class="db">
@@ -475,6 +515,24 @@ body.mapBig #drawBtns button{min-height:44px}
       <label class="full">Team-Link<input id="sLink" readonly></label>
     </div>
     <div class="bar" style="margin-top:12px"><button id="sCopy">Link kopieren</button><button id="sLeave" class="danger">Team trennen</button></div>
+    <details id="sReW" style="margin-top:16px"><summary style="font-weight:700;font-size:16px;cursor:pointer">Rechnungen: Firmendaten, Layout, Nummern, Preise</summary>
+      <div class="form" style="margin-top:8px">
+        <label class="full">Firmenname auf der Rechnung (leer = Firmenname oben)<input id="rs_name" maxlength="80"></label>
+        <label class="full">Straße und Nr. *<input id="rs_str" maxlength="80"></label><label>PLZ *<input id="rs_plz" maxlength="10"></label><label>Ort *<input id="rs_ort" maxlength="60"></label>
+        <label>Telefon<input id="rs_tel" maxlength="40"></label><label>E-Mail<input id="rs_mail" maxlength="80"></label><label>Internet<input id="rs_web" maxlength="80"></label><label>Inhaber / Geschäftsführer<input id="rs_inhaber" maxlength="80"></label>
+        <label>Steuernummer *<input id="rs_stnr" maxlength="30"></label><label>USt-IdNr.<input id="rs_ustid" maxlength="20"></label><label class="full">Handelsregister (falls vorhanden)<input id="rs_hr" maxlength="80"></label>
+        <label>Bank<input id="rs_bank" maxlength="60"></label><label>IBAN *<input id="rs_iban" maxlength="40"></label><label>BIC<input id="rs_bic" maxlength="11"></label><label>Zahlungsziel (Tage)<input id="rs_ziel" inputmode="numeric" maxlength="3"></label>
+        <label>Rechnungsnummer: Vorsatz<input id="rs_prefix" maxlength="12" placeholder="RE-"></label><label>Stellen<input id="rs_stellen" inputmode="numeric" maxlength="1"></label><label>Startnummer (Fortsetzung aus dem alten Programm)<input id="rs_start" inputmode="numeric" maxlength="9"></label><p class="muted full" id="rs_next" style="margin:0"></p>
+        <label>Standard-USt %<select id="rs_ust"><option>19</option><option>7</option><option>0</option></select></label><label>Standard-Format<select id="rs_fmt"><option value="zugferd">ZUGFeRD-PDF</option><option value="xr">XRechnung</option><option value="both">beides</option></select></label>
+        <label>Anfahrt abrechnen<select id="rs_anfE"><option value="h">pro Stunde</option><option value="pausch">pauschal je Anfahrt</option></select></label><label>Anfahrt Preis € netto<input id="rs_anfP" inputmode="decimal"></label>
+        <label class="full">Einleitungstext<textarea id="rs_intro" maxlength="600" placeholder="z.B. Für die ausgeführten Arbeiten berechnen wir Ihnen:"></textarea></label>
+        <label class="full">Schlusstext<textarea id="rs_schluss" maxlength="600" placeholder="z.B. Vielen Dank für Ihren Auftrag."></textarea></label>
+        <label class="full">Zusatz in der Fußzeile<input id="rs_fuss" maxlength="200"></label><label>Akzentfarbe<input id="rs_farbe" type="color" style="height:38px;padding:2px"></label>
+        <div class="full"><label style="margin-bottom:4px">Meldungen bei fehlenden Preisen an (Standard; im Auftrag änderbar)</label><div id="rs_push"></div></div>
+        <div class="full"><label>Gemerkte Materialpreise</label><ul id="rs_mat" style="margin:4px 0"></ul></div>
+      </div>
+      <div class="bar"><button class="pri" id="rsSave" type="button">Rechnungs-Einstellungen speichern</button><span class="muted" id="rsMsg"></span></div>
+    </details>
     <div id="sFb" hidden>
       <h3 style="margin-top:16px">Mitarbeiter und Rollen</h3>
       <p class="muted">Neue Mitarbeiter öffnen den Einladungs-Link (oben), legen ein Konto an und erscheinen hier als „neu“. Erst nach der Freigabe sehen sie Daten.</p>
@@ -582,6 +640,7 @@ function workers() {   // id -> Name
   return w;
 }
 function putObj(o, fromNet) {
+  if (!fromNet && o.type === 'rech' && objs[o.id]) { note('Rechnungen sind festgeschrieben und können nicht geändert werden.', true); return false }
   if (!fromNet && DISPO_NO(o)) { note('Das darf nur der Chef/Admin (Kunden, Maschinen, Dienstleistungen, Firmendaten).', true); return false }
   const old = objs[o.id];
   if (old && (old.t || 0) >= (o.t || 0)) return false;
@@ -1237,6 +1296,7 @@ function openJob(j) {
   $('djTitle').textContent = j ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
   $('fjName').value = j?.name || ''; $('fjKunde').value = j?.kunde || ''; $('fjDate').value = j?.datum || dayStr(Date.now()); $('fjDateEnd').value = j?.datumBis || '';
   $('fjResp').value = j?.resp || ''; $('fjNote').value = j?.note || ''; $('fjErr').textContent = '';
+  $('fjFmt').value = j?.reFmt || ''; $('fjPush').innerHTML = staffIds().map(([id, n]) => `<label><input type="checkbox" value="${esc(id)}" ${(j?.rePush || []).includes(id) ? 'checked' : ''}> ${esc(n)}</label>`).join('');
   fjTp = taetPick($('fjTaet'), splitList(j?.taet)); $('machList').innerHTML = alive().filter(o => o.type === 'machine').map(m => `<option value="${esc(m.name)}">`).join('');
   $('fjMach').querySelectorAll('input').forEach((i, n) => { i.value = j?.machines?.[n] || '' }); $('fjNoM').checked = !!j?.noMach; fjMachUi(); $('fjAnf').value = j?.anfahrt === true ? 'ja' : j?.anfahrt === false ? 'nein' : '';
   const w = workers(), sel = new Set(j?.assigned || []);
@@ -1326,7 +1386,7 @@ $('djForm').addEventListener('submit', e => {
   for (const p of Object.values(plan)) for (const m of p.machines) if (!machinesL.includes(m)) machinesL.push(m);
   ensureDienste(taetL); const taet = taetL.join(', ');
   const o = { ...(editJob || { id: rid(12), type: 'job' }), name, kunde, datum: $('fjDate').value || null, datumBis: $('fjDateEnd').value || null, resp: $('fjResp').value.trim(),
-    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, anfahrt: $('fjAnf').value === 'ja', taet, plan, fragen: fjFr.slice(), note: $('fjNote').value.trim(), by: me.name, byId: me.id, t: Date.now() };
+    assigned, assignedNames: Object.fromEntries(assigned.map(id => [id, w[id] || ''])), areas: fjSel.slice(), machines: machinesL, noMach, anfahrt: $('fjAnf').value === 'ja', taet, plan, fragen: fjFr.slice(), note: $('fjNote').value.trim(), reFmt: $('fjFmt').value, rePush: [...$('fjPush').querySelectorAll('input:checked')].map(i => i.value), by: me.name, byId: me.id, t: Date.now() };
   putObj(o); selJob = o.id; $('fjErr').textContent = ''; $('dJob').close();
   fjSel.forEach((id, i) => { const a = objs[id]; if (a && !a.kunde) putObj({ ...a, kunde, by: me.name, byId: me.id, t: Date.now() + i + 1 }) });
   note(`Auftrag „${name}“ gespeichert${assigned.length ? ' und ' + assigned.length + ' Fahrer(n) zugewiesen' : ''}. Die Fahrer sehen ihn in der App.`);
@@ -1334,18 +1394,6 @@ $('djForm').addEventListener('submit', e => {
 $('newJob').addEventListener('click', () => openJob(null));
 
 // ---------- Abrechnung ----------
-function renderBill() {
-  const list = alive().filter(o => o.type === 'job' && repOf(o.id)?.sign).sort((a, b) => repOf(b.id).sign.t - repOf(a.id).sign.t);
-  $('billRows').innerHTML = list.length ? list.map(j => { const r = repOf(j.id), d = repData(j.id), t = totals(d.rows);
-    return `<tr><td>${esc(r.nr || '')}</td><td>${esc(j.kunde || '')}</td><td>${esc(j.name)}</td><td>${esc(new Date(r.sign.t).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(r.sign.name)}</span></td>
-    <td class="n">${de(t.arbeit + t.fahrt, 2)}</td><td class="n">${de(t.mh, 2)}</td><td class="n">${de(t.liter, 0)}</td>
-    <td><button data-b="doc" data-id="${esc(j.id)}">Bericht</button> <button data-b="paid" data-id="${esc(j.id)}" class="${j.billed ? '' : 'pri'}">${j.billed ? 'Abgerechnet ✓' : 'Abrechnen'}</button></td></tr>` }).join('')
-    : '<tr><td colspan="8" class="empty">Noch keine unterschriebenen Auftragsberichte.</td></tr>';
-}
-$('billRows').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); const j = b && objs[b.dataset.id]; if (!j) return;
-  if (b.dataset.b === 'doc') showDoc(j.id);
-  if (b.dataset.b === 'paid') putObj({ ...j, billed: !j.billed, by: me.name, byId: me.id, t: Date.now() }) });
-
 // Bericht ansehen / drucken
 let docJob = null;
 // Beginn/Ende/Pause je Einsatz vor der Unterschrift nachbearbeiten (wird im Bericht als Korrektur gespeichert)
@@ -1459,7 +1507,7 @@ function openKunde(name) {
   editKunde = alive().find(o => o.type === 'kunde' && o.name === name) || null;
   $('dkuTitle').textContent = editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde';
   $('kuName').value = editKunde?.name || name || ''; $('kuPerson').value = editKunde?.person || ''; $('kuTel2').value = editKunde?.tel2 || ''; $('kuAdr').value = editKunde?.adresse || ''; $('kuTel').value = editKunde?.tel || ''; $('kuMail').value = editKunde?.email || ''; $('kuNote').value = editKunde?.note || '';
-  kuAccUi(); $('kuAccMsg').textContent = ''; $('kuAccMail').value = editKunde?.email || '';
+  kuAccUi(); kuPreisUi(); $('kuAccMsg').textContent = ''; $('kuAccMail').value = editKunde?.email || '';
   $('kuErr').textContent = ''; $('kuDel').hidden = !editKunde; delete $('kuDel').dataset.sure; $('kuDel').textContent = 'Löschen';
   $('dKunde').showModal();
 }
@@ -1486,7 +1534,7 @@ $('dkuForm').addEventListener('submit', e => {
   if (!name) { $('kuErr').textContent = 'Bitte den Namen eintragen.'; return }
   if (alive().some(o => o.type === 'kunde' && o.name.toLowerCase() === name.toLowerCase() && o.id !== editKunde?.id)) { $('kuErr').textContent = 'Diesen Kunden gibt es schon.'; return }
   const old = editKunde?.name;
-  putObj({ ...(editKunde || { id: rid(12), type: 'kunde' }), name, person: $('kuPerson').value.trim(), adresse: $('kuAdr').value.trim(), tel: $('kuTel').value.trim(), tel2: $('kuTel2').value.trim(), email: $('kuMail').value.trim(), note: $('kuNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
+  putObj({ ...(editKunde || { id: rid(12), type: 'kunde' }), ...kuPreisSave(), name, person: $('kuPerson').value.trim(), adresse: $('kuAdr').value.trim(), tel: $('kuTel').value.trim(), tel2: $('kuTel2').value.trim(), email: $('kuMail').value.trim(), note: $('kuNote').value.trim(), by: me.name, byId: me.id, t: Date.now() });
   if (old && old !== name) { let i = 1; for (const o of alive()) if ((o.type === 'job' || o.type === 'area') && o.kunde === old) putObj({ ...o, kunde: name, by: me.name, byId: me.id, t: Date.now() + i++ })
     if (FB && fbOn) for (const f of alive()) if (f.type === 'fuhre' && objs[f.job]?.kunde === name) FTFB.pub('obj/' + f.id, f, { byId: f.byId });   // Kundenzuordnung der Fuhren nachziehen
     if (FB && fbOn) for (const [id, m] of Object.entries(fbMembers)) if (m.role === 'kunde' && kNorm(m.kunde) === kNorm(old)) FTFB.setMember(fbTid, id, { kunde: kNorm(name), kundeName: name }).catch(() => {}) }
@@ -1614,15 +1662,17 @@ function renderDienst() {
   for (const e of allEins()) { const add = (k, h, ha) => { const t = tot[k] ||= { h: 0, ha: 0 }; t.h += +h || 0; t.ha += +ha || 0 };
     if (e.book) { for (const v of Object.values(e.book)) { if (v.acts) for (const [k, a] of Object.entries(v.acts)) add(k, a.h, a.ha); else add(v.k || e.taet || '', v.h, v.ha) } } else if (e.taet) add(e.taet, (e.arbeit || 0) / 3600000, 0) }
   $('dienstRows').innerHTML = ds.length ? ds.map(d => { const t = tot[d.name] || { h: 0, ha: 0 }, nj = jobs.filter(j => splitList(j.taet).some(x => x.toLowerCase() === d.name.toLowerCase())).length;
-    return `<tr><td><b>${esc(d.name)}</b>${d.note ? '<br><span class="muted">' + esc(d.note) + '</span>' : ''}</td><td>${d.abr === 'ha' ? 'Hektar' : 'Stunden'}</td><td class="n">${nj}</td><td class="n">${de(t.h, 2)}</td><td class="n">${de(t.ha, 2)}</td>
+    return `<tr><td><b>${esc(d.name)}</b>${d.note ? '<br><span class="muted">' + esc(d.note) + '</span>' : ''}</td><td>${({ ha: 'Hektar', t: 'Tonnen', pausch: 'Pauschale' })[d.abr] || 'Stunden'}${d.preis?.p != null ? `<br><span class="muted">${eur(d.preis.p)}${d.abr === 'pausch' ? '' : ' / ' + UNIT[d.abr || 'h']}${d.preis.s?.length ? ' · Staffel' : ''}</span>` : '<br><span class="muted">kein Preis</span>'}</td><td class="n">${nj}</td><td class="n">${de(t.h, 2)}</td><td class="n">${de(t.ha, 2)}</td>
     <td><button data-d="ed" data-id="${esc(d.id)}">Bearbeiten${d.fragen?.length ? ' · ' + d.fragen.length + ' Abfrage' + (d.fragen.length > 1 ? 'n' : '') : ''}</button> <button data-d="del" data-id="${esc(d.id)}" class="danger">Entfernen</button></td></tr>` }).join('')
     : '<tr><td colspan="6" class="empty">Noch keine Dienstleistungen. Lege sie hier an (z.B. Mähen, Häckseln, Räumen, Streuen) – im Auftrag wählst du sie dann nur noch aus.</td></tr>';
 }
-let dnD = null, dnFr = [], dnAfter = null;
+let dnD = null, dnFr = [], dnAfter = null, dnSt = [];
 function openDienst(d, after) {
   dnD = d?.id || null; dnFr = (d?.fragen || []).map(q => ({ ...q })); dnAfter = after || null;
   $('dnTitle').textContent = d ? 'Dienstleistung bearbeiten' : 'Neue Dienstleistung';
   $('dnName').value = d?.name || ''; $('dnNote').value = d?.note || ''; $('dnAbr').value = d?.abr || 'h'; $('dnErr').textContent = '';
+  $('dnPreis').value = d?.preis?.p != null ? de(d.preis.p, 2) : ''; $('dnUst').value = String(d?.preis?.ust ?? 19); dnSt = (d?.preis?.s || []).map(x => ({ ...x })); stEditor($('dnStaffel'), dnSt, () => $('dnAbr').value);
+  document.querySelectorAll('.dnPW').forEach(x => x.hidden = me.role !== 'leiter' && !!FB);
   frEditor($('dnFragen'), dnFr); $('dDienst').showModal(); if (!d) $('dnName').focus();
 }
 $('dienstAdd').addEventListener('click', () => openDienst(null));
@@ -1633,7 +1683,9 @@ $('dnSave').addEventListener('click', () => {
   if (!name) { $('dnErr').textContent = 'Bitte einen Namen eintragen.'; $('dnName').focus(); return }
   if (dienste().some(o => o.id !== dnD && o.name.toLowerCase() === name.toLowerCase())) { $('dnErr').textContent = `Die Dienstleistung „${name}“ gibt es schon.`; return }
   if (d && d.name !== name && alive().some(j => j.type === 'job' && !j.done && splitList(j.taet).includes(d.name))) { $('dnErr').textContent = `„${d.name}“ steht noch in offenen Aufträgen. Lege für den neuen Namen lieber eine neue Dienstleistung an.`; return }
-  putObj({ ...(d || { id: rid(12), type: 'dienst' }), name, abr: $('dnAbr').value, note: $('dnNote').value.trim(), fragen: dnFr.slice(), by: me.name, byId: me.id, t: Date.now() });
+  const pp = pnum($('dnPreis').value); if (pp === undefined) { $('dnErr').textContent = 'Der Preis ist keine Zahl.'; return }
+  const preis = pp == null && !stClean(dnSt).length ? null : { p: pp ?? stClean(dnSt)[0]?.p, s: stClean(dnSt), ust: +$('dnUst').value };
+  putObj({ ...(d || { id: rid(12), type: 'dienst' }), name, abr: $('dnAbr').value, note: $('dnNote').value.trim(), fragen: dnFr.slice(), ...(me.role === 'leiter' || !FB ? { preis } : {}), by: me.name, byId: me.id, t: Date.now() });
   note(`Dienstleistung „${name}“ gespeichert${dnFr.length ? ' mit ' + dnFr.length + ' Abfragepunkt(en)' : ''}. Sie steht jetzt in jedem Auftrag zur Auswahl.`); $('dDienst').close();
   if (dnAfter) dnAfter(name); renderDienst();
 });
@@ -2037,6 +2089,242 @@ function renderAll() {
   if (tab === 'areas') renderAreas();
 }
 setInterval(schedule, 30000);
+
+// ---------- Preise, Rechnungsentwürfe, Rechnungen ----------
+// Preise: Standard an der Dienstleistung (d.preis = {p, s:[{ab,p}], ust}), Kundenpreis am Kunden (k.preise[key] = {p, s}) hat Vorrang.
+// Schlüssel: 'd:<dienst>' · 'anf' (Anfahrt) · 'm:<material>|<einheit>'. Staffel: der Preis der höchsten Stufe, deren „ab“-Menge erreicht ist, gilt für die ganze Menge.
+const r2 = v => Math.round((+v || 0) * 100) / 100;
+const eur = v => de(v, 2) + ' €';
+const UNIT = { h: 'Std.', ha: 'ha', t: 't', pausch: 'pauschal', stk: 'Stk.' };
+const reCfg = () => objs.cfg?.re || {};
+const kKey = s => String(s || '').trim().toLowerCase();
+function staffel(pr, menge) { if (!pr || pr.p == null || pr.p === '') return null; let p = +pr.p, tier = null; for (const s of (pr.s || []).slice().sort((a, b) => a.ab - b.ab)) if (menge >= +s.ab) { p = +s.p; tier = s } return { p, tier } }
+function stdPreis(key) {
+  if (key.startsWith('d:')) return dienstByName(key.slice(2))?.preis || null;
+  if (key === 'anf') return objs.cfg?.pAnf || null;
+  if (key.startsWith('m:')) return (objs.cfg?.pMat || {})[key] || null;
+  return null;
+}
+function preisFor(kunde, key, menge) {
+  const kp = kundeOf(kunde)?.preise?.[key];
+  const k = staffel(kp, menge); if (k) return { ...k, src: 'kunde', ust: kp.ust ?? stdPreis(key)?.ust ?? 19 };
+  const sp = stdPreis(key), s = staffel(sp, menge); if (s) return { ...s, src: 'std', ust: sp.ust ?? 19 };
+  return { p: null, src: '', ust: sp?.ust ?? reCfg().ust ?? 19 };
+}
+const tierTxt = (t, u) => t ? `Staffel ab ${de(t.ab, 2).replace(/,00$/, '')} ${UNIT[u] || u}` : '';
+// Positionen aus dem Auftragsbericht
+function rePositions(j) {
+  const pos = [], { tot } = leistOf(j), fu = fuhrenSum(fuhrenOf(j.id)); let tUsed = false;
+  const add = (key, text, menge, u) => { const m = r2(menge); const pr = preisFor(j.kunde, key, m); pos.push({ id: rid(6), key, text, menge: m, u, p: pr.p, ust: pr.ust, src: pr.src, info: tierTxt(pr.tier, u) }) };
+  for (const [k, x] of Object.entries(tot)) {
+    const u = dienstByName(k)?.abr || 'h';
+    if (u === 'ha') add('d:' + kKey(k), k, x.ha, 'ha');
+    else if (u === 't') { if (!tUsed) { tUsed = true; add('d:' + kKey(k), k, fu.by.t?.m || 0, 't') } }
+    else if (u === 'pausch') add('d:' + kKey(k), k, 1, 'pausch');
+    else add('d:' + kKey(k), k, x.h, 'h');
+  }
+  if (j.anfahrt) {
+    let n = 0, min = 0; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.id === 'anfahrt') { n++; min += +a.wert || 0 }
+    if (!n) { const xs = abfOf(j.id).filter(x => x.kind === 'anf'); n = xs.length; min = xs.reduce((s, x) => s + (+x.h || 0) * 60, 0) }
+    const a = objs.cfg?.pAnf; if (a?.e === 'pausch') add('anf', 'Anfahrt', n || 1, 'pausch'); else add('anf', 'Anfahrt', min / 60, 'h');
+  }
+  const mat = {}; for (const e of einsOf(j.id)) for (const a of e.antw || []) if (a.typ === 'material' && a.herkunft === 'uns') { const k = (a.material || a.text) + '|' + (a.einheit || ''); mat[k] = (mat[k] || 0) + (+a.menge || 0) }
+  for (const [k, m] of Object.entries(mat)) { const [n, u] = k.split('|'); add('m:' + kKey(k), 'Material: ' + n, m, u || 'stk') }
+  return pos;
+}
+function reSums(pos) {
+  const by = {}; let net = 0;
+  for (const x of pos) { const l = r2((+x.menge || 0) * (+x.p || 0)); net += l; by[x.ust] = (by[x.ust] || 0) + l }
+  const tax = Object.entries(by).map(([u, b]) => ({ ust: +u, net: r2(b), tax: r2(b * u / 100) }));
+  const tx = tax.reduce((s, x) => s + x.tax, 0); return { net: r2(net), tax, gross: r2(net + tx) };
+}
+const reMissing = pos => pos.filter(x => x.p == null || x.p === '').length;
+const staffIds = () => FB ? Object.entries(fbMembers).filter(([, m]) => ['leiter', 'dispo'].includes(m.role)).map(([id, m]) => [id, m.name || '?']) : [[me.id, me.name || 'Büro']];
+const pushOf = j => j?.rePush?.length ? j.rePush : reCfg().push?.length ? reCfg().push : staffIds().filter(([id]) => fbMembers[id]?.role === 'leiter' || !FB).map(([id]) => id);
+const fmtOf = j => j?.reFmt || kundeOf(j?.kunde)?.reFmt || reCfg().fmt || 'zugferd';
+const FMT = { zugferd: 'ZUGFeRD-PDF', xr: 'XRechnung', both: 'ZUGFeRD + XRechnung' };
+const rentOf = jid => { const r = objs['rent_' + jid]; return r && !r.deleted ? r : null };
+const rechs = () => alive().filter(o => o.type === 'rech').sort((a, b) => b.n - a.n);
+const rechOfJob = jid => rechs().find(r => r.job === jid && !r.storno && !rechs().some(s => s.storno === r.nr));
+const zahlOf = nr => objs['zahl_' + nr];
+function leistZeit(j) { const ds = einsOf(j.id).flatMap(e => [e.start, e.end]).filter(Boolean); return ds.length ? { von: Math.min(...ds), bis: Math.max(...ds) } : { von: j.t, bis: j.t } }
+// Freigabe: Entwurf anlegen, fehlende Preise melden
+function reFreigabe(j) {
+  if (me.role !== 'leiter') { note('Rechnungen gibt der Chef/Admin frei.', true); return }
+  const pos = rePositions(j), d = { id: 'rent_' + j.id, type: 'rent', job: j.id, jobName: j.name, kunde: j.kunde || '', pos, fmt: fmtOf(j), push: pushOf(j), lz: leistZeit(j), missing: reMissing(pos), by: me.name, byId: me.id, t: Date.now() };
+  putObj(d); note(d.missing ? `Entwurf angelegt – ${d.missing} Preis${d.missing > 1 ? 'e fehlen' : ' fehlt'}. Die eingestellten Personen bekommen eine Meldung in der App.` : 'Entwurf angelegt – alle Preise da. Bitte prüfen und die Rechnung erstellen.');
+  openRe(j.id);
+}
+// ---- Entwurf bearbeiten ----
+let reJob = null;
+function openRe(jid) { reJob = jid; renderRe(); $('dRe').showModal() }
+function renderRe() {
+  const d = rentOf(reJob), j = objs[reJob]; if (!d || !j) return;
+  const k = kundeOf(d.kunde), canM = me.role === 'leiter';
+  $('reTitle').textContent = `Rechnungsentwurf · ${d.kunde || 'ohne Kunde'} · ${d.jobName}`;
+  $('reInfo').innerHTML = `${k?.adresse ? esc(k.adresse) : '<b style="color:var(--red)">Beim Kunden fehlt die Adresse (Pflicht auf der Rechnung) – unter Kunden ergänzen.</b>'} · Leistung ${esc(new Date(d.lz.von).toLocaleDateString('de-DE'))}${new Date(d.lz.bis).toDateString() !== new Date(d.lz.von).toDateString() ? ' – ' + esc(new Date(d.lz.bis).toLocaleDateString('de-DE')) : ''}`;
+  $('reRows').innerHTML = d.pos.map(x => { const miss = x.p == null || x.p === '';
+    return `<tr data-id="${esc(x.id)}" class="${miss ? 'miss' : ''}"><td><input data-f="text" value="${esc(x.text)}" maxlength="120">${x.info ? `<br><small class="muted">${esc(x.info)}</small>` : ''}${x.src === 'kunde' ? '<br><small class="muted">Kundenpreis</small>' : ''}</td>
+      <td><input data-f="menge" class="n" inputmode="decimal" value="${esc(de(x.menge, 2))}" style="width:80px"></td>
+      <td><select data-f="u">${Object.entries(UNIT).map(([v, l]) => `<option value="${v}" ${x.u === v ? 'selected' : ''}>${l}</option>`).join('')}${UNIT[x.u] ? '' : `<option selected>${esc(x.u)}</option>`}</select></td>
+      <td><input data-f="p" class="n" inputmode="decimal" value="${miss ? '' : esc(de(x.p, 2))}" placeholder="Preis fehlt" style="width:90px"></td>
+      <td><select data-f="ust">${[19, 7, 0].map(v => `<option ${+x.ust === v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td class="n">${miss ? '–' : eur(r2(x.menge * x.p))}</td>
+      <td>${canM && x.key && !miss ? `<select data-f="keep" title="Preis für später merken"><option value="">nicht merken</option><option value="k">für diesen Kunden merken</option><option value="a">für alle merken</option></select>` : ''}<button type="button" data-del="${esc(x.id)}" class="danger" title="Position entfernen">✕</button></td></tr>` }).join('') || '<tr><td colspan="7" class="empty">Keine Positionen.</td></tr>';
+  const s = reSums(d.pos), m = reMissing(d.pos);
+  $('reSum').innerHTML = `Netto <b>${eur(s.net)}</b> · ${s.tax.map(x => `USt ${x.ust} %: ${eur(x.tax)}`).join(' · ')} · <b>Gesamt ${eur(s.gross)}</b>`;
+  $('reFmt').value = d.fmt || 'zugferd';
+  $('reErr').textContent = m ? `Es ${m > 1 ? 'fehlen noch ' + m + ' Preise' : 'fehlt noch 1 Preis'}.` : '';
+  $('reMake').disabled = !!m || me.role !== 'leiter';
+}
+function reSave(patch) { const d = rentOf(reJob); if (!d) return; const n = { ...d, ...patch, by: me.name, byId: me.id, t: Math.max(Date.now(), d.t + 1) }; n.missing = reMissing(n.pos); putObj(n); renderRe() }
+const pnum = v => { const s = String(v).trim().replace(/\./g, '').replace(',', '.'); return s === '' ? null : isNaN(+s) ? undefined : +s };
+function keepPrice(x, how) {   // Preis merken: Kunde oder Standard
+  const d = rentOf(reJob); if (!x.key || x.p == null) return;
+  if (how === 'k') { let k = kundeOf(d.kunde); if (!k) k = { id: rid(12), type: 'kunde', name: d.kunde };
+    putObj({ ...k, preise: { ...(k.preise || {}), [x.key]: { ...(k.preise?.[x.key] || {}), p: x.p, ust: x.ust } }, by: me.name, byId: me.id, t: Date.now() }) }
+  if (how === 'a') {
+    if (x.key.startsWith('d:')) { let dd = dienstByName(x.key.slice(2)); if (!dd) dd = { id: rid(12), type: 'dienst', name: x.text, abr: x.u, fragen: [] }; putObj({ ...dd, preis: { ...(dd.preis || {}), p: x.p, ust: x.ust }, by: me.name, byId: me.id, t: Date.now() }) }
+    else if (x.key === 'anf') putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), pAnf: { ...(objs.cfg?.pAnf || {}), e: x.u === 'pausch' ? 'pausch' : 'h', p: x.p, ust: x.ust }, by: me.name, byId: me.id, t: Date.now() });
+    else putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), pMat: { ...(objs.cfg?.pMat || {}), [x.key]: { p: x.p, ust: x.ust } }, by: me.name, byId: me.id, t: Date.now() });
+  }
+  note(how === 'k' ? `Preis für „${x.text}“ beim Kunden ${d.kunde} gemerkt.` : `Preis für „${x.text}“ als Standardpreis gemerkt.`);
+}
+$('reRows').addEventListener('change', e => {
+  const tr = e.target.closest('tr[data-id]'), f = e.target.dataset.f; if (!tr || !f) return;
+  const d = rentOf(reJob), pos = d.pos.map(x => ({ ...x })), x = pos.find(y => y.id === tr.dataset.id); if (!x) return;
+  if (f === 'keep') { if (e.target.value) keepPrice(x, e.target.value); e.target.value = ''; return }
+  if (f === 'menge' || f === 'p') { const v = pnum(e.target.value); if (v === undefined || (v != null && v < 0 && f === 'menge')) { $('reErr').textContent = 'Bitte eine Zahl eintragen, z.B. 12,50'; return } x[f] = v == null ? (f === 'p' ? null : 0) : v;
+    if (f === 'menge' && x.key) { const pr = preisFor(d.kunde, x.key, x.menge); if (pr.p != null && x.src) { x.p = pr.p; x.info = tierTxt(pr.tier, x.u) } } if (f === 'p') x.src = '' }
+  if (f === 'text') x.text = e.target.value.trim(); if (f === 'u') x.u = e.target.value; if (f === 'ust') x.ust = +e.target.value;
+  reSave({ pos });
+});
+$('reRows').addEventListener('click', e => { const b = e.target.closest('button[data-del]'); if (!b) return; const d = rentOf(reJob); reSave({ pos: d.pos.filter(x => x.id !== b.dataset.del) }) });
+$('reAdd').addEventListener('click', () => { const d = rentOf(reJob); reSave({ pos: [...d.pos, { id: rid(6), key: '', text: 'Weitere Leistung', menge: 1, u: 'pausch', p: null, ust: reCfg().ust ?? 19, src: '' }] }) });
+$('reFmt').addEventListener('change', () => reSave({ fmt: $('reFmt').value }));
+$('reClose').addEventListener('click', () => $('dRe').close());
+$('reRedo').addEventListener('click', () => { const b = $('reRedo'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Änderungen gehen verloren'; return } delete b.dataset.sure; b.textContent = 'Neu aus dem Bericht berechnen'; const j = objs[reJob]; reSave({ pos: rePositions(j), lz: leistZeit(j) }) });
+$('rePrev').addEventListener('click', () => { const d = rentOf(reJob); rePrint(reDoc(draftAsRech(d), true)) });
+$('reDrop').addEventListener('click', () => { const b = $('reDrop'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich verwerfen?'; return } delete b.dataset.sure; b.textContent = 'Entwurf verwerfen'; putObj({ id: 'rent_' + reJob, type: 'rent', deleted: true, by: me.name, byId: me.id, t: Date.now() }); $('dRe').close() });
+// ---- Rechnung festschreiben ----
+function firmaSnap() { const c = reCfg(); return { name: firma() || c.name || '', str: c.str || '', plz: c.plz || '', ort: c.ort || '', tel: c.tel || '', mail: c.mail || '', web: c.web || '', stnr: c.stnr || '', ustid: c.ustid || '', iban: c.iban || '', bic: c.bic || '', bank: c.bank || '', inhaber: c.inhaber || '', hr: c.hr || '' } }
+function kundeSnap(name) { const k = kundeOf(name) || {}; return { name: name || '', person: k.person || '', adresse: k.adresse || '', email: k.email || '', ustid: k.ustid || '', nr: k.kdnr || '' } }
+function draftAsRech(d) { const c = reCfg(), now = Date.now(); return { nr: 'ENTWURF', n: 0, datum: now, faellig: now + (+c.ziel || 14) * 864e5, kunde: kundeSnap(d.kunde), firma: firmaSnap(), pos: d.pos, sums: reSums(d.pos), lz: d.lz, jobName: d.jobName, fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '', entwurf: true } }
+function reFehlt() { const f = firmaSnap(), out = []; if (!f.name) out.push('Firmenname'); if (!f.str || !f.plz || !f.ort) out.push('Firmenanschrift'); if (!f.stnr && !f.ustid) out.push('Steuernummer oder USt-IdNr.'); if (!f.iban) out.push('IBAN'); return out }
+async function nextReNr() {
+  const c = reCfg(), start = Math.max(1, +c.start || 1), have = rechs().reduce((m, r) => Math.max(m, r.n), 0);
+  if (FB && fbOn && FTFB.nextNr) return Math.max(await FTFB.nextNr(fbTid, 'rech', start - 1), have + 1);
+  return Math.max(start, have + 1);
+}
+const reNrTxt = n => (reCfg().prefix ?? 'RE-') + String(n).padStart(+reCfg().stellen || 4, '0');
+async function reMake(storno) {
+  if (me.role !== 'leiter') { note('Rechnungen erstellt der Chef/Admin.', true); return }
+  const miss = reFehlt(); if (miss.length) { $('reErr').textContent = 'Erst in den Einstellungen → Rechnungen ergänzen: ' + miss.join(', ') + '.'; return }
+  const d = storno ? null : rentOf(reJob); if (!storno && (!d || reMissing(d.pos))) return;
+  const btn = $('reMake'); btn.disabled = true;
+  try {
+    const n = await nextReNr(), c = reCfg(), now = Date.now();
+    const base = storno ? { ...storno, pos: storno.pos.map(x => ({ ...x, menge: -x.menge })), storno: storno.nr, intro: `Stornorechnung zu Rechnung ${storno.nr} vom ${new Date(storno.datum).toLocaleDateString('de-DE')}.`, schluss: '' }
+      : { job: d.job, jobName: d.jobName, kunde: kundeSnap(d.kunde), pos: d.pos.map(({ id, key, text, menge, u, p, ust, info }) => ({ id, key, text, menge, u, p, ust, info })), lz: d.lz, fmt: d.fmt, intro: c.intro || '', schluss: c.schluss || '' };
+    const r = { ...base, id: 'rech_' + n, type: 'rech', n, nr: reNrTxt(n), datum: now, faellig: storno ? now : now + (+c.ziel || 14) * 864e5, firma: firmaSnap(), sums: reSums(base.pos), by: me.name, byId: me.id, t: now };
+    if (objs[r.id]) throw new Error('Nummer schon vergeben');
+    if (!putObj(r)) throw new Error('nicht gespeichert');
+    if (!storno) { putObj({ id: 'rent_' + d.job, type: 'rent', deleted: true, by: me.name, byId: me.id, t: now + 1 }); const j = objs[d.job]; if (j) putObj({ ...j, billed: true, rech: r.nr, by: me.name, byId: me.id, t: now + 2 }) }
+    else { const j = objs[storno.job]; if (j) putObj({ ...j, billed: false, rech: null, by: me.name, byId: me.id, t: now + 2 }) }
+    if ($('dRe').open) $('dRe').close(); note(`Rechnung ${r.nr} erstellt und festgeschrieben.`); openRech(r.id);
+  } catch (err) { note('Rechnung konnte nicht erstellt werden: ' + (err.message || err), true) }
+  finally { btn.disabled = false }
+}
+$('reMake').addEventListener('click', () => reMake());
+// ---- Rechnung ansehen / drucken ----
+let rechId = null;
+function openRech(id) { rechId = id; const r = objs[id]; if (!r) return; $('rvTitle').textContent = `Rechnung ${r.nr}`; $('rvView').innerHTML = reDoc(r); const z = zahlOf(r.nr), st = rechs().some(s => s.storno === r.nr);
+  $('rvPaid').hidden = !!r.storno || st; $('rvPaid').textContent = z?.paid ? 'Als offen markieren' : 'Als bezahlt markieren'; $('rvStorno').hidden = !!r.storno || st || me.role !== 'leiter'; delete $('rvStorno').dataset.sure; $('rvStorno').textContent = 'Stornieren';
+  $('rvInfo').textContent = r.storno ? `Stornorechnung zu ${r.storno}.` : st ? 'Diese Rechnung wurde storniert.' : z?.paid ? `Bezahlt am ${new Date(z.paidT).toLocaleDateString('de-DE')}.` : `Offen · fällig am ${new Date(r.faellig).toLocaleDateString('de-DE')}. Format: ${FMT[r.fmt] || 'PDF'} (E-Rechnungs-Datei folgt mit dem nächsten Update).`;
+  $('dRech').showModal() }
+$('rvClose').addEventListener('click', () => $('dRech').close());
+$('rvPrint').addEventListener('click', () => { const r = objs[rechId]; rePrint(reDoc(r), `Rechnung ${r.nr} ${r.kunde?.name || ''}`) });
+$('rvPaid').addEventListener('click', () => { const r = objs[rechId], z = zahlOf(r.nr); putObj({ id: 'zahl_' + r.nr, type: 'zahl', nr: r.nr, paid: !z?.paid, paidT: Date.now(), by: me.name, byId: me.id, t: Math.max(Date.now(), (z?.t || 0) + 1) }); openRech(rechId) });
+$('rvStorno').addEventListener('click', () => { const b = $('rvStorno'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich stornieren? (erzeugt eine Stornorechnung)'; return } $('dRech').close(); reMake(objs[rechId]) });
+function rePrint(html, title) { $('printDoc').innerHTML = html; setTimeout(() => { const old = document.title; if (title) document.title = title; window.print(); document.title = old }, 300) }
+function reDoc(r) {
+  const f = r.firma || firmaSnap(), k = r.kunde || {}, c = reCfg(), col = /^#[0-9a-f]{6}$/i.test(c.farbe || '') ? c.farbe : '#1240e0', d = t => new Date(t).toLocaleDateString('de-DE');
+  const adr = [f.name, f.str, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  const lz = r.lz ? (d(r.lz.von) === d(r.lz.bis) ? d(r.lz.von) : d(r.lz.von) + ' – ' + d(r.lz.bis)) : '';
+  return `<div class="doc re" style="--rc:${col}">${r.entwurf ? '<div class="wm">ENTWURF</div>' : ''}
+  <div class="rh"><div>${logo() ? `<img class="lg" src="${logo()}" alt="">` : ''}<div class="fi">${esc(f.name)}</div></div><div class="rs">${esc(f.str)}<br>${esc([f.plz, f.ort].filter(Boolean).join(' '))}${f.tel ? '<br>Tel. ' + esc(f.tel) : ''}${f.mail ? '<br>' + esc(f.mail) : ''}${f.web ? '<br>' + esc(f.web) : ''}</div></div>
+  <div class="ra"><div><small>${esc(adr)}</small><br><b>${esc(k.name)}</b>${k.person ? '<br>' + esc(k.person) : ''}<br>${esc(k.adresse || '').replace(/,\s*/g, '<br>')}</div>
+  <table class="rm"><tr><td>Rechnungsnummer</td><td><b>${esc(r.nr)}</b></td></tr><tr><td>Rechnungsdatum</td><td>${d(r.datum)}</td></tr>${lz ? `<tr><td>Leistungszeitraum</td><td>${lz}</td></tr>` : ''}${k.nr ? `<tr><td>Kundennummer</td><td>${esc(k.nr)}</td></tr>` : ''}${r.jobName ? `<tr><td>Auftrag</td><td>${esc(r.jobName)}</td></tr>` : ''}</table></div>
+  <h2>${r.storno ? 'Stornorechnung' : 'Rechnung'} ${esc(r.nr)}</h2>${r.intro ? `<p style="white-space:pre-wrap">${esc(r.intro)}</p>` : ''}
+  <table><thead><tr><th>Pos.</th><th>Leistung</th><th class="n">Menge</th><th>Einheit</th><th class="n">Einzelpreis</th><th class="n">USt</th><th class="n">Betrag</th></tr></thead>
+  <tbody>${r.pos.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.text)}${x.info ? `<br><small>${esc(x.info)}</small>` : ''}</td><td class="n">${de(x.menge, 2)}</td><td>${esc(UNIT[x.u] || x.u)}</td><td class="n">${x.p == null ? '–' : eur(x.p)}</td><td class="n">${x.ust} %</td><td class="n">${x.p == null ? '–' : eur(r2(x.menge * x.p))}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="6">Summe netto</td><td class="n">${eur(r.sums.net)}</td></tr>${r.sums.tax.map(x => `<tr><td colspan="6">zzgl. ${x.ust} % USt auf ${eur(x.net)}</td><td class="n">${eur(x.tax)}</td></tr>`).join('')}<tr class="tot"><td colspan="6">Gesamtbetrag</td><td class="n">${eur(r.sums.gross)}</td></tr></tfoot></table>
+  ${r.storno ? '' : `<p>Bitte überweisen Sie den Betrag bis zum <b>${d(r.faellig)}</b> unter Angabe der Rechnungsnummer ${esc(r.nr)}.</p>`}${r.schluss ? `<p style="white-space:pre-wrap">${esc(r.schluss)}</p>` : ''}
+  <div class="rf"><div>${esc(f.name)}<br>${esc(f.str)}<br>${esc([f.plz, f.ort].filter(Boolean).join(' '))}${f.inhaber ? '<br>Inhaber: ' + esc(f.inhaber) : ''}</div><div>${f.stnr ? 'Steuernr.: ' + esc(f.stnr) + '<br>' : ''}${f.ustid ? 'USt-IdNr.: ' + esc(f.ustid) + '<br>' : ''}${f.hr ? esc(f.hr) : ''}</div><div>${f.bank ? esc(f.bank) + '<br>' : ''}${f.iban ? 'IBAN: ' + esc(f.iban) + '<br>' : ''}${f.bic ? 'BIC: ' + esc(f.bic) : ''}</div></div>${c.fuss ? `<p class="rfx">${esc(c.fuss)}</p>` : ''}</div>`;
+}
+// ---- Abrechnung (Liste) ----
+function renderBill() {
+  const signed = alive().filter(o => o.type === 'job' && repOf(o.id)?.sign).sort((a, b) => repOf(b.id).sign.t - repOf(a.id).sign.t);
+  const ready = signed.filter(j => !j.billed && !rentOf(j.id) && !rechOfJob(j.id)), drafts = alive().filter(o => o.type === 'rent').sort((a, b) => b.t - a.t), rs = rechs();
+  const old = ready.filter(j => Date.now() - repOf(j.id).sign.t > 150 * 864e5).length;
+  $('billRows').innerHTML = (old ? `<tr><td colspan="8" style="color:var(--red);font-weight:600">⚠ ${old} Bericht${old > 1 ? 'e sind' : ' ist'} älter als 5 Monate. Rechnungen müssen spätestens 6 Monate nach der Leistung gestellt werden.</td></tr>` : '') + (ready.length ? ready.map(j => { const r = repOf(j.id), d = repData(j.id), t = totals(d.rows);
+    return `<tr><td>${esc(r.nr || '')}</td><td>${esc(j.kunde || '')}</td><td>${esc(j.name)}</td><td>${esc(new Date(r.sign.t).toLocaleDateString('de-DE'))}<br><span class="muted">${esc(r.sign.name)}</span></td>
+    <td class="n">${de(t.arbeit + t.fahrt, 2)}</td><td class="n">${de(t.mh, 2)}</td><td class="n">${de(t.liter, 0)}</td>
+    <td><button data-b="doc" data-id="${esc(j.id)}">Bericht</button> <button data-b="frei" data-id="${esc(j.id)}" class="pri">Zur Abrechnung freigeben</button> <button data-b="paid" data-id="${esc(j.id)}" title="Ohne Rechnung aus dieser App (z.B. im alten Programm abgerechnet)">Woanders abgerechnet</button></td></tr>` }).join('')
+    : '<tr><td colspan="8" class="empty">Keine unterschriebenen Berichte offen.</td></tr>');
+  $('rentRows').innerHTML = drafts.length ? drafts.map(d => { const s = reSums(d.pos); return `<tr><td>${esc(d.kunde)}</td><td>${esc(d.jobName)}</td><td>${esc(FMT[d.fmt] || '')}</td><td class="n">${eur(s.net)}</td><td>${d.missing ? `<b style="color:var(--red)">${d.missing} Preis${d.missing > 1 ? 'e fehlen' : ' fehlt'}</b>` : '<span style="color:var(--green,#0b6e40)">bereit</span>'}</td><td><button data-b="re" data-id="${esc(d.job)}" class="pri">Öffnen</button></td></tr>` }).join('') : '<tr><td colspan="6" class="empty">Keine Entwürfe.</td></tr>';
+  $('rechRows').innerHTML = rs.length ? rs.map(r => { const z = zahlOf(r.nr), st = rs.some(s => s.storno === r.nr), due = !r.storno && !st && !z?.paid && Date.now() > r.faellig;
+    return `<tr><td><b>${esc(r.nr)}</b></td><td>${new Date(r.datum).toLocaleDateString('de-DE')}</td><td>${esc(r.kunde?.name || '')}</td><td>${esc(r.jobName || '')}</td><td class="n">${eur(r.sums.gross)}</td>
+    <td>${r.storno ? 'Storno zu ' + esc(r.storno) : st ? 'storniert' : z?.paid ? '<span style="color:#0b6e40">bezahlt</span>' : due ? '<b style="color:var(--red)">überfällig</b>' : 'offen'}</td><td><button data-b="rv" data-id="${esc(r.id)}">Ansehen</button></td></tr>` }).join('') : '<tr><td colspan="7" class="empty">Noch keine Rechnungen.</td></tr>';
+}
+$('p-bill').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (!b) return; const j = objs[b.dataset.id];
+  if (b.dataset.b === 'doc' && j) showDoc(j.id);
+  if (b.dataset.b === 'paid' && j) putObj({ ...j, billed: !j.billed, by: me.name, byId: me.id, t: Date.now() });
+  if (b.dataset.b === 'frei' && j) reFreigabe(j);
+  if (b.dataset.b === 're') openRe(b.dataset.id);
+  if (b.dataset.b === 'rv') openRech(b.dataset.id) });
+// ---- Einstellungen: Rechnungen ----
+const RE_F = ['name', 'str', 'plz', 'ort', 'tel', 'mail', 'web', 'inhaber', 'stnr', 'ustid', 'hr', 'bank', 'iban', 'bic', 'ziel', 'prefix', 'stellen', 'start', 'intro', 'schluss', 'fuss', 'farbe', 'fmt'];
+function reSetUi() {
+  const c = reCfg(); for (const f of RE_F) { const el = $('rs_' + f); if (el) el.value = c[f] ?? (f === 'ziel' ? 14 : f === 'prefix' ? 'RE-' : f === 'stellen' ? 4 : f === 'start' ? 1 : f === 'farbe' ? '#1240e0' : f === 'fmt' ? 'zugferd' : '') }
+  $('rs_ust').value = String(c.ust ?? 19); const a = objs.cfg?.pAnf || {}; $('rs_anfE').value = a.e || 'h'; $('rs_anfP').value = a.p != null ? de(a.p, 2) : '';
+  const push = c.push || []; $('rs_push').innerHTML = staffIds().map(([id, n]) => `<label><input type="checkbox" value="${esc(id)}" ${push.includes(id) ? 'checked' : ''}> ${esc(n)}</label>`).join('') || '<span class="muted">Keine Chefs/Disponenten im Team.</span>';
+  $('rs_next').textContent = `Nächste Rechnungsnummer: ${reNrTxt(Math.max(+c.start || 1, rechs().reduce((m, r) => Math.max(m, r.n), 0) + 1))}`;
+  const pm = Object.entries(objs.cfg?.pMat || {}); $('rs_mat').innerHTML = pm.length ? pm.map(([k, v]) => `<li>${esc(k.slice(2).replace('|', ' / '))}: ${eur(v.p)} <button type="button" data-mdel="${esc(k)}">entfernen</button></li>`).join('') : '<li class="muted">Noch keine – werden beim Abrechnen mit „für alle merken“ gespeichert.</li>';
+}
+$('rsSave').addEventListener('click', () => {
+  const c = { ...reCfg() }; for (const f of RE_F) { const el = $('rs_' + f); if (el) c[f] = el.value.trim() }
+  c.iban = c.iban.replace(/\s+/g, '').toUpperCase(); if (c.iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(c.iban)) { $('rsMsg').textContent = 'Die IBAN sieht nicht richtig aus.'; return }
+  c.ust = +$('rs_ust').value; c.push = [...$('rs_push').querySelectorAll('input:checked')].map(i => i.value);
+  const ap = pnum($('rs_anfP').value); const pAnf = ap == null ? null : { e: $('rs_anfE').value, p: ap, ust: c.ust };
+  putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), re: c, pAnf, by: me.name, byId: me.id, t: Date.now() }); $('rsMsg').textContent = 'Gespeichert.'; reSetUi();
+});
+$('rs_mat').addEventListener('click', e => { const b = e.target.closest('button[data-mdel]'); if (!b) return; const pm = { ...(objs.cfg?.pMat || {}) }; delete pm[b.dataset.mdel]; putObj({ ...objs.cfg, pMat: pm, by: me.name, byId: me.id, t: Date.now() }); reSetUi() });
+$('settingsBtn').addEventListener('click', () => { reSetUi(); $('rsMsg').textContent = '' });
+// ---- Staffel-Editor (für Dienstleistung und Kundenpreise) ----
+function stEditor(box, list, unit) {
+  const draw = () => { box.innerHTML = list.map((s, i) => `<div class="strow">ab <input data-i="${i}" data-k="ab" inputmode="decimal" value="${s.ab != null ? esc(de(s.ab, 2).replace(/,00$/, '')) : ''}"> ${esc(UNIT[unit()] || '')} → <input data-i="${i}" data-k="p" inputmode="decimal" value="${s.p != null ? esc(de(s.p, 2)) : ''}"> € <button type="button" data-x="${i}">✕</button></div>`).join('') + '<button type="button" data-add="1">+ Staffel-Stufe</button>' };
+  box.oninput = e => { const i = e.target.dataset.i; if (i != null) list[i][e.target.dataset.k] = pnum(e.target.value) };
+  box.onclick = e => { if (e.target.dataset.add) { list.push({ ab: null, p: null }); draw() } if (e.target.dataset.x != null) { list.splice(+e.target.dataset.x, 1); draw() } };
+  draw(); return list;
+}
+const stClean = l => l.filter(s => s.ab != null && s.p != null && s.ab > 0 && s.p >= 0).sort((a, b) => a.ab - b.ab);
+// ---- Kundenpreise im Kunden-Dialog ----
+let kpEdit = {};
+function kuPreisUi() {
+  const w = $('kuPreisW'); w.hidden = !editKunde || me.role !== 'leiter'; if (w.hidden) return;
+  kpEdit = JSON.parse(JSON.stringify(editKunde.preise || {}));
+  $('kuFmt').value = editKunde.reFmt || ''; $('kuNr').value = editKunde.kdnr || ''; $('kuUstid').value = editKunde.ustid || '';
+  const rows = [...dienste().map(d => ['d:' + kKey(d.name), d.name, d.abr || 'h', d.preis]), ['anf', 'Anfahrt', objs.cfg?.pAnf?.e || 'h', objs.cfg?.pAnf]];
+  $('kuPreise').innerHTML = rows.map(([k, n, u, sp]) => { const x = kpEdit[k] || {}; return `<tr data-k="${esc(k)}" data-u="${esc(u)}"><td>${esc(n)}</td><td class="n">${sp?.p != null ? eur(sp.p) + ' / ' + esc(UNIT[u]) + (sp.s?.length ? ' (Staffel)' : '') : '–'}</td><td><input class="kpP" inputmode="decimal" placeholder="Standard" value="${x.p != null ? esc(de(x.p, 2)) : ''}" style="width:100px"> € / ${esc(UNIT[u])}</td><td><div class="kpS"></div></td></tr>` }).join('');
+  $('kuPreise').querySelectorAll('tr[data-k]').forEach(tr => { const k = tr.dataset.k, x = kpEdit[k] || (kpEdit[k] = {}); x.s = x.s || []; stEditor(tr.querySelector('.kpS'), x.s, () => tr.dataset.u) });
+}
+function kuPreisSave() {
+  if (!editKunde || me.role !== 'leiter') return {};
+  $('kuPreise').querySelectorAll('tr[data-k]').forEach(tr => { const x = kpEdit[tr.dataset.k] || {}; x.p = pnum(tr.querySelector('.kpP').value) ?? null; x.s = stClean(x.s || []) });
+  const preise = {}; for (const [k, x] of Object.entries(kpEdit)) if (x.p != null || x.s?.length) preise[k] = { p: x.p ?? x.s[0]?.p, s: x.s, ...(x.ust != null ? { ust: x.ust } : {}) };
+  return { preise, reFmt: $('kuFmt').value, kdnr: $('kuNr').value.trim(), ustid: $('kuUstid').value.trim() };
+}
 
 // ---------- Start ----------
 $('eFrom').value = dayStr(midnight(6)); $('eTo').value = dayStr(Date.now());

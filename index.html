@@ -313,6 +313,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
     <div class="pg" id="pg2">
       <div class="pgrid">
         <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
+        <button id="prBtn" hidden style="border-left-color:#c22">💶 Fehlende Preise</button>
         <button id="listBtn">🕒 Liste &amp; Stunden</button>
         <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
       </div>
@@ -323,6 +324,11 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   </div>
 </section>
 
+<dialog id="dPr">
+  <div class="dh"><h2>Fehlende Preise</h2><button id="prClose">Schließen</button></div>
+  <div class="db"><p class="info" style="margin-top:0">Preise netto in €. Die Rechnung selbst erstellt der Chef im Büro.</p><div id="prList"></div><p class="err" id="prErr"></p>
+    <button type="button" class="pri" id="prSave" style="width:100%">Preise speichern</button></div>
+</dialog>
 <dialog id="dKu">
   <div class="dh"><h2>Kunden &amp; Flächen</h2><button id="kuClose">Schließen</button></div>
   <div class="db">
@@ -986,7 +992,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '20.12.2026 / 40';
+const APP_VER = '23.12.2026 / 41';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1058,7 +1064,8 @@ function putObj(o, fromNet, quiet) {
   objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img);
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
-  else if (o.type === 'job' || o.type === 'korr') scheduleNews();
+  else if (o.type === 'job' || o.type === 'korr' || o.type === 'rent') scheduleNews();
+  if (o.type === 'rent') try { prUi() } catch {}
   if (o.id === 'cfg') try { logoHead() } catch {}
   if (o.type === 'kick' || o.type === 'dev') try { if (o.type === 'kick') devKickCheck(o); renderDevs() } catch {}
   return true;
@@ -3377,6 +3384,33 @@ $('kvJobs').addEventListener('click', e => {
 });
 $('kvAreas').addEventListener('click', () => $('kuBtn').click());
 $('kvOut').addEventListener('click', () => FTFB.logout().then(() => location.reload()));
+// ---------- Fehlende Preise in Rechnungsentwürfen ----------
+const PR_U = { h: 'Std.', ha: 'ha', t: 't', pausch: 'pauschal', stk: 'Stk.' };
+const prDrafts = () => alive().filter(o => o.type === 'rent' && o.missing && canAll());
+function prUi() { const n = prDrafts().reduce((s, o) => s + o.missing, 0); $('prBtn').hidden = !n; $('prBtn').textContent = `💶 Fehlende Preise (${n})` }
+function prRender() {
+  $('prList').innerHTML = prDrafts().map(d => `<h3 style="margin:10px 0 4px">${esc(d.kunde || '')} · ${esc(d.jobName)}</h3>` + d.pos.filter(x => x.p == null || x.p === '').map(x => `<div class="two" data-d="${esc(d.id)}" data-p="${esc(x.id)}" style="align-items:end"><div><label>${esc(x.text)} · ${esc(de(x.menge, 2))} ${esc(PR_U[x.u] || x.u)}</label><input class="prP" inputmode="decimal" placeholder="€ je ${esc(PR_U[x.u] || x.u)}"></div>${me.role === 'leiter' && x.key ? `<div><select class="prK"><option value="">nur diese Rechnung</option><option value="k">für ${esc(d.kunde || 'Kunden')} merken</option><option value="a">für alle merken</option></select></div>` : ''}</div>`).join('')).join('') || '<p class="info">Keine fehlenden Preise.</p>';
+}
+$('prBtn').addEventListener('click', () => { prRender(); $('prErr').textContent = ''; $('dPr').showModal() });
+$('prClose').addEventListener('click', () => $('dPr').close());
+$('prSave').addEventListener('click', () => {
+  const by = {}; let bad = 0, n = 0;
+  $('prList').querySelectorAll('div[data-p]').forEach(r => { const v = r.querySelector('.prP').value.trim(); if (!v) return; const p = +v.replace(/\./g, '').replace(',', '.'); if (isNaN(p) || p < 0) { bad++; return } (by[r.dataset.d] ||= []).push([r.dataset.p, p, r.querySelector('.prK')?.value || '']) });
+  if (bad) { $('prErr').textContent = 'Bitte nur Zahlen eintragen, z.B. 45,50'; return }
+  let i = 0;
+  for (const [id, xs] of Object.entries(by)) { const d = objs[id]; if (!d) continue; const pos = d.pos.map(x => ({ ...x }));
+    for (const [pid, p, keep] of xs) { const x = pos.find(y => y.id === pid); if (!x) continue; x.p = p; x.src = ''; n++;
+      if (keep === 'k') { const k = alive().find(o => o.type === 'kunde' && (o.name || '').trim().toLowerCase() === (d.kunde || '').trim().toLowerCase()) || { id: rid(12), type: 'kunde', name: d.kunde };
+        putObj({ ...k, preise: { ...(k.preise || {}), [x.key]: { ...(k.preise?.[x.key] || {}), p, ust: x.ust } }, by: me.name, byId: me.id, t: Date.now() + i++ }) }
+      if (keep === 'a') { const cfg = objs.cfg || { id: 'cfg', type: 'cfg' };
+        if (x.key.startsWith('d:')) { const dd = alive().find(o => o.type === 'dienst' && o.name.toLowerCase() === x.key.slice(2)); if (dd) putObj({ ...dd, preis: { ...(dd.preis || {}), p, ust: x.ust }, by: me.name, byId: me.id, t: Date.now() + i++ }) }
+        else if (x.key === 'anf') putObj({ ...cfg, pAnf: { ...(cfg.pAnf || {}), e: x.u === 'pausch' ? 'pausch' : 'h', p, ust: x.ust }, by: me.name, byId: me.id, t: Date.now() + i++ });
+        else putObj({ ...cfg, pMat: { ...(cfg.pMat || {}), [x.key]: { p, ust: x.ust } }, by: me.name, byId: me.id, t: Date.now() + i++ }) } }
+    putObj({ ...d, pos, missing: pos.filter(x => x.p == null || x.p === '').length, by: me.name, byId: me.id, t: Math.max(Date.now() + i++, d.t + 1) });
+  }
+  $('dPr').close(); prUi(); note(n ? `${n} Preis${n > 1 ? 'e' : ''} gespeichert.` : 'Nichts eingetragen.');
+});
+setTimeout(() => { try { prUi() } catch {} }, 0);
 function fbTeamUi() {
   $('tFb').hidden = !FB; $('tRole').disabled = !!FB; $('tNew').hidden = !!FB;
   if (!FB) return;
@@ -3579,6 +3613,13 @@ function checkNews() {
       }
     }
   }
+  // Rechnungsentwurf mit fehlenden Preisen (nur an die eingestellten Personen)
+  const seenP = load('gpstrack.seenp', {});
+  for (const o of alive()) if (o.type === 'rent' && o.missing && (o.push || []).includes(me.id) && seenP[o.id] !== o.missing) {
+    seenP[o.id] = o.missing; msgs.push(`Preis fehlt: ${o.missing} Position${o.missing > 1 ? 'en' : ''} im Rechnungsentwurf „${o.jobName}“${o.kunde ? ' (' + o.kunde + ')' : ''}. Unter Mehr → „Fehlende Preise“ eintragen.`);
+    notify('Preis fehlt: ' + (o.kunde || o.jobName), `${o.missing} Position${o.missing > 1 ? 'en' : ''} ohne Preis – bitte eintragen.`, 'rent_' + o.id);
+  }
+  save('gpstrack.seenp', seenP);
   save('gpstrack.seen', seen); save('gpstrack.seenk', seenK);
   if (msgs.length) note(msgs.join(' '));
 }
