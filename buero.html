@@ -197,6 +197,11 @@ body.mapBig #drawBtns button{min-height:44px}
   body.paneBig #paneBig{background:var(--cobalt)!important;color:#fff!important}
 }
 .klinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.klink{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #c9cfe0;background:#fff;color:#1240e0}.klink.knav{background:#1240e0;color:#fff;border-color:#1240e0}.klink.ktel{background:#e3f5ec;color:#0d6b3d;border-color:#9fd8b8}table.kcard{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.kcard th{text-align:left;color:var(--muted);font-weight:500;padding:3px 8px 3px 0;width:120px;vertical-align:top}table.kcard td{padding:3px 0}
+/* Abrechnung: Karte klein (PC) bzw. ausgeblendet (Handy), auf Klick groß */
+body.billV:not(.mapOpen) main{grid-template-columns:1fr!important;grid-template-rows:170px auto!important}
+body.billV:not(.mapOpen) #mapW{min-height:0;border-right:0;border-bottom:1px solid var(--line)}
+body.billV:not(.mapOpen) #mapCtl{display:none!important}
+@media(max-width:700px){body.billV:not(.mapOpen) main{grid-template-rows:auto!important}body.billV:not(.mapOpen) #mapW{display:none}body.billV:not(.mapOpen) #paneBig{display:none}}
 </style>
 </head>
 <body>
@@ -284,6 +289,7 @@ body.mapBig #drawBtns button{min-height:44px}
       <div class="scroll"><table><thead><tr><th>Kunde</th><th>Adresse</th><th>Kontakt</th><th class="n">Flächen</th><th class="n">Aufträge</th><th></th></tr></thead><tbody id="kRows"></tbody></table></div>
     </div>
     <div class="pane" id="p-bill" hidden>
+      <button type="button" id="billMap" style="float:right;margin:8px 0 0 8px">🗺 Karte größer</button>
       <h3>1. Unterschriebene Lieferscheine – zur Abrechnung freigeben</h3>
       <div class="bar" style="margin:0 0 6px"><button id="reSammel" type="button">Sammelrechnung (mehrere Aufträge eines Kunden, z.B. Monatsrechnung)</button></div>
       <div class="scroll"><table><thead><tr><th>Nr.</th><th>Kunde</th><th>Auftrag</th><th>Unterschrieben</th><th class="n">Std.</th><th class="n">Masch.-Std.</th><th class="n">Diesel l</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
@@ -2099,7 +2105,12 @@ $('paneBig').addEventListener('click', () => { const on = document.body.classLis
 let tab = 'live';
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tab = b.dataset.t;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-' + tab); schedule() });
+  document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-' + tab); billView(); schedule() });
+function billView() { document.body.classList.toggle('billV', tab === 'bill'); if (tab !== 'bill') document.body.classList.remove('mapOpen');
+  $('billMap').textContent = document.body.classList.contains('mapOpen') ? '🗺 Karte kleiner' : matchMedia('(max-width:700px)').matches ? '🗺 Karte zeigen' : '🗺 Karte größer';
+  setTimeout(() => { try { map.invalidateSize() } catch {} }, 120) }
+addEventListener('resize', () => { if (tab === 'bill') billView() });
+$('billMap').addEventListener('click', () => { document.body.classList.toggle('mapOpen'); billView() });
 $('settingsBtn').addEventListener('click', () => { $('sFirma').value = firma(); logoUi(); $('sName').value = me.name === 'Büro' ? '' : me.name;
   $('sLink').value = FB ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#fb=${fbTid}` : team ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#team=${team.room}.${team.key}` : '';
   $('sLeave').textContent = FB ? 'Abmelden' : 'Team trennen'; $('sFb').hidden = !FB; renderMembers(); $('dSet').showModal() });
