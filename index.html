@@ -1068,7 +1068,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 50';
+const APP_VER = '27.12.2026 / 51';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld

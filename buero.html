@@ -202,6 +202,15 @@ body.billV:not(.mapOpen) main{grid-template-columns:1fr!important;grid-template-
 body.billV:not(.mapOpen) #mapW{min-height:0;border-right:0;border-bottom:1px solid var(--line)}
 body.billV:not(.mapOpen) #mapCtl{display:none!important}
 @media(max-width:700px){body.billV:not(.mapOpen) main{grid-template-rows:auto!important}body.billV:not(.mapOpen) #mapW{display:none}body.billV:not(.mapOpen) #paneBig{display:none}}
+/* Handy: Kartenknöpfe hinter einem Knopf „☰ Karte“, damit man die Karte sieht */
+#mcTog{display:none}
+@media(max-width:700px){
+  #mcTog{display:block;position:absolute;left:54px;top:10px;z-index:1001;min-height:36px;font-size:13px;padding:0 12px;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+  #mapCtl{display:none;top:52px;left:10px;right:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+  body.mcOpen #mapCtl{display:flex}body.mcOpen #mcTog{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+  #locBtn{font-size:12px;min-height:32px;padding:0 8px}
+}
+body.mapBig #mcTog,body.billV:not(.mapOpen) #mcTog{display:none!important}
 </style>
 </head>
 <body>
@@ -253,6 +262,7 @@ body.billV:not(.mapOpen) #mapCtl{display:none!important}
   <div id="mapW">
     <div id="map"></div>
     <button id="locBtn" type="button" title="Karte auf meinen Standort zentrieren">◎ Mein Standort</button>
+    <button id="mcTog" type="button" aria-expanded="false">☰ Karte</button>
     <div id="mapCtl">
       <button data-f="1" class="on">Spuren heute</button><button data-f="3">3 Tage</button><button data-f="7">7 Tage</button><button data-f="0">Keine Spuren</button><button id="fitAll">Alle zeigen</button><button id="drawBtn" title="Neue Fläche auf der Karte einzeichnen">+ Fläche zeichnen</button><button id="nameBtn" title="Flächennamen auf der Karte aus- oder einblenden">Namen aus</button>
     </div>
@@ -537,6 +547,11 @@ body.billV:not(.mapOpen) #mapCtl{display:none!important}
     <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin-top:10px"><label>Art<select id="rdArt"><option value="re">Rechnung</option><option value="teil">Teilrechnung (Zwischenabrechnung)</option><option value="schluss">Schlussrechnung</option></select></label>
     <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="rdSplit" style="width:auto"> Positionen je Tag einzeln aufführen</label></div>
     <p id="rdMsg"></p><div class="bar"><button class="pri" id="rdGo">Entwurf anlegen</button></div></div>
+</dialog>
+<dialog id="dPrev">
+  <div class="dh"><h2>Rechnungsvorschau</h2><button type="button" id="pvClose">Schließen</button></div>
+  <div class="db"><p class="muted" style="margin-top:0">Entwurf – so sieht die Rechnung aus. Zum Vergrößern mit zwei Fingern zoomen.</p><div id="pvWrap" style="overflow:hidden"><div id="pvView" style="transform-origin:0 0"></div></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" type="button" id="pvPrint">Drucken / PDF</button></div></div>
 </dialog>
 <dialog id="dRech">
   <div class="dh"><h2 id="rvTitle">Rechnung</h2><button id="rvClose">Schließen</button></div>
@@ -2110,6 +2125,8 @@ function billView() { document.body.classList.toggle('billV', tab === 'bill'); i
   $('billMap').textContent = document.body.classList.contains('mapOpen') ? '🗺 Karte kleiner' : matchMedia('(max-width:700px)').matches ? '🗺 Karte zeigen' : '🗺 Karte größer';
   setTimeout(() => { try { map.invalidateSize() } catch {} }, 120) }
 addEventListener('resize', () => { if (tab === 'bill') billView() });
+$('mcTog').addEventListener('click', () => { const on = document.body.classList.toggle('mcOpen'); $('mcTog').setAttribute('aria-expanded', on); $('mcTog').textContent = on ? '✕ schließen' : '☰ Karte' });
+$('mapCtl').addEventListener('click', e => { if (e.target.closest('button') && matchMedia('(max-width:700px)').matches) { document.body.classList.remove('mcOpen'); $('mcTog').textContent = '☰ Karte' } });
 $('billMap').addEventListener('click', () => { document.body.classList.toggle('mapOpen'); billView() });
 $('settingsBtn').addEventListener('click', () => { $('sFirma').value = firma(); logoUi(); $('sName').value = me.name === 'Büro' ? '' : me.name;
   $('sLink').value = FB ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#fb=${fbTid}` : team ? `${location.origin}${location.pathname.replace(/buero\.html$/, '')}#team=${team.room}.${team.key}` : '';
@@ -2356,7 +2373,13 @@ $('reFmt').addEventListener('change', () => reSave({ fmt: $('reFmt').value }));
 $('reClose').addEventListener('click', () => $('dRe').close());
 $('reRedo').addEventListener('click', () => { const b = $('reRedo'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich? Änderungen gehen verloren'; return } delete b.dataset.sure; b.textContent = 'Neu aus dem Bericht berechnen'; const d = rentById(reId); reSave({ pos: rePosMulti(djobs(d), d.split) }) });
 $('reDays').addEventListener('click', () => openDayPick({ draft: rentById(reId) }));
-$('rePrev').addEventListener('click', () => { const d = rentById(reId); rePrint(reDoc(draftAsRech(d), true)) });
+// Vorschau auf dem Bildschirm (Handy: Drucken klappt dort oft nicht direkt), auf Bildschirmbreite verkleinert
+let pvHtml = '';
+function pvFit() { const v = $('pvView'), w = $('pvWrap').clientWidth, d = v.firstElementChild; if (!d) return; v.style.transform = ''; d.style.width = '720px'; const dw = Math.max(720, d.scrollWidth); d.style.width = dw + 'px'; sc = Math.min(1, w / dw); v.style.transform = `scale(${sc})`; $('pvWrap').style.height = (d.offsetHeight * sc) + 'px' }
+$('rePrev').addEventListener('click', () => { const d = rentById(reId); if (!d) return; pvHtml = reDoc(draftAsRech(d), true); $('pvView').innerHTML = pvHtml; $('dPrev').showModal(); requestAnimationFrame(pvFit) });
+$('pvClose').addEventListener('click', () => $('dPrev').close());
+$('pvPrint').addEventListener('click', () => { $('dPrev').close(); rePrint(pvHtml, 'Rechnungsentwurf') });
+addEventListener('resize', () => { if ($('dPrev').open) pvFit() });
 $('reDrop').addEventListener('click', () => { const b = $('reDrop'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich verwerfen?'; return } delete b.dataset.sure; b.textContent = 'Entwurf verwerfen'; putObj({ id: reId, type: 'rent', deleted: true, by: me.name, byId: me.id, t: Date.now() }); $('dRe').close() });
 // ---- Rechnung festschreiben ----
 function firmaSnap() { const c = reCfg(); return { name: firma() || c.name || '', str: c.str || '', plz: c.plz || '', ort: c.ort || '', tel: c.tel || '', mail: c.mail || '', web: c.web || '', stnr: c.stnr || '', ustid: c.ustid || '', iban: c.iban || '', bic: c.bic || '', bank: c.bank || '', inhaber: c.inhaber || '', hr: c.hr || '' } }
@@ -2395,10 +2418,10 @@ function openRech(id) { rechId = id; const r = objs[id]; if (!r) return; $('rvTi
   $('rvInfo').textContent = r.storno ? `Stornorechnung zu ${r.storno}.` : st ? 'Diese Rechnung wurde storniert.' : z?.paid ? `Bezahlt am ${new Date(z.paidT).toLocaleDateString('de-DE')}.` : `Offen · fällig am ${new Date(r.faellig).toLocaleDateString('de-DE')}. Format: ${FMT[r.fmt] || 'PDF'} (E-Rechnungs-Datei folgt mit dem nächsten Update).`;
   $('dRech').showModal() }
 $('rvClose').addEventListener('click', () => $('dRech').close());
-$('rvPrint').addEventListener('click', () => { const r = objs[rechId]; rePrint(reDoc(r), `Rechnung ${r.nr} ${r.kunde?.name || ''}`) });
+$('rvPrint').addEventListener('click', () => { const r = objs[rechId]; const back = () => { removeEventListener('afterprint', back); openRech(rechId) }; addEventListener('afterprint', back); rePrint(reDoc(r), `Rechnung ${r.nr} ${r.kunde?.name || ''}`) });
 $('rvPaid').addEventListener('click', () => { const r = objs[rechId], z = zahlOf(r.nr); putObj({ id: 'zahl_' + r.nr, type: 'zahl', nr: r.nr, paid: !z?.paid, paidT: Date.now(), by: me.name, byId: me.id, t: Math.max(Date.now(), (z?.t || 0) + 1) }); openRech(rechId) });
 $('rvStorno').addEventListener('click', () => { const b = $('rvStorno'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich stornieren? (erzeugt eine Stornorechnung)'; return } $('dRech').close(); reMake(objs[rechId]) });
-function rePrint(html, title) { $('printDoc').innerHTML = html; setTimeout(() => { const old = document.title; if (title) document.title = title; window.print(); document.title = old }, 300) }
+function rePrint(html, title) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); $('printDoc').innerHTML = html; setTimeout(() => { const old = document.title; if (title) document.title = title; window.print(); document.title = old }, 300) }
 function reDoc(r) {
   const f = r.firma || firmaSnap(), k = r.kunde || {}, c = reCfg(), col = /^#[0-9a-f]{6}$/i.test(c.farbe || '') ? c.farbe : '#1240e0', d = t => new Date(t).toLocaleDateString('de-DE');
   const adr = [f.name, f.str, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
