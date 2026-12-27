@@ -1,6 +1,6 @@
 # Personal und Lohn – Plan und Wünsche (Stand 23.12.2026)
 
-Noch nicht gebaut.
+Gebaut (27.12.2026, Version 54): Auslagen mit Beleg (Handy „👤 Mitarbeiter“), Prüfen/Bestätigen/Ablehnen mit Begründung/Ausgezahlt/Mit Lohn im Büro unter „Personal“, Mitarbeiterakte mit Dokumenten. Noch offen: Stundenkonto/Überstunden, Urlaub, Übergabe an die Lohnabrechnung.
 
 ## Bereich „Mitarbeiter“ in der App
 - Eigener Knopf **„Mitarbeiter“** in der Handy-App

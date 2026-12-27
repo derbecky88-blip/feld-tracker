@@ -156,7 +156,7 @@ pre.out{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--zon
 #logoH:not([hidden])+h1{display:none}
 /* Kundenzugang: nur ansehen + eigene Flächen pflegen */
 #kuView{display:none}body.kunde #kuView{display:block;padding:8px 16px 12px}
-body.kunde :is(#pTabs,#jobRow,#mini,.ctl,#listBtn,#teamBtn2,#teamBtn,#devW,#allAW,.gpsrow,#addPt,#kuShow,#kuCard,#eDel,#bigBtn){display:none!important}
+body.kunde :is(#maBtn,#hMa,#pTabs,#jobRow,#mini,.ctl,#listBtn,#teamBtn2,#teamBtn,#devW,#allAW,.gpsrow,#addPt,#kuShow,#kuCard,#eDel,#bigBtn){display:none!important}
 body.kunde #pg2{display:none}body.kunde #pg1{display:none}body.kunde #pg0{display:block!important}
 #kuView h3{margin:4px 0 6px}#kuView .kj{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 10px;margin:0 0 8px}
 #kuView .kj b{display:block;font-size:16px}#kuView .kj small{color:var(--mut,#667)}#kuView .kj ul{margin:6px 0;padding-left:18px}#kuView .kj li.ok{color:#0b6e40}
@@ -278,7 +278,7 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 .hj{border:1px solid var(--line);border-left:6px solid var(--cobalt);border-radius:14px;padding:12px;margin-bottom:10px}
 .hj .t{font-weight:700;font-size:17px}.hj .s{color:var(--muted);font-size:14px;margin:2px 0}.hj .p{font-size:14px;margin:4px 0;font-weight:600}
 .hj .a{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hj .a .go{grid-column:1/-1;min-height:58px}
-.hj .a button{min-height:48px}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
+.hj .a button{min-height:48px}.btnlike{display:flex;align-items:center;justify-content:center;min-height:58px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;background:var(--bg)}.mau{border:1px solid var(--line);border-left:5px solid var(--cobalt);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mau .t{display:flex;gap:8px;justify-content:space-between;font-weight:700}.mau .s{font-size:13px;color:var(--muted)}.mst{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:light-dark(#e8eaf0,#2a3150)}.mst.ok{background:light-dark(#dcf3e6,#123d27);color:light-dark(#0b6e40,#7ee2a8)}.mst.no{background:light-dark(#fde8e8,#4a1a1a);color:light-dark(#b00,#ff9a9a)}.mst.bez{background:light-dark(#dbe4ff,#1b2a5a);color:light-dark(#1240e0,#9db4ff)}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
 </style>
 </head>
 <body>
@@ -321,7 +321,7 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
         <button class="act" id="end" disabled>Feierabend</button>
       </nav>
       <div id="homeJobs"><h3 id="hJobsH">Meine Aufträge</h3><div id="hJobs"></div>
-        <div class="hbt"><button type="button" id="hDispo" class="pri" hidden>🗂 Disposition<br><small id="hDispoS"></small></button><button type="button" id="hAll">📋 Alle Aufträge / neuer Auftrag</button><button type="button" id="hMap">🗺 Karte zeigen</button></div></div>
+        <div class="hbt"><button type="button" id="hDispo" class="pri" hidden>🗂 Disposition<br><small id="hDispoS"></small></button><button type="button" id="hMa">👤 Mitarbeiter – Auslagen &amp; Dokumente</button><button type="button" id="hAll">📋 Alle Aufträge / neuer Auftrag</button><button type="button" id="hMap">🗺 Karte zeigen</button></div></div>
     </div>
     <div class="pg" id="pg1">
       <p class="pinfo" id="pJobInfo"></p>
@@ -344,6 +344,7 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
     </div>
     <div class="pg" id="pg2">
       <div class="pgrid">
+        <button id="maBtn">👤 Mitarbeiter<br><small>Auslagen, Dokumente</small></button>
         <button id="chBtn" hidden>💬 Auftrags-Chats</button>
         <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
         <button id="prBtn" hidden style="border-left-color:#c22">💶 Fehlende Preise</button>
@@ -423,6 +424,30 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
   <div class="chwrap"><p class="chwho" id="chWho"></p><div id="chList" class="chlist"></div>
     <div class="chin"><textarea id="chText" rows="2" maxlength="2000" placeholder="Nachricht an alle im Auftrag …" aria-label="Nachricht"></textarea><button type="button" id="chSend" class="pri">Senden</button></div></div>
 </dialog>
+<dialog id="dMa">
+  <div class="dh"><h2>👤 Mitarbeiter</h2><button type="button" id="maClose">Schließen</button></div>
+  <div class="db"><button type="button" class="go" id="maNew">🧾 Auslage einreichen</button>
+    <p class="info">Beleg fotografieren, Betrag eintragen, absenden. Das Büro bekommt eine Meldung, und du siehst hier, wann es gesehen, bestätigt oder ausgezahlt wurde.</p>
+    <h3>Meine Auslagen</h3><div id="maAusl"></div>
+    <h3>Meine Dokumente</h3><div id="maDocs"></div>
+    <button type="button" id="maDocNew" style="width:100%;margin-top:6px">+ Dokument hochladen (z.B. Führerschein)</button></div>
+</dialog>
+<dialog id="dAusl">
+  <div class="dh"><h2>Auslage einreichen</h2><button type="button" id="auClose">Abbrechen</button></div>
+  <form class="db" id="auForm" novalidate>
+    <label>Beleg (Pflicht)</label>
+    <div class="eadd" style="margin-top:0"><label class="btnlike" for="auCam">📷 Foto machen</label><label class="btnlike" for="auGal">🖼 Aus Galerie / PDF</label></div>
+    <input type="file" id="auCam" accept="image/*" capture="environment" hidden><input type="file" id="auGal" accept="image/*,application/pdf" hidden>
+    <div id="auPrev" class="info"></div>
+    <label for="auBetrag">Betrag in € (Pflicht)</label><input id="auBetrag" inputmode="decimal" placeholder="z.B. 23,50" autocomplete="off">
+    <label for="auDatum">Datum auf dem Beleg</label><input type="date" id="auDatum">
+    <label for="auZweck">Wofür?</label><select id="auZweck"><option>Diesel / Tanken</option><option>Material / Ersatzteile</option><option>Werkzeug</option><option>Verpflegung / Spesen</option><option>Übernachtung</option><option>Sonstiges</option></select>
+    <label for="auText">Beschreibung</label><input id="auText" maxlength="200" placeholder="z.B. Hydrauliköl für Fendt 720">
+    <label for="auZahl">Bezahlt mit</label><select id="auZahl"><option>Bar (privat)</option><option>Private EC-Karte</option><option>Private Kreditkarte</option><option>Firmenkarte</option><option>Sonstiges</option></select>
+    <p class="info err-t" id="auErr"></p>
+    <button type="submit" class="pri go" id="auSend">Auslage absenden</button>
+  </form>
+</dialog>
 <dialog id="dKat">
   <div class="dh"><h2>Was arbeitest du?</h2><button type="button" id="katClose">Abbrechen</button></div>
   <div class="db"><div class="dpg" id="katBtns">
@@ -445,6 +470,8 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
     <button type="button" data-dp="prBtn">💶 Fehlende Preise</button>
     <button type="button" data-dp="reBtn">🧾 Rechnungen (Büro)</button>
     <button type="button" data-dp="listBtn">🕒 Liste &amp; Stunden</button>
+    <button type="button" data-dp="maBtn">👤 Mitarbeiter<br><small>Auslagen, Dokumente</small></button>
+    <button type="button" id="dpPers">🧾 Auslagen prüfen<br><small>Personal (Büro)</small></button>
     <button type="button" data-dp="teamBtn2">⚙ Team &amp; Einstellungen</button>
   </div></div>
 </dialog>
@@ -1072,7 +1099,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 53';
+const APP_VER = '27.12.2026 / 54';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1141,7 +1168,9 @@ function putObj(o, fromNet, quiet) {
   if (!fromNet && DISPO_NO(o)) { note('Das darf nur der Chef/Admin (Kunden, Maschinen, Dienstleistungen, Firmendaten).', true); return false }
   const old = objs[o.id];
   if (old && old.t >= o.t) return false;
-  objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img);
+  if (!fromNet && ['ausl', 'pdoc'].includes(o.type) && !(FB && fbOn)) { note('Auslagen und Dokumente gehen nur mit Anmeldung (Firebase-Konto).', true); return false }
+  objs[o.id] = o; if (IMG_T.includes(o.type) && okFile(o.img)) imgPut(o.id, o.img);
+  if (fromNet && o.type === 'ausl') { scheduleNews(); try { if ($('dMa').open) maRender() } catch {} }
   if (!quiet) { save(K.objs, objs); renderObjs(); if (o.type === 'job') renderJob(true); if (fromNet && (o.type === 'fuhre' || o.type === 'fnote') && $('dNf').open && o.job === nfJob) renderNf() }
   if (!fromNet) teamPub('obj/' + o.id, o);
   else if (o.type === 'job' || o.type === 'korr' || o.type === 'rent') scheduleNews();
@@ -1518,6 +1547,45 @@ function sums(d) {
   for (const s of d.segs) r[s.a] += (s.e || now) - s.s;
   return r;
 }
+// ---------- Mitarbeiter: Auslagen und eigene Akte ----------
+const MA_ST = { neu: ['eingereicht', ''], ok: ['bestätigt', 'ok'], nein: ['abgelehnt', 'no'], bez: ['ausgezahlt', 'bez'], lohn: ['mit Lohn abgerechnet', 'bez'] };
+let auFile = null, auKind = 'ausl';
+function maRender() {
+  const xs = alive().filter(o => o.type === 'ausl' && o.uid === me.id).sort((a, b) => (b.t0 || b.t) - (a.t0 || a.t));
+  $('maAusl').innerHTML = xs.map(a => { const [txt, cls] = MA_ST[a.st] || [a.st, ''], last = (a.hist || []).filter(h => h.st !== 'neu').at(-1);
+    return `<div class="mau"><div class="t"><span>${esc(a.zweck || 'Auslage')}</span><span>${de(+a.betrag || 0, 2)} €</span></div>
+      <div class="s">${esc([a.datum ? new Date(a.datum).toLocaleDateString('de-DE') : '', a.text, a.zahl].filter(Boolean).join(' · '))}</div>
+      <div style="margin-top:6px"><span class="mst ${cls}">${a.st === 'neu' && a.seen ? 'vom Büro gesehen' : esc(txt)}</span>${a.st === 'neu' && a.seen ? ` <small class="s">${new Date(a.seen.t).toLocaleDateString('de-DE')}</small>` : ''}${last ? ` <small class="s">${new Date(last.t).toLocaleDateString('de-DE')} · ${esc(last.by || '')}</small>` : ''}</div>
+      ${last?.why ? `<div class="s" style="margin-top:4px">Büro: „${esc(last.why)}“</div>` : ''}<button type="button" data-mf="${esc(a.id)}" style="margin-top:6px;min-height:40px">Beleg ansehen</button></div>` }).join('') || '<p class="info">Noch keine Auslagen eingereicht.</p>';
+  const ds = alive().filter(o => o.type === 'pdoc' && o.uid === me.id).sort((a, b) => (b.t0 || b.t) - (a.t0 || a.t));
+  $('maDocs').innerHTML = ds.map(d => `<div class="mau" style="border-left-color:#0d8a4f"><div class="t"><span>${esc(d.kat || 'Dokument')}</span></div><div class="s">${esc(d.name || '')} · ${new Date(d.t0 || d.t).toLocaleDateString('de-DE')} · ${esc(d.by || '')}</div><button type="button" data-mf="${esc(d.id)}" style="margin-top:6px;min-height:40px">Öffnen</button></div>`).join('') || '<p class="info">Noch keine Dokumente in deiner Akte.</p>';
+}
+async function maFile(id) { const v = await imgGet(id); if (!okFile(v)) { note('Datei wird noch geladen – gleich noch einmal versuchen.', true); return }
+  const b = await (await fetch(v)).blob(), u = URL.createObjectURL(b), w = window.open(u, '_blank'); if (!w) location.href = u; setTimeout(() => URL.revokeObjectURL(u), 60000) }
+function maOpen() { if (!(FB && fbOn)) { note('Auslagen und Dokumente gehen nur mit Anmeldung (Team → Anmelden).', true); return } maRender(); $('dMa').showModal() }
+$('maBtn').addEventListener('click', maOpen); $('hMa').addEventListener('click', maOpen);
+$('maClose').addEventListener('click', () => $('dMa').close());
+$('maAusl').addEventListener('click', e => { const b = e.target.closest('[data-mf]'); if (b) maFile(b.dataset.mf) });
+$('maDocs').addEventListener('click', e => { const b = e.target.closest('[data-mf]'); if (b) maFile(b.dataset.mf) });
+function auReset(kind) { auKind = kind; auFile = null; $('auPrev').textContent = ''; $('auErr').textContent = ''; $('auBetrag').value = ''; $('auText').value = ''; $('auDatum').value = new Date().toLocaleDateString('sv'); $('auCam').value = ''; $('auGal').value = '';
+  const d = kind === 'pdoc'; $('dAusl').querySelector('h2').textContent = d ? 'Dokument hochladen' : 'Auslage einreichen'; $('auSend').textContent = d ? 'In meine Akte legen' : 'Auslage absenden';
+  ['auBetrag', 'auDatum', 'auZweck', 'auZahl'].forEach(id => { $(id).hidden = d; $(id).previousElementSibling.hidden = d }); $('auText').placeholder = d ? 'z.B. Führerschein Klasse CE' : 'z.B. Hydrauliköl für Fendt 720'; $('auText').previousElementSibling.textContent = d ? 'Bezeichnung' : 'Beschreibung';
+  $('dAusl').showModal() }
+$('maNew').addEventListener('click', () => auReset('ausl'));
+$('maDocNew').addEventListener('click', () => auReset('pdoc'));
+$('auClose').addEventListener('click', () => $('dAusl').close());
+async function auPick(inp) { const f = inp.files[0]; if (!f) return; $('auPrev').textContent = 'Beleg wird vorbereitet …';
+  try { if (f.type === 'application/pdf') { if (f.size > 650000) throw new Error('Die PDF ist zu groß (höchstens 650 KB). Bitte als Foto aufnehmen.'); auFile = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.onerror = j; fr.readAsDataURL(f) }); $('auPrev').textContent = '📄 ' + f.name }
+    else { auFile = await shrinkPhoto(f); $('auPrev').innerHTML = `<img src="${auFile}" alt="Beleg" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)">` } }
+  catch (er) { auFile = null; $('auPrev').textContent = er.message } }
+$('auCam').addEventListener('change', () => auPick($('auCam'))); $('auGal').addEventListener('change', () => auPick($('auGal')));
+$('auForm').addEventListener('submit', e => { e.preventDefault(); const now = Date.now();
+  if (!auFile) { $('auErr').textContent = auKind === 'pdoc' ? 'Bitte ein Foto oder eine PDF wählen.' : 'Bitte den Beleg fotografieren – ohne Beleg geht es nicht.'; return }
+  if (auKind === 'pdoc') { putObj({ id: 'pdoc_' + rid(12), type: 'pdoc', uid: me.id, kat: 'vom Mitarbeiter', name: $('auText').value.trim() || 'Dokument', img: auFile, st: '', t0: now, by: me.name || '', byId: me.id, t: now }); $('dAusl').close(); maRender(); note('Dokument liegt in deiner Akte.'); return }
+  const b = num($('auBetrag').value); if (!(b > 0 && b < 100000)) { $('auErr').textContent = 'Bitte den Betrag eintragen (z.B. 23,50).'; return }
+  putObj({ id: 'ausl_' + rid(12), type: 'ausl', uid: me.id, name: me.name || '', betrag: Math.round(b * 100) / 100, datum: $('auDatum').value, zweck: $('auZweck').value, text: $('auText').value.trim(), zahl: $('auZahl').value, img: auFile, st: 'neu', hist: [{ st: 'neu', t: now, by: me.name || '' }], t0: now, by: me.name || '', byId: me.id, t: now });
+  $('dAusl').close(); maRender(); note('Auslage eingereicht. Das Büro bekommt eine Meldung – den Stand siehst du unter „👤 Mitarbeiter“.') });
+$('dpPers')?.addEventListener('click', () => { location.href = `buero.html#fb=${fbTid}&tab=pers` });
 // ---------- Startseite (ohne laufenden Einsatz) ----------
 let hJobsHtml = '', homeOn = null;
 function homeUi() {
@@ -1539,7 +1607,7 @@ function homeUi() {
       <div class="a"><button class="go" data-j="go" data-id="${esc(o.id)}">▶ Einsatz starten</button><button data-j="anf" data-id="${esc(o.id)}">🚗 Anfahrt</button><button data-hch="${esc(o.id)}">💬 Chat${n ? ` <span class="chbadge">${n}</span>` : ''}</button></div></div>` }).join('')
     || `<p class="info">Dir ist gerade kein Auftrag zugeteilt.${all.length ? ' Unter „Alle Aufträge“ findest du die offenen Aufträge des Teams.' : ''}</p>`;
   $('hJobsH').textContent = list.length ? `Meine Aufträge (${list.length})` : 'Meine Aufträge';
-  const staff = canAll(); $('hDispo').hidden = !staff; $('hAll').hidden = staff; $('hMap').hidden = staff && !document.body.classList.contains('mapon');
+  const staff = canAll(); $('hDispo').hidden = !staff; $('hAll').hidden = staff; $('hMa').hidden = staff; $('dpPers').hidden = me.role !== 'leiter'; $('hMap').hidden = staff && !document.body.classList.contains('mapon');
   if (staff) { const act = Object.values(peers).filter(p => p.t && Date.now() - p.t < 180000).length; $('hDispoS').textContent = `${all.length} offene Aufträge · ${act} Kollegen aktiv – alle Aufträge, Karte, Kunden, Chats …` }
   if (html !== hJobsHtml) { hJobsHtml = html; $('hJobs').innerHTML = html; pgFit() }
 }
@@ -2503,12 +2571,13 @@ $('gSave').addEventListener('click', () => {
 
 // Dokument
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-const IMG_T = ['tank', 'fnote', 'fill'];
+const IMG_T = ['tank', 'fnote', 'fill', 'ausl', 'pdoc'];
 function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+const okFile = v => okImg(v) || (typeof v === 'string' && /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(v));
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
 const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId && dayOk(o.start)).sort((a, b) => (a.start || 0) - (b.start || 0));
 const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && dayOk(o.when || o.t) && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
@@ -3585,7 +3654,7 @@ function fbGo() {
     onTrail: (id, day, n, d) => onMsg(['trail', id, day, n], d),
     onErr: m => note('Datenbank: ' + m, true),
     kk: kkOf, kkJob: id => kkOf(objs[id])
-  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: isLeader(), trailFrom: filt ? midnight(filt - 1) : 0, kunde: isKu() ? me.kunde || '-' : null });
+  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: isLeader(), chef: me.role === 'leiter', trailFrom: filt ? midnight(filt - 1) : 0, kunde: isKu() ? me.kunde || '-' : null });
   FTFB.watchTeam(fbTid, t => { fbTeamName = t?.name || ''; renderTeam() });
   if (isLeader()) fbMemUnsub = FTFB.watchMembers(fbTid, m => { fbMembers = m; renderTeam(); newMembers(m) });
   syncTags(); if (live) pubTag(live);
@@ -3909,6 +3978,17 @@ function checkNews() {
     notify('Preis fehlt: ' + (o.kunde || o.jobName), `${o.missing} Position${o.missing > 1 ? 'en' : ''} ohne Preis – bitte eintragen.`, 'rent_' + o.id);
   }
   save('gpstrack.seenp', seenP);
+  // Auslagen: Chef bekommt neue, Mitarbeiter bekommt Antworten des Büros
+  const seenA = load('gpstrack.seena', {}), aPush = objs.cfg?.auslPush || [];
+  for (const o of alive()) if (o.type === 'ausl') {
+    const k = (o.hist || []).length + (o.seen ? 'g' : '');
+    if (seenA[o.id] === k) continue; const first = !(o.id in seenA); seenA[o.id] = k;
+    if (o.uid !== me.id && me.role === 'leiter' && o.st === 'neu' && first && (!aPush.length || aPush.includes(me.id)) && Date.now() - (o.t0 || o.t) < 7 * 864e5) {
+      msgs.push(`Neue Auslage von ${o.name || '?'}: ${de(+o.betrag || 0, 2)} € (${o.zweck || ''}). Im Büro unter „Personal“ prüfen.`); notify('Neue Auslage: ' + (o.name || '?'), `${de(+o.betrag || 0, 2)} € – ${o.zweck || ''}${o.text ? ' – ' + o.text : ''}`, 'ausl_' + o.id) }
+    if (o.uid === me.id && !first) { const h = (o.hist || []).at(-1), w = o.st === 'neu' ? 'wurde vom Büro gesehen' : `wurde ${MA_ST[o.st]?.[0] || o.st}`;
+      msgs.push(`Deine Auslage (${de(+o.betrag || 0, 2)} €, ${o.zweck || ''}) ${w}${h?.why ? ': „' + h.why + '“' : ''}.`); notify('Auslage ' + (MA_ST[o.st]?.[0] || 'gesehen'), `${de(+o.betrag || 0, 2)} € – ${o.zweck || ''}${h?.why ? ' – ' + h.why : ''}`, 'ausl_' + o.id) }
+  }
+  save('gpstrack.seena', seenA);
   save('gpstrack.seen', seen); save('gpstrack.seenk', seenK);
   if (msgs.length) note(msgs.join(' '));
 }

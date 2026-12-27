@@ -61,6 +61,18 @@ service cloud.firestore {
           && resource.data.type != 'rech' && request.resource.data.type != 'rech';
         allow delete: if false;
       }
+      // Personal: Auslagen (ausl) und Dokumente der Mitarbeiterakte (pdoc). Lesen: nur der Chef und der Mitarbeiter selbst.
+      // Der Mitarbeiter darf seine Auslage nur ändern, solange sie noch nicht bearbeitet ist; Freigabe/Ablehnung/bezahlt nur der Chef.
+      match /pers/{id} {
+        allow read: if isLeader(t) || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create: if isMember(t) && request.resource.data.byId == request.auth.uid && request.resource.data.type in ['ausl', 'pdoc']
+          && (request.resource.data.uid == request.auth.uid || isLeader(t))
+          && (isLeader(t) || request.resource.data.st in ['neu', '']);
+        allow update: if (isLeader(t) && request.resource.data.byId == request.auth.uid && request.resource.data.uid == resource.data.uid && request.resource.data.type == resource.data.type)
+          || (isMember(t) && request.resource.data.byId == request.auth.uid && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+              && resource.data.type == 'ausl' && request.resource.data.type == 'ausl' && resource.data.st == 'neu' && request.resource.data.st == 'neu');
+        allow delete: if false;
+      }
       // Nummernkreise (z.B. Rechnungsnummern): nur aufwärts zählen
       match /nr/{kind} {
         allow read: if isStaff(t);

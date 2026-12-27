@@ -16,7 +16,8 @@ const J = o => JSON.stringify(o);
 const P = s => { try { return JSON.parse(s) } catch { return null } };
 const col = name => collection(db, 'teams', tid, name);
 const dref = (name, id) => doc(db, 'teams', tid, name, id);
-const FIN_T = ['rech', 'rent', 'zahl'];   // Rechnungen, Entwürfe, Zahlungen: eigene Sammlung, nur Chef/Disponent
+const FIN_T = ['rech', 'rent', 'zahl'];
+const PERS_T = ['ausl', 'pdoc'];   // Personal: Auslagen, Dokumente der Mitarbeiterakte – sieht nur der Chef und der Mitarbeiter selbst   // Rechnungen, Entwürfe, Zahlungen: eigene Sammlung, nur Chef/Disponent
 const errMsg = e => {
   const c = e?.code || '';
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-Mail oder Passwort falsch.';
@@ -121,6 +122,8 @@ window.FTFB = {
     listen(col('pos'), (id, x, type) => { if (type !== 'removed' && id !== uid) { const d = P(x.d); if (d) H.onPos(id, d) } });
     if (opt.leader) listen(query(col('fin'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) });
     if (opt.leader) listen(query(col('tags'), where('t', '>', since)), (id, x) => { const o = P(x.d); if (o) H.onObj({ ...o, byId: x.uid, id: 'tag_' + id }) });
+    // Personal: Fehler still (z.B. solange die neuen Regeln noch nicht in der Konsole eingetragen sind)
+    subs.push(onSnapshot(opt.chef ? query(col('pers'), where('t', '>', since)) : query(col('pers'), where('uid', '==', uid)), s => s.docChanges().forEach(ch => { if (ch.doc.metadata.hasPendingWrites || ch.type === 'removed') return; const x = ch.doc.data(), o = P(x.d); if (objOk(o, x)) H.onObj({ ...o, byId: x.byId }, x) }), () => { H.persErr = true }));
     const kq = opt.leader ? query(col('korr'), where('t', '>', since)) : query(col('korr'), where('worker', '==', uid));
     const aq = opt.leader ? query(col('acks'), where('t', '>', since)) : query(col('acks'), where('worker', '==', uid));
     listen(kq, (id, x) => { const k = korr[x.tag] || (korr[x.tag] = { entries: {} }); Object.assign(k, { worker: x.worker, workerName: x.workerName, day: x.day }); k.entries[x.n] = x; korrBuild(x.tag) });
@@ -167,6 +170,7 @@ window.FTFB = {
       if (o.worker === uid && o.ack > (k.ack?.n || 0)) { k.ack = { n: o.ack, t: now }; ps.push(setDoc(dref('acks', `${tagDoc}_${o.ack}`), { tag: tagDoc, worker: uid, n: o.ack, t: now }).catch(fail)) }
       return Promise.all(ps);
     }
+    if (PERS_T.includes(o.type)) return setDoc(dref('pers', o.id), { d: J(o), type: o.type, uid: o.uid, st: o.st || '', byId: uid, t: o.t || now, del: !!o.deleted }).catch(fail);
     if (FIN_T.includes(o.type)) return setDoc(dref('fin', o.id), { d: J(o), type: o.type, byId: opt.byId || uid, t: o.t || now, del: !!o.deleted }).catch(fail);
     return setDoc(dref('objs', o.id), { d: J(o), type: o.type || '', kk: H?.kk?.(o) || '', byId: opt.byId || uid, t: o.t || now, del: !!o.deleted }).catch(fail);
   }

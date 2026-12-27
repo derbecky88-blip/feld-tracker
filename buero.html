@@ -22,7 +22,7 @@ header .sp{flex:1}
 #msg.on{display:block}
 #msg.warn{background:#ffe1e1;color:#7a0010;font-weight:600}
 .kath th{background:var(--zone);text-align:left;font-size:13px;padding:6px 10px}
-body.dispo :is(#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW,#sReW,#kuPreisW,button[data-b=frei],#reSammel,#reDays,#reMake,#rvStorno){display:none!important}
+body.dispo :is(button[data-t=pers],#hNewKunde,#hNewMach,#hNewDienst,#machAdd,#dienstAdd,#kNew,#sFb,#kRows button,#machRows button[data-m=fr],#machRows button[data-m=del],#machRows input[data-w],#dienstRows button,button[data-k],label:has(#sFirma),label:has(#sLogo),#sLogoW,#kuAccW,#sReW,#kuPreisW,button[data-b=frei],#reSammel,#reDays,#reMake,#rvStorno){display:none!important}
 #kuAccW{border:1px solid var(--line,#ccd);border-left:6px solid #0d8a4f;border-radius:10px;padding:8px 12px;margin:10px 0}#kuAccW h3{margin:0 0 4px}#kuAccList div{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line,#eee)}#kuAccW .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#kuAccW .row input{flex:1 1 220px}
 .mietb{display:inline-block;font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;background:light-dark(#fff1d6,#3a2a08);color:light-dark(#7a4b00,#ffd38a)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
@@ -279,8 +279,18 @@ body.mapBig #mcTog,body.billV:not(.mapOpen) #mcTog{display:none!important}
       <button data-t="mach">Maschinen</button>
       <button data-t="dienst">Dienstleistungen</button>
       <button data-t="areas">Flächen</button>
+      <button data-t="pers">Personal</button>
       <button id="paneBig" type="button" aria-label="Liste groß anzeigen">⛶ Groß</button>
     </nav>
+    <div class="pane" id="p-pers" hidden>
+      <p class="muted" id="psInfo" style="margin-top:8px"></p>
+      <h3>Offene Auslagen</h3>
+      <table><thead><tr><th>Eingereicht</th><th>Mitarbeiter</th><th>Zweck</th><th class="n">Betrag</th><th>Status</th><th></th></tr></thead><tbody id="psOpen"></tbody></table>
+      <h3 style="margin-top:18px">Mitarbeiterakte</h3>
+      <div class="bar"><label>Mitarbeiter <select id="psWho"></select></label><label>Monat <input type="month" id="psMon"></label></div>
+      <div id="psAkte"></div>
+      <details style="margin-top:16px"><summary><b>Meldung bei neuen Auslagen an …</b></summary><p class="muted">Diese Personen bekommen eine Meldung in der Handy-App, sobald ein Mitarbeiter eine Auslage einreicht. Leer = alle Chefs.</p><div class="chk" id="psPush"></div></details>
+    </div>
     <div class="pane" id="p-live">
       <table><thead><tr><th>Mitarbeiter</th><th>Tätigkeit</th><th>Auftrag</th><th>Zuletzt</th><th>Spur</th></tr></thead><tbody id="liveRows"></tbody></table>
       <p class="muted">Tipp: Zeile anklicken, um den Mitarbeiter auf der Karte zu zeigen.</p>
@@ -548,6 +558,20 @@ body.mapBig #mcTog,body.billV:not(.mapOpen) #mcTog{display:none!important}
     <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="rdSplit" style="width:auto"> Positionen je Tag einzeln aufführen</label></div>
     <p id="rdMsg"></p><div class="bar"><button class="pri" id="rdGo">Entwurf anlegen</button></div></div>
 </dialog>
+<dialog id="dAu">
+  <div class="dh"><h2 id="auTitle">Auslage</h2><button type="button" id="auClose">Schließen</button></div>
+  <div class="db"><div id="auBody"></div>
+    <label for="auWhy" style="margin-top:10px">Begründung (Pflicht bei Ablehnung, sonst optional – der Mitarbeiter sieht sie)</label><textarea id="auWhy" maxlength="500"></textarea>
+    <div class="bar" style="margin-top:10px" id="auBtns"><button class="pri" type="button" data-au="ok">✓ Bestätigen</button><button type="button" class="danger" data-au="nein">✕ Ablehnen</button><button type="button" data-au="bez">💶 Ausgezahlt</button><button type="button" data-au="lohn">Mit dem Lohn abgerechnet</button></div>
+    <p class="err" id="auErr"></p></div>
+</dialog>
+<dialog id="dPdoc">
+  <div class="dh"><h2>Dokument in die Akte</h2><button type="button" id="pdClose">Abbrechen</button></div>
+  <div class="db"><label for="pdFile">Datei (Foto oder PDF, bis 650 KB)</label><input type="file" id="pdFile" accept="image/*,application/pdf">
+    <label for="pdKat">Art</label><select id="pdKat"><option>Arbeitsvertrag</option><option>Führerschein</option><option>Unterweisung</option><option>Bescheinigung</option><option>Lohnabrechnung</option><option>Krankmeldung</option><option>Sonstiges</option></select>
+    <label for="pdName">Bezeichnung</label><input id="pdName" maxlength="80" placeholder="z.B. Führerschein Klasse CE">
+    <p class="err" id="pdErr"></p><button type="button" class="pri" id="pdSave" style="width:100%">In die Akte legen</button></div>
+</dialog>
 <dialog id="dPrev">
   <div class="dh"><h2>Rechnungsvorschau</h2><button type="button" id="pvClose">Schließen</button></div>
   <div class="db"><p class="muted" style="margin-top:0">Entwurf – so sieht die Rechnung aus. Zum Vergrößern mit zwei Fingern zoomen.</p><div id="pvWrap" style="overflow:hidden"><div id="pvView" style="transform-origin:0 0"></div></div>
@@ -709,7 +733,8 @@ function putObj(o, fromNet) {
   if (!fromNet && DISPO_NO(o)) { note('Das darf nur der Chef/Admin (Kunden, Maschinen, Dienstleistungen, Firmendaten).', true); return false }
   const old = objs[o.id];
   if (old && (old.t || 0) >= (o.t || 0)) return false;
-  objs[o.id] = o; if (IMG_T.includes(o.type) && okImg(o.img)) imgPut(o.id, o.img); save(K.objs, objs);
+  if (!fromNet && ['ausl', 'pdoc'].includes(o.type) && !(FB && fbOn)) { note('Personal-Daten gehen nur mit Firebase-Anmeldung.', true); return false }
+  objs[o.id] = o; if (IMG_T.includes(o.type) && okFile(o.img)) imgPut(o.id, o.img); save(K.objs, objs);
   if (!fromNet) teamPub('obj/' + o.id, o);
   schedule(); return true;
 }
@@ -749,12 +774,13 @@ function totals(rows) {
   return t;
 }
 // ---------- Tankbelege (Fotos liegen in IndexedDB, nicht im localStorage) ----------
-const IMG_T = ['tank', 'fnote', 'fill'];
+const IMG_T = ['tank', 'fnote', 'fill', 'ausl', 'pdoc'];
 function stripImg(key, val) { return key === 'img' && this && IMG_T.includes(this.type) ? undefined : val }
 const IMGDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('ft-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })) })();
 async function imgPut(id, v) { try { const db = await IMGDB(); db.transaction('img', 'readwrite').objectStore('img').put(v, id) } catch {} }
 async function imgGet(id) { if (objs[id]?.img) return objs[id].img; try { const db = await IMGDB(); return await new Promise(r => { const q = db.transaction('img').objectStore('img').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null) }) } catch { return null } }
 const okImg = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
+const okFile = v => okImg(v) || (typeof v === 'string' && /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(v));
 function fillImgs(root) { root.querySelectorAll('img[data-beleg]').forEach(async el => { const v = await imgGet(el.dataset.beleg); if (okImg(v)) el.src = v; else el.replaceWith(Object.assign(document.createElement('small'), { textContent: 'Foto wird geladen …' })) }) }
 const abfOf = jobId => alive().filter(o => o.type === 'abf' && o.job === jobId && dayOk(o.start)).sort((a, b) => (a.start || 0) - (b.start || 0));
 const fuhrenOf = (jobId, area) => alive().filter(o => o.type === 'fuhre' && o.job === jobId && dayOk(o.when || o.t) && (area === undefined || (o.area || null) === area)).sort((a, b) => (a.when || a.t) - (b.when || b.t));
@@ -1114,16 +1140,17 @@ async function fbBoot() {
 }
 function fbFlush() { fbFlushT = null; save(K.objs, objs); kkFix(); if (fbSinceT) save('buero.fbsince.' + fbTid, fbSinceT); schedule() }
 function fbGo() {
+  if (/[#&]tab=pers/.test(location.hash)) setTimeout(() => document.querySelector('#tabs button[data-t=pers]')?.click(), 300);
   if (/[#&]tab=bill/.test(location.hash)) setTimeout(() => document.querySelector('#tabs button[data-t=bill]')?.click(), 300);
   fbOn = true; team = { fb: fbTid }; $('login').hidden = true;
   const since = load('buero.fbsince.' + fbTid, 0), kkAll = me.role === 'leiter' && !load('buero.kkfix.' + fbTid, false);
   FTFB.start(fbTid, {
-    onObj: (o, x) => { if (x && x.kk === undefined && me.role === 'leiter' && KK_T.includes(o.type)) needKK[o.id] = 1; const old = objs[o.id]; if (!old || (old.t || 0) < (o.t || 0)) objs[o.id] = o; if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
+    onObj: (o, x) => { if (x && x.kk === undefined && me.role === 'leiter' && KK_T.includes(o.type)) needKK[o.id] = 1; const old = objs[o.id]; if (!old || (old.t || 0) < (o.t || 0)) { objs[o.id] = o; if (IMG_T.includes(o.type) && okFile(o.img)) imgPut(o.id, o.img) } if (o.type !== 'korr' && o.t > (fbSinceT || 0) && o.t < Date.now() + 60000) fbSinceT = o.t; if (!fbFlushT) fbFlushT = setTimeout(fbFlush, 300) },
     onPos: (id, d) => onMsg(['pos', id], d),
     onTrail: (id, day, n, d) => onMsg(['trail', id, day, n], d),
     onErr: m => note('Datenbank: ' + m, true),
     kk: kkOf, kkJob: id => kkOf(objs[id])
-  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: true, trailFrom: filt ? midnight(filt - 1) : 0 });
+  }, { since: kkAll ? 0 : since ? since - 86400000 : 0, leader: true, chef: me.role === 'leiter', trailFrom: filt ? midnight(filt - 1) : 0 });
   FTFB.watchTeam(fbTid, () => {});
   FTFB.watchMembers(fbTid, m => { fbMembers = m; renderMembers(); kuAccUi(); schedule(); const n = Object.values(m).filter(x => x.role === 'neu').length; if (n) note(`${n} neue(r) Mitarbeiter wartet auf Freigabe – Einstellungen → Mitarbeiter und Rollen.`) });
   connUi(); showApp();
@@ -2121,10 +2148,10 @@ let tab = 'live';
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; tab = b.dataset.t;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-' + tab); billView(); schedule() });
-function billView() { document.body.classList.toggle('billV', tab === 'bill'); if (tab !== 'bill') document.body.classList.remove('mapOpen');
+function billView() { const bv = tab === 'bill' || tab === 'pers'; document.body.classList.toggle('billV', bv); if (!bv) document.body.classList.remove('mapOpen');
   $('billMap').textContent = document.body.classList.contains('mapOpen') ? '🗺 Karte kleiner' : matchMedia('(max-width:700px)').matches ? '🗺 Karte zeigen' : '🗺 Karte größer';
   setTimeout(() => { try { map.invalidateSize() } catch {} }, 120) }
-addEventListener('resize', () => { if (tab === 'bill') billView() });
+addEventListener('resize', () => { if (tab === 'bill' || tab === 'pers') billView() });
 $('mcTog').addEventListener('click', () => { const on = document.body.classList.toggle('mcOpen'); $('mcTog').setAttribute('aria-expanded', on); $('mcTog').textContent = on ? '✕ schließen' : '☰ Karte' });
 $('mapCtl').addEventListener('click', e => { if (e.target.closest('button') && matchMedia('(max-width:700px)').matches) { document.body.classList.remove('mcOpen'); $('mcTog').textContent = '☰ Karte' } });
 $('billMap').addEventListener('click', () => { document.body.classList.toggle('mapOpen'); billView() });
@@ -2164,6 +2191,7 @@ function renderAll() {
   if (tab === 'live') renderLive();
   if (tab === 'jobs') renderJobs();
   if (tab === 'bill') renderBill();
+  if (tab === 'pers') renderPers();
   if (tab === 'eins') renderEins();
   if (tab === 'hours') renderHours();
   if (tab === 'kunden') renderKunden();
@@ -2594,6 +2622,73 @@ function chTick() {
 setInterval(() => { try { chTick() } catch {} }, 2000);
 function chBadges() { const b = document.querySelector('#jobDetail button[data-a=chat]'); if (b && objs[selJob]) { const n = chUnread(selJob); b.innerHTML = '💬 Chat' + (n ? ` <span class="chbadge">${n}</span>` : '') }
   document.querySelectorAll('#jobRows tr[data-id]').forEach(tr => { const n = chUnread(tr.dataset.id), el = tr.querySelector('.chbadge'); if (n && !el) tr.children[1].insertAdjacentHTML('beforeend', ` <span class="chbadge">💬 ${n}</span>`); else if (el) { if (n) el.textContent = '💬 ' + n; else el.remove() } }) }
+// ---------- Personal: Auslagen und Mitarbeiterakte (sieht nur der Chef und der Mitarbeiter selbst) ----------
+const AU_ST = { neu: 'eingereicht', ok: 'bestätigt', nein: 'abgelehnt', bez: 'ausgezahlt', lohn: 'mit Lohn abgerechnet' };
+const auSt = a => a.st === 'neu' && a.seen ? 'gesehen' : AU_ST[a.st] || a.st;
+const auCls = a => ({ neu: a.seen ? 'part' : 'bill', ok: 'run', nein: '', bez: 'paid', lohn: 'paid' })[a.st] || '';
+const ausls = () => alive().filter(o => o.type === 'ausl').sort((a, b) => b.t0 - a.t0 || b.t - a.t);
+const pdocs = uid => alive().filter(o => o.type === 'pdoc' && o.uid === uid).sort((a, b) => (b.t0 || b.t) - (a.t0 || a.t));
+const pName = id => workers()[id] || fbMembers[id]?.name || alive().find(o => o.type === 'ausl' && o.uid === id)?.name || '?';
+let auId = null;
+function renderPers() {
+  if (me.role !== 'leiter') { $('psInfo').textContent = 'Personal sieht nur der Chef/Admin.'; return }
+  $('psInfo').textContent = 'Auslagen reichen die Mitarbeiter in der Handy-App unter „👤 Mitarbeiter“ mit Foto vom Beleg ein. Jede Auslage und jedes Dokument liegt in der Akte des Mitarbeiters. Sehen können sie nur der Chef und der Mitarbeiter selbst.';
+  const op = ausls().filter(a => ['neu', 'ok'].includes(a.st));
+  $('psOpen').innerHTML = op.length ? op.map(a => `<tr class="click" data-au="${esc(a.id)}"><td>${new Date(a.t0 || a.t).toLocaleDateString('de-DE')}</td><td>${esc(pName(a.uid))}</td><td>${esc(a.zweck || '')}${a.text ? `<br><span class="muted">${esc(a.text)}</span>` : ''}</td><td class="n"><b>${eur(a.betrag)}</b></td><td><span class="st ${auCls(a)}">${esc(auSt(a))}</span></td><td><button data-au="${esc(a.id)}">Ansehen</button></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Keine offenen Auslagen.</td></tr>';
+  const w = workers(), ids = Object.keys(w).concat(ausls().map(a => a.uid)).filter((v, i, a) => v && a.indexOf(v) === i).sort((a, b) => pName(a).localeCompare(pName(b), 'de'));
+  const cur = $('psWho').value || ids[0] || ''; $('psWho').innerHTML = ids.map(id => `<option value="${esc(id)}" ${id === cur ? 'selected' : ''}>${esc(pName(id))}</option>`).join('');
+  if (!$('psMon').value) $('psMon').value = new Date().toISOString().slice(0, 7);
+  const who = $('psWho').value, mon = $('psMon').value, mine = ausls().filter(a => a.uid === who), inM = mine.filter(a => (a.datum || '').startsWith(mon)), sm = st => inM.filter(a => st.includes(a.st)).reduce((t, a) => t + (+a.betrag || 0), 0);
+  $('psAkte').innerHTML = who ? `<div class="detail"><h3>${esc(pName(who))}</h3>
+    <p><b>Auslagen ${esc(new Date(mon + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }))}:</b> bestätigt ${eur(sm(['ok', 'bez', 'lohn']))} · davon ausgezahlt ${eur(sm(['bez']))} · mit Lohn ${eur(sm(['lohn']))} · offen ${eur(sm(['neu']))}</p>
+    <h4>Auslagen</h4><div class="scroll"><table><thead><tr><th>Belegdatum</th><th>Zweck</th><th>Zahlung</th><th class="n">Betrag</th><th>Status</th><th></th></tr></thead><tbody>${mine.length ? mine.map(a => `<tr><td>${esc(a.datum ? new Date(a.datum).toLocaleDateString('de-DE') : '')}</td><td>${esc(a.zweck || '')}${a.text ? `<br><span class="muted">${esc(a.text)}</span>` : ''}</td><td>${esc(a.zahl || '')}</td><td class="n">${eur(a.betrag)}</td><td><span class="st ${auCls(a)}">${esc(auSt(a))}</span></td><td><button data-au="${esc(a.id)}">Ansehen</button></td></tr>`).join('') : '<tr><td colspan="6" class="empty">Keine Auslagen.</td></tr>'}</tbody></table></div>
+    <h4>Dokumente <button type="button" id="pdNew" class="pri" style="margin-left:8px">+ Dokument hochladen</button></h4>
+    <div class="scroll"><table><thead><tr><th>Art</th><th>Bezeichnung</th><th>Hochgeladen</th><th></th></tr></thead><tbody>${pdocs(who).map(d => `<tr><td>${esc(d.kat || '')}</td><td>${esc(d.name || '')}</td><td>${new Date(d.t0 || d.t).toLocaleDateString('de-DE')} · ${esc(d.by || '')}</td><td><button data-pd="${esc(d.id)}">Öffnen</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Noch keine Dokumente.</td></tr>'}</tbody></table></div></div>` : '<p class="muted">Noch keine Mitarbeiter.</p>';
+  const push = objs.cfg?.auslPush || [], chefs = FB ? Object.entries(fbMembers).filter(([, m]) => m.role === 'leiter').map(([id, m]) => [id, m.name || '?']) : [];
+  $('psPush').innerHTML = chefs.map(([id, n]) => `<label><input type="checkbox" value="${esc(id)}" ${push.includes(id) ? 'checked' : ''}> ${esc(n)}</label>`).join('') || '<span class="muted">Keine Chefs im Team.</span>';
+}
+$('psWho').addEventListener('change', renderPers); $('psMon').addEventListener('change', renderPers);
+$('psPush').addEventListener('change', () => putObj({ ...(objs.cfg || { id: 'cfg', type: 'cfg' }), auslPush: [...$('psPush').querySelectorAll('input:checked')].map(i => i.value), by: me.name, byId: me.id, t: Date.now() }));
+async function fileOpen(id) {   // Foto oder PDF in neuem Fenster zeigen
+  const v = await imgGet(id); if (!okFile(v)) { note('Datei wird noch geladen – gleich noch einmal versuchen.', true); return }
+  const b = await (await fetch(v)).blob(), u = URL.createObjectURL(b), w = window.open(u, '_blank'); if (!w) location.href = u; setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+$('p-pers').addEventListener('click', e => { const a = e.target.closest('[data-au]'), d = e.target.closest('[data-pd]');
+  if (d) { fileOpen(d.dataset.pd); return } if (a) { openAu(a.dataset.au); return } if (e.target.id === 'pdNew') { $('pdFile').value = ''; $('pdName').value = ''; $('pdErr').textContent = ''; $('dPdoc').showModal() } });
+// Beim Speichern den Beleg mitschicken (lokal liegt er nur in IndexedDB)
+const withImg = async a => { const img = a.img || await imgGet(a.id); return okFile(img) ? { ...a, img } : a };
+async function openAu(id) {
+  const a0 = objs[id]; if (!a0) return; auId = id; const a = await withImg(a0);
+  if (a.st === 'neu' && !a.seen) putObj({ ...a, seen: { t: Date.now(), by: me.name }, by2: me.name, byId: me.id, t: Date.now() });   // „gesehen“ – der Mitarbeiter sieht das
+  renderAu(); $('auWhy').value = ''; $('auErr').textContent = ''; $('dAu').showModal();
+}
+function renderAu() {
+  const a = objs[auId]; if (!a) return;
+  $('auTitle').textContent = `Auslage ${pName(a.uid)} · ${eur(a.betrag)}`;
+  $('auBody').innerHTML = `<p><span class="st ${auCls(a)}">${esc(auSt(a))}</span></p>
+    <table><tbody><tr><td>Mitarbeiter</td><td><b>${esc(pName(a.uid))}</b></td></tr><tr><td>Belegdatum</td><td>${esc(a.datum ? new Date(a.datum).toLocaleDateString('de-DE') : '')}</td></tr><tr><td>Betrag</td><td><b>${eur(a.betrag)}</b></td></tr><tr><td>Zweck</td><td>${esc(a.zweck || '')}${a.text ? ' – ' + esc(a.text) : ''}</td></tr><tr><td>Bezahlt mit</td><td>${esc(a.zahl || '')}</td></tr></tbody></table>
+    <p><img data-beleg="${esc(a.id)}" alt="Beleg" style="max-width:100%;max-height:60vh;border:1px solid var(--line);border-radius:8px;cursor:zoom-in"> </p>
+    <h4>Verlauf</h4><ul>${(a.hist || []).map(h => `<li>${new Date(h.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: ${esc(AU_ST[h.st] || h.st)} (${esc(h.by || '')})${h.why ? ` – „${esc(h.why)}“` : ''}</li>`).join('')}${a.seen ? `<li>${new Date(a.seen.t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}: vom Büro gesehen (${esc(a.seen.by || '')})</li>` : ''}</ul>`;
+  fillImgs($('auBody')); $('auBody').querySelector('img')?.addEventListener('click', () => fileOpen(a.id));
+  const b = st => $('auBtns').querySelector(`[data-au=${st}]`); b('ok').hidden = !['neu', 'nein'].includes(a.st); b('nein').hidden = !['neu', 'ok'].includes(a.st); b('bez').hidden = b('lohn').hidden = a.st !== 'ok';
+}
+$('auBtns').addEventListener('click', async e => { const b = e.target.closest('[data-au]'); if (!b) return; if (!objs[auId]) return; const a = await withImg(objs[auId]); const why = $('auWhy').value.trim();
+  if (b.dataset.au === 'nein' && why.length < 3) { $('auErr').textContent = 'Bitte eine Begründung für die Ablehnung eintragen – der Mitarbeiter sieht sie.'; return }
+  const now = Date.now(); putObj({ ...a, st: b.dataset.au, hist: [...(a.hist || []), { st: b.dataset.au, t: now, by: me.name, why }], byId: me.id, t: now });
+  $('auWhy').value = ''; $('auErr').textContent = ''; renderAu(); schedule() });
+$('auClose').addEventListener('click', () => $('dAu').close());
+$('pdClose').addEventListener('click', () => $('dPdoc').close());
+async function fileData(f) {   // Foto verkleinern (JPEG), PDF unverändert
+  if (/^image\//.test(f.type)) { const url = URL.createObjectURL(f); try { const im = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = url }); let max = 1800, q = .78, out = '';
+    for (let n = 0; n < 6; n++) { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < 450000) break; max *= .8; q = Math.max(.5, q - .07) }
+    return out } finally { URL.revokeObjectURL(url) } }
+  if (f.type === 'application/pdf') { if (f.size > 650000) throw new Error('Die PDF ist zu groß (höchstens 650 KB). Bitte verkleinern oder als Foto hochladen.'); return await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.onerror = j; fr.readAsDataURL(f) }) }
+  throw new Error('Bitte ein Foto oder eine PDF wählen.');
+}
+$('pdSave').addEventListener('click', async () => { const f = $('pdFile').files[0]; if (!f) { $('pdErr').textContent = 'Bitte eine Datei wählen.'; return }
+  try { const img = await fileData(f), now = Date.now(), who = $('psWho').value;
+    putObj({ id: 'pdoc_' + rid(12), type: 'pdoc', uid: who, kat: $('pdKat').value, name: $('pdName').value.trim() || f.name, img, st: '', t0: now, by: me.name, byId: me.id, t: now });
+    $('dPdoc').close(); renderPers() } catch (er) { $('pdErr').textContent = er.message } });
 // ---------- Start ----------
 $('eFrom').value = dayStr(midnight(6)); $('eTo').value = dayStr(Date.now());
 if (FB) fbBoot();
