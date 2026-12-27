@@ -246,7 +246,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 #jList li,#jDone li{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 #jList .a,#jDone .a{grid-row:auto;grid-column:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:none;margin-top:8px}
 #jList .a button,#jDone .a button{min-height:44px;font-size:13px;padding:0 4px;line-height:1.15}
-#jList .a button.pri{grid-column:1/-1;min-height:52px;font-size:16px}
+#jList .a button.pri{grid-column:1/-1;min-height:56px;font-size:17px;background:#0d8a4f;border-color:#0d8a4f}
 @media(max-width:600px){
   dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
   dialog[open]{display:flex;flex-direction:column}
@@ -279,6 +279,30 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 .hj .t{font-weight:700;font-size:17px}.hj .s{color:var(--muted);font-size:14px;margin:2px 0}.hj .p{font-size:14px;margin:4px 0;font-weight:600}
 .hj .a{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hj .a .go{grid-column:1/-1;min-height:58px}
 .hj .a button{min-height:48px}.btnlike{display:flex;align-items:center;justify-content:center;min-height:58px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;background:var(--bg)}.mau{border:1px solid var(--line);border-left:5px solid var(--cobalt);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mau .t{display:flex;gap:8px;justify-content:space-between;font-weight:700}.mau .s{font-size:13px;color:var(--muted)}.mst{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:light-dark(#e8eaf0,#2a3150)}.mst.ok{background:light-dark(#dcf3e6,#123d27);color:light-dark(#0b6e40,#7ee2a8)}.mst.no{background:light-dark(#fde8e8,#4a1a1a);color:light-dark(#b00,#ff9a9a)}.mst.bez{background:light-dark(#dbe4ff,#1b2a5a);color:light-dark(#1240e0,#9db4ff)}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
+
+/* ---- Aufgeräumt (v55) ---- */
+.pages{display:block!important;overflow:visible!important;height:auto!important}.pg{display:none}.pg.on{display:block}
+.pgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pgrid button{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;min-height:84px;padding:8px 4px;border-left-width:1px;border-top-width:4px;font-size:14px;line-height:1.2}
+.pgrid button small{font-size:11px;font-weight:400;color:var(--muted)}
+.pgrid button .ic{font-size:24px;line-height:1}
+#pJobBtns{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Karten-Knöpfe klein und rund */
+#bigBtn,#locBtn,#nameBtn{width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;font-size:0;left:10px}
+#bigBtn::before{content:'⛶';font-size:18px}#locBtn::before{content:'◎';font-size:20px}#nameBtn::before{content:'Aa';font-size:13px;font-weight:700}
+body.noNames #nameBtn{opacity:.6}
+#bigBtn{top:84px}#locBtn{top:130px}#nameBtn{top:176px}
+/* Auftragsliste: Starten groß, Rest hinter „Mehr“ */
+#jList .a button.x{display:none}#jList li.open .a button.x{display:block}
+#jList .a .more{grid-column:span 1}
+/* Neuer Auftrag in Schritten */
+.jsteps{display:flex;gap:4px;margin:4px 0 12px}.jsteps button{flex:1;min-height:44px;font-size:12px;padding:2px;border-radius:10px;line-height:1.15;background:var(--zone);border-color:var(--line);color:var(--muted)}
+.jsteps button.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}.jsteps button.ok{color:var(--ink)}
+.jsteps b{display:block;font-size:15px}
+#jForm .jst{display:none}#jForm[data-step="1"] .jst[data-s="1"],#jForm[data-step="2"] .jst[data-s="2"],#jForm[data-step="3"] .jst[data-s="3"],#jForm[data-step="4"] .jst[data-s="4"]{display:block}
+.jnav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px}.jnav button{min-height:54px;font-size:16px}
+#jForm[data-step="1"] #jBack{visibility:hidden}#jForm:not([data-step="4"]) #jSubmit{display:none}#jForm[data-step="4"] #jNext{display:none}
+.jkd{background:var(--zone);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -344,13 +368,13 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
     </div>
     <div class="pg" id="pg2">
       <div class="pgrid">
-        <button id="maBtn">👤 Mitarbeiter<br><small>Auslagen, Dokumente</small></button>
-        <button id="chBtn" hidden>💬 Auftrags-Chats</button>
-        <button id="kuBtn">🌾 Kunden &amp; Flächen</button>
-        <button id="prBtn" hidden style="border-left-color:#c22">💶 Fehlende Preise</button>
-        <button id="reBtn" hidden style="border-left-color:#1240e0">🧾 Rechnungen (Büro)</button>
-        <button id="listBtn">🕒 Liste &amp; Stunden</button>
-        <button id="teamBtn2">⚙ Team &amp; Einstellungen</button>
+        <button id="maBtn"><span class="ic">👤</span>Mitarbeiter<small>Auslagen, Akte</small></button>
+        <button id="listBtn"><span class="ic">🕒</span>Meine Stunden<small>Liste, Tage</small></button>
+        <button id="chBtn" hidden><span class="ic">💬</span>Chats</button>
+        <button id="kuBtn"><span class="ic">🌾</span>Kunden<small>&amp; Flächen</small></button>
+        <button id="prBtn" hidden style="border-top-color:#c22"><span class="ic">💶</span>Preise fehlen</button>
+        <button id="reBtn" hidden style="border-top-color:#1240e0"><span class="ic">🧾</span>Rechnungen</button>
+        <button id="teamBtn2"><span class="ic">⚙</span>Einstellungen<small>Team</small></button>
       </div>
       <div id="devW" hidden><h3 style="margin:14px 0 4px">Meine anderen Geräte</h3><p class="s" style="margin:0 0 6px">Mit demselben Zugang angemeldet. Vergessen abzumelden? Hier dort beenden.</p><div id="devList"></div></div>
       <div class="gpsrow" id="allAW"><span>Alle Flächen auf der Karte zeigen<br><small class="s">Aus: nur Flächen deiner Aufträge</small></span><label class="tg"><input type="checkbox" id="allA" aria-label="Alle Flächen auf der Karte"><span id="allAL">aus</span></label></div>
@@ -513,22 +537,30 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
     <button type="button" id="jNewBtn">+ Neuer Auftrag</button>
     <div id="jNewW">
     <h3 id="jNewH">Neuer Auftrag</h3>
-    <form id="jForm">
+    <form id="jForm" data-step="1">
+      <div class="jsteps" id="jSteps"><button type="button" data-st="1" class="on"><b>1</b>Was?</button><button type="button" data-st="2"><b>2</b>Flächen</button><button type="button" data-st="3"><b>3</b>Wer?</button><button type="button" data-st="4"><b>4</b>Abschluss</button></div>
+      <section class="jst" data-s="1"><div class="jkd" id="jKd"></div>
       <label for="jName">Projekt / Auftrag</label>
       <input id="jName" maxlength="80" placeholder="z.B. Winterdienst, Silieren 1. Schnitt" autocomplete="off">
       <div class="two"><div><label for="jDate">Startdatum</label><input id="jDate" type="date"></div><div><label for="jDateEnd">Geplantes Ende (optional)</label><input id="jDateEnd" type="date"></div></div>
-      <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
-      <div id="jTeam"></div>
+      </section>
+      <section class="jst" data-s="2">
       <label>Flächen (in der Arbeitsreihenfolge aus der Liste wählen)</label>
       <div class="seg" id="jAShow"><button type="button" data-v="k" class="on">Nur Flächen des Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
       <button type="button" id="jAMap" style="width:100%;margin-bottom:6px">🗺 Flächen auf der Karte antippen</button>
       <div id="jAreasW"></div>
+      </section>
+      <section class="jst" data-s="3">
+      <label>Team (diese Mitarbeiter bekommen den Auftrag auf ihr Handy)</label>
+      <div id="jTeam"></div>
       <div id="jTaetW" hidden><label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
       <div id="jTaet" class="tp"></div></div>
       <div id="jPlanW" hidden><label>Wer macht was? Für jeden Mitarbeiter Dienstleistung (Pflicht) und Maschinen wählen – der Fahrer kann beim Start noch ändern</label><div id="jPlan"></div></div>
       <div id="jMachW"><label>Maschinen (optional – die Maschine wählt jeder Fahrer beim Start)</label>
       <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (optional), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label></div>
+      </section>
+      <section class="jst" data-s="4">
       <label for="jAnf">Anfahrtskosten *</label>
       <select id="jAnf"><option value="">– bitte wählen –</option><option value="ja">Anfahrtskosten werden berechnet</option><option value="nein">Keine Anfahrtskosten</option></select>
       <label>Abfragen beim Abschluss (z.B. Streumittel)</label>
@@ -537,8 +569,9 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
       <input id="jResp" maxlength="40" autocomplete="off">
       <label for="jNote">Notiz zum Auftrag</label>
       <textarea id="jNote" maxlength="1000"></textarea>
+      </section>
       <p class="info err-t" id="jErr"></p>
-      <button type="submit" class="pri">Anlegen und starten</button>
+      <div class="jnav"><button type="button" id="jBack">◀ Zurück</button><button type="button" class="pri" id="jNext">Weiter ▶</button><button type="submit" class="pri" id="jSubmit" style="background:#0d8a4f;border-color:#0d8a4f">✓ Auftrag anlegen</button></div>
     </form>
     </div>
     <details class="dn"><summary id="jDoneH">Abgeschlossene Aufträge</summary>
@@ -930,7 +963,9 @@ const dDate = t => new Date(t).toLocaleDateString('de-DE', { weekday: 'short', d
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'gerade eben' : s < 3600 ? `vor ${Math.round(s / 60)} min` : s < 86400 ? `vor ${Math.round(s / 3600)} h` : dDate(t) };
 const midnight = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime() };
 let warnOn = false;
-function note(t, warn) { $('msg').textContent = t || ''; $('msg').classList.toggle('on', !!t); $('msg').classList.toggle('warn', !!warn); warnOn = !!(t && warn) }
+let noteT = null;
+function note(t, warn) { $('msg').textContent = t || ''; $('msg').classList.toggle('on', !!t); $('msg').classList.toggle('warn', !!warn); warnOn = !!(t && warn); clearTimeout(noteT); if (t && !warn) noteT = setTimeout(() => { if ($('msg').textContent === t) { $('msg').classList.remove('on') } }, 12000) }
+$('msg').addEventListener('click', () => $('msg').classList.remove('on'));
 function workerIds() {   // alle bekannten Mitarbeiter, sortiert -> auf allen Handys gleiche Farbe
   const ids = new Set([me.id, ...Object.keys(peers)]);
   for (const o of Object.values(objs)) if (o.type === 'eins' && o.byId) ids.add(o.byId);
@@ -1099,7 +1134,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 54';
+const APP_VER = '27.12.2026 / 55';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1815,9 +1850,9 @@ $('jobPick').addEventListener('click', () => $('jobBtn').click());
 $('teamBtn2').addEventListener('click', () => $('teamBtn').click());
 // ---------- Seiten unten: Arbeit / Auftrag / Mehr (nur über die Reiter, kein Wischen) ----------
 let pgCur = 0;
-const pgFit = () => { const pg = $('pg' + pgCur); if (pg) $('pages').style.height = pg.offsetHeight + 'px' };
+const pgFit = () => { $('pages').style.height = '' };
 const pgTabs = () => $('pTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.p === pgCur));
-function pgGo(i, smooth = true) { pgCur = i; $('pages').scrollTo({ left: i * $('pages').clientWidth, behavior: smooth ? 'smooth' : 'auto' }); pgTabs(); pgFit() }
+function pgGo(i, smooth = true) { pgCur = i; ['pg0', 'pg1', 'pg2'].forEach((id, k) => $(id).classList.toggle('on', k === i)); pgTabs(); pgFit() }
 $('pTabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) pgGo(+b.dataset.p) });
 $('pages').addEventListener('scroll', () => { const w = $('pages').clientWidth, i = w ? Math.round($('pages').scrollLeft / w) : 0; if (i !== pgCur) { pgCur = i; pgTabs(); pgFit() } }, { passive: true });
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => pgFit()); ['pg0', 'pg1', 'pg2'].forEach(id => ro.observe($(id))); new ResizeObserver(() => map.invalidateSize()).observe($('map')) }
@@ -1845,7 +1880,7 @@ function renderJobs() {
   const line = o => { const es = einsOf(o.id), hrs = es.reduce((s, e) => s + e.arbeit + e.fahrt, 0);
     return esc([o.kunde, o.datum ? 'geplant ' + planTxt(o) : '', (o.assigned || []).length ? 'Team: ' + o.assigned.map(id => id === me.id ? 'ich' : peers[id]?.name || o.assignedNames?.[id] || '?').join(', ') : '', areaTxt(o), splitList(o.taet).join(', '), o.noMach ? 'ohne Maschine' : (o.machines || []).join(' + '), o.anfahrt === true ? 'mit Anfahrtskosten' : o.anfahrt === false ? 'ohne Anfahrtskosten' : '', o.resp ? 'verantwortlich: ' + o.resp : '', es.length ? `${es.length} Einsätze, ${fmtHM(hrs)} h` : 'noch keine Einsätze', o.note].filter(Boolean).join(' · ')) };
   $('jList').innerHTML = open.length ? open.map(o => `<li><span class="t">${mine(o) ? '<span class="mine">Dir zugewiesen</span> ' : ''}${esc(o.name)}</span><span class="s">${line(o)}</span>
-    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">Starten</button><button class="pri2" data-j="anf" data-id="${esc(o.id)}">Anfahrt stempeln</button><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="fields" data-id="${esc(o.id)}">Flächen</button><button data-j="nf" data-id="${esc(o.id)}">Notizen &amp; Fuhren</button><button data-j="tank" data-id="${esc(o.id)}">Tanken</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button></span></li>`).join('')
+    <span class="a"><button class="pri" data-j="go" data-id="${esc(o.id)}">▶ Einsatz starten</button><button class="pri2" data-j="anf" data-id="${esc(o.id)}">🚗 Anfahrt</button><button type="button" class="more" data-more="1">⋯ Mehr</button><button class="x" data-j="rep" data-id="${esc(o.id)}">📄 Bericht</button><button class="x" data-j="fields" data-id="${esc(o.id)}">▱ Flächen</button><button class="x" data-j="nf" data-id="${esc(o.id)}">📝 Notizen</button><button class="x" data-j="tank" data-id="${esc(o.id)}">⛽ Tanken</button><button class="x" data-j="abf" data-id="${esc(o.id)}">🏁 Abfahrt</button><button class="x" data-j="tracks" data-id="${esc(o.id)}">〰 Spuren</button></span></li>`).join('')
     : `<li class="empty">${kd ? 'Für diesen Kunden gibt es keine offenen Aufträge.' : 'Keine offenen Aufträge.'} Leg unten einen an.</li>`;
   $('jNewW').hidden = !!open.length && !jNewOpen; $('jNewBtn').hidden = !$('jNewW').hidden; $('jDoneH').textContent = `Abgerechnete Aufträge (${done.length})`;
   $('jSignedW').hidden = !signed.length;
@@ -1854,7 +1889,21 @@ function renderJobs() {
   $('jDone').innerHTML = done.length ? done.map(o => `<li><span class="t">${esc(o.name)}</span><span class="s">${line(o)}${o.billed ? ' · abgerechnet' : repOf(o.id)?.sign ? ' · unterschrieben, bereit zur Abrechnung' : ''}</span>
     <span class="a"><button data-j="rep" data-id="${esc(o.id)}">Bericht</button><button data-j="tracks" data-id="${esc(o.id)}">Spuren</button>${o.billed ? '' : `<button data-j="tank" data-id="${esc(o.id)}">Tanken nachtragen</button><button data-j="abf" data-id="${esc(o.id)}">Abfahrt stempeln</button>`}</span></li>`).join('') : '<li class="empty">Noch keine.</li>';
 }
+function jStep(n, quiet) {
+  const f = $('jForm'), cur = +f.dataset.step;
+  if (n > cur && cur === 1 && !$('jName').value.trim()) { $('jErr').textContent = 'Bitte einen Namen für den Auftrag eintragen (z.B. Silieren 1. Schnitt).'; $('jName').focus(); return }
+  $('jErr').textContent = ''; f.dataset.step = n;
+  $('jSteps').querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.st === n); b.classList.toggle('ok', +b.dataset.st < n) });
+  if (n === 1) { const k = $('jKunde').value.trim(); $('jKd').innerHTML = k ? `Kunde: <b>${esc(k)}</b>` : 'Kunde: <b>keiner gewählt</b> – oben unter „1. Kunde“ wählen (oder ohne Kunde weiter).' }
+  if (!quiet) f.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+$('jSteps').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) jStep(+b.dataset.st) });
+$('jNext').addEventListener('click', () => jStep(Math.min(4, +$('jForm').dataset.step + 1)));
+$('jBack').addEventListener('click', () => jStep(Math.max(1, +$('jForm').dataset.step - 1)));
+// Fehler beim Anlegen: zum passenden Schritt springen
+new MutationObserver(() => { const t = $('jErr').textContent; if (!t) return; const st = /Dienstleistung|Maschine|Mitarbeiter|Team/.test(t) ? 3 : /Fläche/.test(t) ? 2 : /Anfahrt|Abfrage|Verantwortlich/.test(t) ? 4 : /Name|Auftrag|Kunde|Datum/.test(t) ? 1 : 0; const f = $('jForm'); if (st && +f.dataset.step !== st) { f.dataset.step = st; $('jSteps').querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.st === st); b.classList.toggle('ok', +b.dataset.st < st) }) } }).observe($('jErr'), { childList: true, characterData: true, subtree: true });
 function jFormReset() {
+  setTimeout(() => jStep(1, true));
   jSel = []; jPlan = {}; jTeam = new Set([me.id]); renderJAreas(); renderJTeam(); fillKunden(); fillMachList(); machSet('j', [], false); jFr = []; frEditor($('jFragen'), jFr); jTp = taetPick($('jTaet'), []); $('jAnf').value = ''; $('jDate').value = new Date().toLocaleDateString('sv'); $('jDateEnd').value = ''; $('jErr').textContent = ''; $('jResp').value = me.name || '';
 }
 let jTeam = new Set(), jFr = [];
@@ -1890,7 +1939,8 @@ $('jPlan').addEventListener('input', e => { const box = e.target.closest('.jpl')
   if (f === 'dx') pl.dienste = e.target.value.trim() ? [e.target.value.trim()] : [];
   if (f === 'm0' || f === 'm1') { pl.machines[f === 'm0' ? 0 : 1] = e.target.value.trim() }
   if (f === 'no') { pl.noMach = e.target.checked; renderJPlan() } });
-$('jKunde').addEventListener('input', renderJAreas);
+$('jName').addEventListener('input', () => { if (/Namen/.test($('jErr').textContent)) $('jErr').textContent = '' });
+$('jKunde').addEventListener('input', () => { renderJAreas(); if ($('jForm').dataset.step === '1') jStep(1, true) });
 let jSel = [], jAShow = 'k';
 function renderJAreas() {
   const k = $('jKunde').value.trim().toLowerCase();
@@ -1904,7 +1954,7 @@ $('jAMap').addEventListener('click', pickStart);
 $('jAShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { jAShow = b.dataset.v; renderJAreas() } });
 $('jobBtn').addEventListener('click', () => { renderJobList(); $('dJob').showModal() });
 $('jClose').addEventListener('click', () => $('dJob').close());
-$('jList').addEventListener('click', jobClick); $('jDone').addEventListener('click', jobClick); $('jSigned').addEventListener('click', jobClick);
+$('jList').addEventListener('click', e => { const m = e.target.closest('[data-more]'); if (m) { const li = m.closest('li'); li.classList.toggle('open'); m.textContent = li.classList.contains('open') ? '✕ Weniger' : '⋯ Mehr'; return } jobClick(e) }); $('jDone').addEventListener('click', jobClick); $('jSigned').addEventListener('click', jobClick);
 function jobClick(e) {
   const b = e.target.closest('button[data-j]'); const o = b && objs[b.dataset.id]; if (!o) return;
   $('dJob').close();
@@ -3690,8 +3740,8 @@ $('kvOut').addEventListener('click', () => FTFB.logout().then(() => location.rel
 // ---------- Fehlende Preise in Rechnungsentwürfen ----------
 const PR_U = { h: 'Std.', ha: 'ha', t: 't', pausch: 'pauschal', stk: 'Stk.' };
 const prDrafts = () => alive().filter(o => o.type === 'rent' && o.missing && canAll());
-function prUi() { const n = prDrafts().reduce((s, o) => s + o.missing, 0); $('prBtn').hidden = !n; $('prBtn').textContent = `💶 Fehlende Preise (${n})`;
-  const dr = alive().filter(o => o.type === 'rent').length; $('reBtn').hidden = !(FB && me.role === 'leiter'); $('reBtn').textContent = '🧾 Rechnungen (Büro)' + (dr ? ` · ${dr} Entw${dr > 1 ? 'ürfe' : 'urf'}` : '') }
+function prUi() { const n = prDrafts().reduce((s, o) => s + o.missing, 0); $('prBtn').hidden = !n; $('prBtn').innerHTML = `<span class="ic">💶</span>Preise fehlen<small>${n} Position${n === 1 ? '' : 'en'}</small>`;
+  const dr = alive().filter(o => o.type === 'rent').length; $('reBtn').hidden = !(FB && me.role === 'leiter'); $('reBtn').innerHTML = `<span class="ic">🧾</span>Rechnungen<small>${dr ? dr + ' Entw' + (dr > 1 ? 'ürfe' : 'urf') : 'Büro'}</small>`; }
 const goRe = () => { location.href = `buero.html#fb=${fbTid}&tab=bill` };
 $('reBtn').addEventListener('click', goRe);
 function prRender() {
@@ -3761,7 +3811,7 @@ setInterval(() => { try { chTick() } catch {} }, 2000);
 function chJobsMine() { return alive().filter(j => j.type === 'job' && chMine(j) && (!j.done || chMsgs(j.id).length)).map(j => ({ j, last: chMsgs(j.id).at(-1), n: chUnread(j.id) })).sort((a, b) => (b.last?.t || 0) - (a.last?.t || 0) || (b.j.t || 0) - (a.j.t || 0)) }
 function chBadges() {
   const all = isKu() ? [] : chJobsMine(), tot = all.reduce((s, x) => s + x.n, 0);
-  $('chBtn').hidden = isKu() || !all.length; $('chBtn').innerHTML = '💬 Auftrags-Chats' + (tot ? ` <span class="chbadge">${tot}</span>` : '');
+  $('chBtn').hidden = isKu() || !all.length; $('chBtn').innerHTML = '<span class="ic">💬</span>Chats' + (tot ? ` <span class="chbadge">${tot}</span>` : '<small>je Auftrag</small>');
   const jn = live?.job ? chUnread(live.job) : 0; $('jobChat').hidden = !live?.job || isKu(); $('jobChat').innerHTML = '💬 Chat' + (jn ? ` <span class="chbadge">${jn}</span>` : '');
   if ($('dChats').open) chsRender();
 }
