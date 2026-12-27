@@ -271,7 +271,7 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 .hj{border:1px solid var(--line);border-left:6px solid var(--cobalt);border-radius:14px;padding:12px;margin-bottom:10px}
 .hj .t{font-weight:700;font-size:17px}.hj .s{color:var(--muted);font-size:14px;margin:2px 0}.hj .p{font-size:14px;margin:4px 0;font-weight:600}
 .hj .a{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hj .a .go{grid-column:1/-1;min-height:58px}
-.hj .a button{min-height:48px}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
+.hj .a button{min-height:48px}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
 </style>
 </head>
 <body>
@@ -297,7 +297,8 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
         <div class="kbt"><button type="button" class="pri" id="kvAreas">🌾 Meine Flächen</button><button type="button" id="kvOut">Abmelden</button></div>
         <p class="info" style="margin-top:6px">Hier sehen Sie Ihre Flächen und die laufenden Arbeiten darauf. Flächen können Sie selbst anlegen und ändern (Name, Art, Kontur).</p></div>
       <div id="home"><div class="hcard"><div class="hg" id="hGreet">Hallo</div><div class="hd" id="hDate"></div>
-        <div class="ht"><b id="hDay">0:00</b><span>Arbeitstag</span></div><div class="hs off" id="hState">Noch nicht gestempelt</div></div></div>
+        <div class="ht"><b id="hDay">0:00</b><span>Arbeitstag</span></div><div class="hs off" id="hState">Noch nicht gestempelt</div>
+        <div class="hkat" id="hKat" hidden><button type="button" id="hKatEnd">■ Beenden</button><button type="button" id="hKatNew">🔁 Andere Maschine / Tätigkeit</button></div></div></div>
       <section class="job" id="jobRow">
         <span class="jt" id="jobTxt"><b>Kein Auftrag</b>GPS-Spur ohne Auftrag</span>
         <button id="jobBtn" class="pri">Auftrag wählen</button>
@@ -1068,7 +1069,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 51';
+const APP_VER = '27.12.2026 / 52';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1526,6 +1527,7 @@ function homeUi() {
   $('hDay').textContent = live ? fmtDur(Date.now() - live.start).replace(/:\d\d$/, '') : '0:00';
   $('hState').className = 'hs' + (live ? '' : ' off');
   $('hState').textContent = !live ? 'Noch nicht gestempelt – tippe unten auf „Fahrt“ oder „Arbeit“, um den Arbeitstag zu beginnen.' : c ? `${ACTS[c.a].n}${c.k && !c.x ? ' (' + c.k + ')' : ''} läuft seit ${hm(c.s)} Uhr` : 'Keine Tätigkeit läuft – wähle Fahrt, Arbeit oder Pause.';
+  const kOn = !!(c && c.a === 'arbeit' && c.k && !c.x && !c.j); $('hKat').hidden = !kOn; if (kOn) $('hKatNew').textContent = /^Werkstatt/.test(c.k) ? '🔁 Andere Maschine' : '🔁 Andere Tätigkeit';
   const mine = o => (o.assigned || []).includes(me.id), all = alive().filter(o => o.type === 'job' && !o.done);
   const list = all.filter(mine).sort((a, b) => (a.datum || '9').localeCompare(b.datum || '9'));
   const html = list.map(o => { const pl = o.plan?.[me.id], n = chMsgs(o.id).length ? chUnread(o.id) : 0;
@@ -1612,6 +1614,14 @@ $('katMachOk').addEventListener('click', () => { const v = $('katMach').value, m
 $('katOk').addEventListener('click', () => { const t = $('katTxt').value.trim(); katGo(t ? 'Sonstiges: ' + t : 'Sonstiges') });
 $('katJobs').addEventListener('click', () => { $('dKat').close(); if (document.body.classList.contains('home')) $('hJobs').scrollIntoView({ behavior: 'smooth', block: 'start' }); else $('jobBtn').click() });
 $('katClose').addEventListener('click', () => $('dKat').close());
+$('hKatEnd').addEventListener('click', () => { const c = cur(); if (!c) return; c.e = Date.now(); live.kat = null; dayChanged(); renderObjs(); note(`${c.k} beendet (${fmtHM(c.e - c.s)} h). Wähle Fahrt, Arbeit oder Pause – oder Feierabend.`) });
+$('hKatNew').addEventListener('click', () => { const c = cur(); katOpen(); if (c?.k && /^Werkstatt/.test(c.k)) $('katBtns').querySelector('[data-kat=Werkstatt]').click() });
+// Hofzeit/Werkstatt/Sonstiges des Tages für den Feierabend-Bericht
+function katActs(d) {
+  const m = {}; for (const g of d.segs) if (g.a === 'arbeit' && g.k && !g.x && !g.j) m[g.k] = (m[g.k] || 0) + ((g.e || Date.now()) - g.s);
+  return Object.entries(m).map(([k, ms]) => { const h = de(Math.round(ms / 36e3) / 100, 2), w = k.match(/^Werkstatt: (.+)$/), so = k.match(/^Sonstiges: (.+)$/);
+    return w ? { cat: 'Maschinenwartung', machine: w[1], h, text: '' } : k === 'Werkstatt' || k === 'Hofzeit' ? { cat: 'Werkstatt / Hof', h, text: k } : { cat: 'Sonstiges', h, text: so ? so[1] : '' } });
+}
 
 // ---------- Aufträge, Maschinen, Einsätze ----------
 const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null };
@@ -2818,7 +2828,8 @@ function openEnd() {
     (none.arbeit + none.fahrt > 0 ? `<div class="rep"><b>Zeit ohne Auftrag</b><span class="s">Arbeit ${fmtHM(none.arbeit)} h · Fahrt ${fmtHM(none.fahrt)} h – bitte unten bei „Sonstige Tätigkeiten“ eintragen, was du gemacht hast.</span></div>` : '') ||
     '<p class="info">Heute war kein Auftrag dabei – bitte unten eintragen, was du gemacht hast.</p>';
   endNoneMs = none.arbeit + none.fahrt;
-  $('endActs').innerHTML = ''; (draft.acts?.length ? draft.acts : (!es.length || endNoneMs > 0) ? [{}] : []).forEach(actRow);
+  const ka = katActs(live), kMs = live.segs.reduce((t, g) => t + (g.a === 'arbeit' && g.k && !g.x && !g.j ? (g.e || Date.now()) - g.s : 0), 0);
+  $('endActs').innerHTML = ''; (draft.acts?.length ? draft.acts : ka.length ? ka.concat(endNoneMs - kMs > 15 * 60000 ? [{}] : []) : (!es.length || endNoneMs > 0) ? [{}] : []).forEach(actRow);
   $('endExtra').innerHTML = ''; (draft.extra || []).forEach(extraRow);
   $('endNote').value = draft.note || ''; $('endErr').textContent = '';
   $('dEnd').showModal();
