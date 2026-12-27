@@ -415,6 +415,16 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
   <div class="chwrap"><p class="chwho" id="chWho"></p><div id="chList" class="chlist"></div>
     <div class="chin"><textarea id="chText" rows="2" maxlength="2000" placeholder="Nachricht an alle im Auftrag …" aria-label="Nachricht"></textarea><button type="button" id="chSend" class="pri">Senden</button></div></div>
 </dialog>
+<dialog id="dKat">
+  <div class="dh"><h2>Was arbeitest du?</h2><button type="button" id="katClose">Abbrechen</button></div>
+  <div class="db"><div class="dpg" id="katBtns">
+    <button type="button" data-kat="Hofzeit">🏠 Hofzeit<br><small>Arbeiten auf dem Hof</small></button>
+    <button type="button" data-kat="Werkstatt">🔧 Werkstatt<br><small>Reparatur, Wartung, Pflege</small></button>
+    <button type="button" data-kat="Sonstiges">📝 Sonstige Tätigkeit<br><small>kurz beschreiben</small></button>
+    <button type="button" id="katJobs" class="pri"></button>
+  </div>
+  <div id="katTxtW" hidden style="margin-top:12px"><label for="katTxt">Was machst du?</label><input id="katTxt" placeholder="z.B. Holz machen, Büro, Lager aufräumen"><button type="button" class="pri" id="katOk" style="width:100%;margin-top:8px;min-height:52px">Arbeit starten</button></div></div>
+</dialog>
 <dialog id="dDispo">
   <div class="dh"><h2>🗂 Disposition</h2><button type="button" id="dpClose">Schließen</button></div>
   <div class="db"><p class="info" id="dpInfo" style="margin-top:0"></p><div class="dpg" id="dpBtns">
@@ -1056,7 +1066,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 47';
+const APP_VER = '27.12.2026 / 48';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1513,7 +1523,7 @@ function homeUi() {
   $('hDate').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   $('hDay').textContent = live ? fmtDur(Date.now() - live.start).replace(/:\d\d$/, '') : '0:00';
   $('hState').className = 'hs' + (live ? '' : ' off');
-  $('hState').textContent = !live ? 'Noch nicht gestempelt – tippe unten auf „Fahrt“ oder „Arbeit“, um den Arbeitstag zu beginnen.' : c ? `${ACTS[c.a].n} läuft seit ${hm(c.s)} Uhr` : 'Keine Tätigkeit läuft – wähle Fahrt, Arbeit oder Pause.';
+  $('hState').textContent = !live ? 'Noch nicht gestempelt – tippe unten auf „Fahrt“ oder „Arbeit“, um den Arbeitstag zu beginnen.' : c ? `${ACTS[c.a].n}${c.k && !c.x ? ' (' + c.k + ')' : ''} läuft seit ${hm(c.s)} Uhr` : 'Keine Tätigkeit läuft – wähle Fahrt, Arbeit oder Pause.';
   const mine = o => (o.assigned || []).includes(me.id), all = alive().filter(o => o.type === 'job' && !o.done);
   const list = all.filter(mine).sort((a, b) => (a.datum || '9').localeCompare(b.datum || '9'));
   const html = list.map(o => { const pl = o.plan?.[me.id], n = chMsgs(o.id).length ? chUnread(o.id) : 0;
@@ -1563,7 +1573,7 @@ function newSeg(a) {
   if (c) c.e = now;
   const g = gpsOn();
   const start = a !== 'pause' && g && pos && now - pos[2] < 30000 ? [[pos[0], pos[1], now, pos[3]]] : [];
-  live.segs.push({ a, s: now, j: live.job || live.abf?.job || null, x: live.eins?.id || null, ab: live.abf?.id || undefined, f: live.field || null, k: live.eins ? live.taet || null : null, w: live.eins && a === 'arbeit' && live.field ? live.eins.breite || null : null, g, pts: start });
+  live.segs.push({ a, s: now, j: live.job || live.abf?.job || null, x: live.eins?.id || null, ab: live.abf?.id || undefined, f: live.field || null, k: live.eins ? live.taet || null : a === 'arbeit' && !live.job && !live.abf ? live.kat || null : null, w: live.eins && a === 'arbeit' && live.field ? live.eins.breite || null : null, g, pts: start });
 }
 function ensureDay() { if (!live) { const now = Date.now(); live = { id: now, start: now, segs: [], job: null } } }
 function dayChanged() { save(K.live, live); pubTag(live); save(K.objs, objs); follow = true; keepAwake(); drawDay(live, false); renderJob(true); render(); teamPos(true); teamTrail(true) }
@@ -1574,7 +1584,23 @@ function switchAct(a) {
   if (a === 'fahrt') live.field = null;
   newSeg(a); dayChanged(); renderObjs();
 }
-document.querySelectorAll('.act[data-act]').forEach(b => b.addEventListener('click', () => switchAct(b.dataset.act)));
+document.querySelectorAll('.act[data-act]').forEach(b => b.addEventListener('click', () => {
+  // „Arbeit“ ohne laufenden Auftrag: erst fragen, was gemacht wird
+  if (b.dataset.act === 'arbeit' && !isKu() && !live?.job && !live?.abf && !live?.eins) { katOpen(); return }
+  switchAct(b.dataset.act) }));
+const KATS = [['Hofzeit', '🏠', 'Arbeiten auf dem Hof'], ['Werkstatt', '🔧', 'Reparatur, Wartung, Pflege'], ['Sonstiges', '📝', 'andere Tätigkeit – kurz beschreiben']];
+function katOpen() {
+  const mine = alive().filter(o => o.type === 'job' && !o.done && (o.assigned || []).includes(me.id)).length;
+  $('katJobs').innerHTML = `📋 Zu meinen Aufträgen${mine ? ` (${mine})` : ''}<br><small>Einsatz für einen Auftrag starten</small>`;
+  $('katTxtW').hidden = true; $('katTxt').value = ''; $('dKat').showModal();
+}
+function katGo(k) { ensureDay(); live.kat = k; const c = cur(); if (c && c.a === 'arbeit') c.e = Date.now(); newSeg('arbeit'); dayChanged(); renderObjs(); $('dKat').close(); note(`Arbeit gestartet: ${k}`) }
+$('katBtns').addEventListener('click', e => { const b = e.target.closest('[data-kat]'); if (!b) return;
+  if (b.dataset.kat === 'Sonstiges') { $('katTxtW').hidden = false; $('katTxt').focus(); return }
+  katGo(b.dataset.kat) });
+$('katOk').addEventListener('click', () => { const t = $('katTxt').value.trim(); katGo(t ? 'Sonstiges: ' + t : 'Sonstiges') });
+$('katJobs').addEventListener('click', () => { $('dKat').close(); if (document.body.classList.contains('home')) $('hJobs').scrollIntoView({ behavior: 'smooth', block: 'start' }); else $('jobBtn').click() });
+$('katClose').addEventListener('click', () => $('dKat').close());
 
 // ---------- Aufträge, Maschinen, Einsätze ----------
 const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null };
@@ -3703,7 +3729,7 @@ const tagId = d => 'tag_' + me.id + '_' + d.id;
 function tagOf(d) {
   const x = sums(d);
   return { id: tagId(d), type: 'tag', day: d.id, start: d.start, end: d.end || null, arbeit: x.arbeit, fahrt: x.fahrt, pause: x.pause,
-    segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), note: d.report?.note || '', extra: d.report?.extra || [], acts: d.report?.acts || [], jobs: (d.report?.eins || []).map(id => objs[id]?.jobName).filter(Boolean), km: +(dayDist(d) / 1000).toFixed(1),
+    segs: d.segs.map(g => [g.a, g.s, g.e || null, g.j || null]), kat: d.segs.reduce((m, g) => { if (g.a === 'arbeit' && g.k && !g.x && !g.j) m[g.k] = (m[g.k] || 0) + ((g.e || Date.now()) - g.s); return m }, {}), note: d.report?.note || '', extra: d.report?.extra || [], acts: d.report?.acts || [], jobs: (d.report?.eins || []).map(id => objs[id]?.jobName).filter(Boolean), km: +(dayDist(d) / 1000).toFixed(1),
     by: me.name || '', byId: me.id, t: Date.now() };
 }
 // ---------- Mehrere Geräte mit demselben Zugang (z.B. Tablet im Schlepper + Handy) ----------
