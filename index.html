@@ -36,7 +36,7 @@ main{flex:1;position:relative;min-height:38vh}
 .ptabs{display:flex;justify-content:center;gap:4px;padding:6px 8px 0}
 .ptabs button{flex:1;max-width:150px;min-height:34px;font-size:14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font-weight:600}
 .ptabs button.on{color:var(--cobalt);border-bottom-color:var(--cobalt)}
-.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s}
+.pages{display:flex;overflow-x:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .2s}
 .pages::-webkit-scrollbar{display:none}
 .pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0}
 .mini{margin:0;padding:0 16px 4px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -255,6 +255,23 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 @keyframes nxb{0%,100%{stroke-opacity:1;fill-opacity:.4}50%{stroke-opacity:.25;fill-opacity:.08}}.nxBlink{animation:nxb 1.1s ease-in-out infinite}.leaflet-tooltip.nxTip{background:#e11d48;color:#fff;border:0;font-weight:700;font-size:14px;padding:5px 10px;box-shadow:0 2px 8px #0004}.leaflet-tooltip.nxTip:before{display:none}
 .klinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.klink{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #c9cfe0;background:#fff;color:#1240e0}.klink.knav{background:#1240e0;color:#fff;border-color:#1240e0}.klink.ktel{background:#e3f5ec;color:#0d6b3d;border-color:#9fd8b8}table.kcard{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px}table.kcard th{text-align:left;color:var(--muted);font-weight:500;padding:3px 8px 3px 0;width:120px;vertical-align:top}table.kcard td{padding:3px 0}
 #cAbwW{border:2px solid #f59e0b;background:light-dark(#fff7e6,#3a3532)}#cAbwW.err{border-color:#dc2626}
+/* Startseite ohne laufenden Einsatz: Zeit stempeln + meine Aufträge, Karte erst im Einsatz */
+#home,#homeJobs{display:none}
+body.home #home,body.home #homeJobs{display:block}
+body.home main{display:none}body.home.mapon main{display:block;min-height:45vh;flex:none;height:45vh}
+body.home #panel{flex:1;overflow-y:auto}
+body.home :is(#jobRow,#mini,#pTabs button[data-p="1"]){display:none!important}
+body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;font-size:17px;font-weight:700}
+#home{padding:14px 16px 4px}
+.hcard{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--zone)}
+.hcard .hg{font:600 20px/1.2 "Space Grotesk",system-ui,sans-serif}.hcard .hd{color:var(--muted);font-size:14px}
+.hcard .ht{display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap}.hcard .ht b{font:600 34px/1 "Space Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.hcard .hs{font-size:15px;margin-top:4px}.hcard .hs.off{color:var(--muted)}
+#homeJobs{padding:6px 16px 16px}#homeJobs h3{margin:10px 0 8px;font:600 19px "Space Grotesk",system-ui,sans-serif}
+.hj{border:1px solid var(--line);border-left:6px solid var(--cobalt);border-radius:14px;padding:12px;margin-bottom:10px}
+.hj .t{font-weight:700;font-size:17px}.hj .s{color:var(--muted);font-size:14px;margin:2px 0}.hj .p{font-size:14px;margin:4px 0;font-weight:600}
+.hj .a{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hj .a .go{grid-column:1/-1;min-height:58px}
+.hj .a button{min-height:48px}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -279,6 +296,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div id="kuView"><h3 id="kvH">Ihre laufenden Aufträge</h3><div id="kvJobs"></div>
         <div class="kbt"><button type="button" class="pri" id="kvAreas">🌾 Meine Flächen</button><button type="button" id="kvOut">Abmelden</button></div>
         <p class="info" style="margin-top:6px">Hier sehen Sie Ihre Flächen und die laufenden Arbeiten darauf. Flächen können Sie selbst anlegen und ändern (Name, Art, Kontur).</p></div>
+      <div id="home"><div class="hcard"><div class="hg" id="hGreet">Hallo</div><div class="hd" id="hDate"></div>
+        <div class="ht"><b id="hDay">0:00</b><span>Arbeitstag</span></div><div class="hs off" id="hState">Noch nicht gestempelt</div></div></div>
       <section class="job" id="jobRow">
         <span class="jt" id="jobTxt"><b>Kein Auftrag</b>GPS-Spur ohne Auftrag</span>
         <button id="jobBtn" class="pri">Auftrag wählen</button>
@@ -293,6 +312,8 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
         <button class="act" data-act="pause">Pause</button>
         <button class="act" id="end" disabled>Feierabend</button>
       </nav>
+      <div id="homeJobs"><h3 id="hJobsH">Meine Aufträge</h3><div id="hJobs"></div>
+        <div class="hbt"><button type="button" id="hDispo" class="pri" hidden>🗂 Disposition<br><small id="hDispoS"></small></button><button type="button" id="hAll">📋 Alle Aufträge / neuer Auftrag</button><button type="button" id="hMap">🗺 Karte zeigen</button></div></div>
     </div>
     <div class="pg" id="pg1">
       <p class="pinfo" id="pJobInfo"></p>
@@ -393,6 +414,19 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
   <div class="dh"><h2 id="chTitle">Chat</h2><button type="button" id="chClose">Schließen</button></div>
   <div class="chwrap"><p class="chwho" id="chWho"></p><div id="chList" class="chlist"></div>
     <div class="chin"><textarea id="chText" rows="2" maxlength="2000" placeholder="Nachricht an alle im Auftrag …" aria-label="Nachricht"></textarea><button type="button" id="chSend" class="pri">Senden</button></div></div>
+</dialog>
+<dialog id="dDispo">
+  <div class="dh"><h2>🗂 Disposition</h2><button type="button" id="dpClose">Schließen</button></div>
+  <div class="db"><p class="info" id="dpInfo" style="margin-top:0"></p><div class="dpg" id="dpBtns">
+    <button type="button" data-dp="jobBtn">📋 Alle Aufträge<br><small>ansehen, starten, neuer Auftrag</small></button>
+    <button type="button" data-dp="map">🗺 Team-Karte<br><small>wer ist wo, Spuren, Flächen</small></button>
+    <button type="button" data-dp="kuBtn">🌾 Kunden &amp; Flächen</button>
+    <button type="button" data-dp="chBtn">💬 Auftrags-Chats</button>
+    <button type="button" data-dp="prBtn">💶 Fehlende Preise</button>
+    <button type="button" data-dp="reBtn">🧾 Rechnungen (Büro)</button>
+    <button type="button" data-dp="listBtn">🕒 Liste &amp; Stunden</button>
+    <button type="button" data-dp="teamBtn2">⚙ Team &amp; Einstellungen</button>
+  </div></div>
 </dialog>
 <dialog id="dChats">
   <div class="dh"><h2>💬 Auftrags-Chats</h2><button type="button" id="chsClose">Schließen</button></div>
@@ -878,8 +912,9 @@ save(K.me, me);
 const map = L.map('map', { maxZoom: 22 }).setView([51.16, 10.45], 6);
 const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
 const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19, attribution: 'Luftbild © Esri' });
-osm.addTo(map);
+(localStorage.getItem('ft.base') === 'karte' ? osm : sat).addTo(map);   // Standard: Satellit, letzte Wahl wird gemerkt
 L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'topright' }).addTo(map);
+map.on('baselayerchange', e => { try { localStorage.setItem('ft.base', e.layer === osm ? 'karte' : 'sat') } catch {} });
 const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}" style="background:${col}">${esc(txt)}</div>`, iconSize: null, iconAnchor: [12, 12] });
 const objLayer = L.layerGroup().addTo(map);
 const peerLayer = L.layerGroup().addTo(map);
@@ -1021,7 +1056,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 46';
+const APP_VER = '27.12.2026 / 47';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1467,7 +1502,40 @@ function sums(d) {
   for (const s of d.segs) r[s.a] += (s.e || now) - s.s;
   return r;
 }
+// ---------- Startseite (ohne laufenden Einsatz) ----------
+let hJobsHtml = '', homeOn = null;
+function homeUi() {
+  const on = !isKu() && !live?.job && !live?.abf && !live?.eins;
+  if (on !== homeOn) { homeOn = on; document.body.classList.toggle('home', on); if (!on) document.body.classList.remove('mapon'); $('hMap').textContent = '🗺 Karte zeigen'; pgGo(0, false); setTimeout(() => { try { map.invalidateSize() } catch {} }, 100) }
+  if (!on) return;
+  const c = cur(), h = new Date().getHours();
+  $('hGreet').textContent = (h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + (me.name ? ', ' + me.name : '');
+  $('hDate').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('hDay').textContent = live ? fmtDur(Date.now() - live.start).replace(/:\d\d$/, '') : '0:00';
+  $('hState').className = 'hs' + (live ? '' : ' off');
+  $('hState').textContent = !live ? 'Noch nicht gestempelt – tippe unten auf „Fahrt“ oder „Arbeit“, um den Arbeitstag zu beginnen.' : c ? `${ACTS[c.a].n} läuft seit ${hm(c.s)} Uhr` : 'Keine Tätigkeit läuft – wähle Fahrt, Arbeit oder Pause.';
+  const mine = o => (o.assigned || []).includes(me.id), all = alive().filter(o => o.type === 'job' && !o.done);
+  const list = all.filter(mine).sort((a, b) => (a.datum || '9').localeCompare(b.datum || '9'));
+  const html = list.map(o => { const pl = o.plan?.[me.id], n = chMsgs(o.id).length ? chUnread(o.id) : 0;
+    return `<div class="hj"><div class="t">${esc(o.name)}</div><div class="s">${esc([o.kunde, o.datum ? planTxt(o) : '', areaTxt(o)].filter(Boolean).join(' · '))}</div>
+      ${pl ? `<div class="p">Deine Aufgabe: ${esc([...(pl.dienste || []), ...(pl.machines || []), pl.noMach ? 'ohne Maschine' : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      <div class="a"><button class="go" data-j="go" data-id="${esc(o.id)}">▶ Einsatz starten</button><button data-j="anf" data-id="${esc(o.id)}">🚗 Anfahrt</button><button data-hch="${esc(o.id)}">💬 Chat${n ? ` <span class="chbadge">${n}</span>` : ''}</button></div></div>` }).join('')
+    || `<p class="info">Dir ist gerade kein Auftrag zugeteilt.${all.length ? ' Unter „Alle Aufträge“ findest du die offenen Aufträge des Teams.' : ''}</p>`;
+  $('hJobsH').textContent = list.length ? `Meine Aufträge (${list.length})` : 'Meine Aufträge';
+  const staff = canAll(); $('hDispo').hidden = !staff; $('hAll').hidden = staff; $('hMap').hidden = staff && !document.body.classList.contains('mapon');
+  if (staff) { const act = Object.values(peers).filter(p => p.t && Date.now() - p.t < 180000).length; $('hDispoS').textContent = `${all.length} offene Aufträge · ${act} Kollegen aktiv – alle Aufträge, Karte, Kunden, Chats …` }
+  if (html !== hJobsHtml) { hJobsHtml = html; $('hJobs').innerHTML = html; pgFit() }
+}
+$('hJobs').addEventListener('click', e => { const c = e.target.closest('[data-hch]'); if (c) { openChat(c.dataset.hch); return } jobClick(e) });
+$('hAll').addEventListener('click', () => $('jobBtn').click());
+$('hDispo').addEventListener('click', () => { $('dpBtns').querySelectorAll('[data-dp]').forEach(b => { const t = $(b.dataset.dp); if (t && b.dataset.dp !== 'jobBtn') b.hidden = t.hidden }); $('dpInfo').textContent = $('hDispoS').textContent.split(' – ')[0]; $('dDispo').showModal() });
+$('dpClose').addEventListener('click', () => $('dDispo').close());
+$('dpBtns').addEventListener('click', e => { const b = e.target.closest('[data-dp]'); if (!b) return; $('dDispo').close();
+  if (b.dataset.dp === 'map') { document.body.classList.add('mapon'); $('hMap').hidden = false; $('hMap').textContent = '🗺 Karte ausblenden'; setTimeout(() => { try { map.invalidateSize() } catch {} window.scrollTo(0, 0) }, 100); return }
+  $(b.dataset.dp)?.click() });
+$('hMap').addEventListener('click', () => { const on = document.body.classList.toggle('mapon'); if (!on && canAll()) $('hMap').hidden = true; $('hMap').textContent = on ? '🗺 Karte ausblenden' : '🗺 Karte zeigen'; setTimeout(() => { try { map.invalidateSize() } catch {} }, 100) });
 function render() {
+  try { homeUi() } catch {}
   const c = cur();
   $('curT').textContent = c ? fmtDur(Date.now() - c.s) : '–';
   $('curL').textContent = c ? ACTS[c.a].n + ' (läuft)' : 'keine Tätigkeit';
@@ -1627,7 +1695,7 @@ $('jobRep').addEventListener('click', () => { if (live?.job) openRep(live.job) }
 $('jobChat').addEventListener('click', () => { if (live?.job) openChat(live.job) });
 $('jobPick').addEventListener('click', () => $('jobBtn').click());
 $('teamBtn2').addEventListener('click', () => $('teamBtn').click());
-// ---------- Seiten unten: Arbeit / Auftrag / Mehr (wischen oder antippen) ----------
+// ---------- Seiten unten: Arbeit / Auftrag / Mehr (nur über die Reiter, kein Wischen) ----------
 let pgCur = 0;
 const pgFit = () => { const pg = $('pg' + pgCur); if (pg) $('pages').style.height = pg.offsetHeight + 'px' };
 const pgTabs = () => $('pTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.p === pgCur));

@@ -1128,9 +1128,11 @@ $('sMembers').addEventListener('click', e => { const b = e.target.closest('butto
 
 // ---------- Karte ----------
 const map = L.map('map', { maxZoom: 22 }).setView([51.16, 10.45], 6);
-const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
 const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19, attribution: 'Luftbild © Esri' });
+(localStorage.getItem('ft.base') === 'karte' ? osm : sat).addTo(map);   // Standard: Satellit, letzte Wahl wird gemerkt
 L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'topright' }).addTo(map);
+map.on('baselayerchange', e => { try { localStorage.setItem('ft.base', e.layer === osm ? 'karte' : 'sat') } catch {} });
 const areaLayer = L.layerGroup().addTo(map), trailLayer = L.layerGroup().addTo(map), peerLayer = L.layerGroup().addTo(map);
 const pin = (txt, col, cls = '') => L.divIcon({ className: '', html: `<div class="pin ${cls}" style="background:${col}">${esc(txt)}</div>`, iconSize: null, iconAnchor: [12, 12] });
 let filt = load(K.filt, 1), hidden = load(K.hide, {}), selJob = null, fitted = false;
@@ -1523,7 +1525,10 @@ $('eCsv').addEventListener('click', () => {
 
 // ---------- Kunden ----------
 // ---------- Kundendaten: Ansprechpartner, Adresse (Navigation zum Hof), Telefon, E-Mail ----------
-const kundeOf = n => { const s = String(n || '').trim().toLowerCase(); return s ? alive().find(o => o.type === 'kunde' && (o.name || '').trim().toLowerCase() === s) || null : null };
+// Kunde zum Namen (Groß/Klein und Leerzeichen egal). Gibt es den Namen doppelt, zählt der Eintrag mit Adresse bzw. der zuletzt geänderte.
+const kundeOf = n => { const s = String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); if (!s) return null;
+  const xs = alive().filter(o => o.type === 'kunde' && (o.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === s); if (xs.length < 2) return xs[0] || null;
+  return xs.sort((a, b) => (!!b.adresse - !!a.adresse) || ((b.t || 0) - (a.t || 0)))[0] };
 const telHref = t => 'tel:' + String(t || '').replace(/[^\d+]/g, '');
 const kNavUrl = k => k?.hof?.length === 2 ? `https://www.google.com/maps/dir/?api=1&destination=${(+k.hof[0]).toFixed(6)},${(+k.hof[1]).toFixed(6)}` : k?.adresse ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(k.adresse)}` : '';
 function kLinks(n, cls = 'klink') {
@@ -1551,7 +1556,7 @@ function renderKunden() {
     : '<tr><td colspan="6" class="empty">Noch keine Kunden.</td></tr>';
 }
 function openKunde(name) {
-  editKunde = alive().find(o => o.type === 'kunde' && o.name === name) || null;
+  editKunde = kundeOf(name);
   $('dkuTitle').textContent = editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde';
   $('kuName').value = editKunde?.name || name || ''; $('kuPerson').value = editKunde?.person || ''; $('kuTel2').value = editKunde?.tel2 || ''; $('kuAdr').value = editKunde?.adresse || ''; $('kuTel').value = editKunde?.tel || ''; $('kuMail').value = editKunde?.email || ''; $('kuNote').value = editKunde?.note || '';
   kuAccUi(); kuPreisUi(); $('kuAccMsg').textContent = ''; $('kuAccMail').value = editKunde?.email || '';
@@ -2285,7 +2290,7 @@ function renderRe() {
   const d = rentById(reId); if (!d) return;
   const k = kundeOf(d.kunde), canM = me.role === 'leiter';
   $('reTitle').textContent = `Entwurf ${ART[d.art] || 'Rechnung'} · ${d.kunde || 'ohne Kunde'} · ${d.jobName}`;
-  $('reInfo').innerHTML = `${k?.adresse ? esc(k.adresse) : '<b style="color:var(--red)">Beim Kunden fehlt die Adresse (Pflicht auf der Rechnung) – unter Kunden ergänzen.</b>'} · Leistung ${esc(new Date(d.lz.von).toLocaleDateString('de-DE'))}${new Date(d.lz.bis).toDateString() !== new Date(d.lz.von).toDateString() ? ' – ' + esc(new Date(d.lz.bis).toLocaleDateString('de-DE')) : ''} · ${(d.days || []).length} Tag${(d.days || []).length === 1 ? '' : 'e'}${d.ls?.length ? ' · Lieferschein ' + esc(d.ls.join(', ')) : ''}<br><b>Noch ein Entwurf – alles änderbar.</b> Festgeschrieben wird erst mit „Rechnung erstellen“.`;
+  $('reInfo').innerHTML = `${k?.adresse ? esc(k.adresse) : `<b style="color:var(--red)">${k ? `Beim Kunden „${esc(k.name)}“ fehlt die Adresse` : `„${esc(d.kunde || '')}“ ist nicht in der Kundenliste angelegt`} (Pflicht auf der Rechnung).</b> <button type="button" id="reKu">${k ? 'Adresse eintragen' : 'Kunde anlegen'}</button>`} · Leistung ${esc(new Date(d.lz.von).toLocaleDateString('de-DE'))}${new Date(d.lz.bis).toDateString() !== new Date(d.lz.von).toDateString() ? ' – ' + esc(new Date(d.lz.bis).toLocaleDateString('de-DE')) : ''} · ${(d.days || []).length} Tag${(d.days || []).length === 1 ? '' : 'e'}${d.ls?.length ? ' · Lieferschein ' + esc(d.ls.join(', ')) : ''}<br><b>Noch ein Entwurf – alles änderbar.</b> Festgeschrieben wird erst mit „Rechnung erstellen“.`;
   $('reRows').innerHTML = d.pos.map(x => { const miss = x.p == null || x.p === '';
     return `<tr data-id="${esc(x.id)}" class="${miss ? 'miss' : ''}"><td><input data-f="text" value="${esc(x.text)}" maxlength="120">${x.info ? `<br><small class="muted">${esc(x.info)}</small>` : ''}${x.src === 'kunde' ? '<br><small class="muted">Kundenpreis</small>' : ''}</td>
       <td><input data-f="menge" class="n" inputmode="decimal" value="${esc(de(x.menge, 2))}" style="width:80px"></td>
@@ -2300,6 +2305,7 @@ function renderRe() {
   $('reErr').textContent = m ? `Es ${m > 1 ? 'fehlen noch ' + m + ' Preise' : 'fehlt noch 1 Preis'}.` : '';
   $('reMake').disabled = !!m || me.role !== 'leiter';
 }
+$('reInfo').addEventListener('click', e => { if (e.target.id !== 'reKu') return; const d = rentById(reId); if (!d) return; $('dRe').close(); openKunde(kundeOf(d.kunde)?.name || d.kunde); $('dKunde').addEventListener('close', () => { if (rentById(reId)) openRe(reId) }, { once: true }) });
 function reSave(patch) { const d = rentById(reId); if (!d) return; const n = { ...d, ...patch, by: me.name, byId: me.id, t: Math.max(Date.now(), d.t + 1) }; n.missing = reMissing(n.pos); putObj(n); renderRe() }
 const pnum = v => { const s = String(v).trim().replace(/\./g, '').replace(',', '.'); return s === '' ? null : isNaN(+s) ? undefined : +s };
 function keepPrice(x, how) {   // Preis merken: Kunde oder Standard
@@ -2345,6 +2351,7 @@ async function reMake(storno) {
   if (me.role !== 'leiter') { note('Rechnungen erstellt der Chef/Admin.', true); return }
   const miss = reFehlt(); if (miss.length) { $('reErr').textContent = 'Erst in den Einstellungen → Rechnungen ergänzen: ' + miss.join(', ') + '.'; return }
   const d = storno ? null : rentById(reId); if (!storno && (!d || reMissing(d.pos))) return;
+  if (!storno && !kundeOf(d.kunde)?.adresse) { $('reErr').textContent = 'Beim Kunden fehlt die Adresse – sie muss auf der Rechnung stehen. Oben auf „Adresse eintragen“ tippen.'; return }
   const btn = $('reMake'); btn.disabled = true;
   try {
     const n = await nextReNr(), c = reCfg(), now = Date.now();
