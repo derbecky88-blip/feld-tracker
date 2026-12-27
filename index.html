@@ -115,6 +115,13 @@ a.nav{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;marg
 .tg input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
 .tg input:checked{background:#0d8a4f}.tg input:checked::after{left:23px}
 .rep{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.esum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}.esum div{background:var(--zone);border-radius:10px;padding:8px 10px}.esum b{display:block;font:600 20px/1.1 "Space Grotesk",system-ui,sans-serif}.esum span{font-size:12px;color:var(--muted)}.esum .wide{grid-column:1/-1;font-size:14px;color:var(--muted)}
+h3.eh{margin:14px 0 8px}
+.ej{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-left:5px solid var(--cobalt);border-radius:10px;padding:10px 12px;margin-bottom:8px}.ej .i{font-size:20px;line-height:1.2}.ej b{display:block}.ej .s{font-size:13px;color:var(--muted)}.ej .hh{margin-left:auto;font-weight:700;white-space:nowrap}
+.ewarn{border:2px dashed #d97706;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+.rep.a.col > :not(.asum){display:none}.rep.a .asum{display:none}.rep.a.col .asum{display:flex;gap:10px;align-items:center}.rep.a.col{border-left:5px solid #0d8a4f;padding:10px 12px}.asum .t{flex:1;min-width:0}.asum .t small{display:block;color:var(--muted)}.asum button{min-height:40px;padding:0 12px;font-size:14px}
+.eadd{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.eadd button{min-height:58px;line-height:1.2}.eadd small{font-weight:400;font-size:12px;color:var(--muted)}
+details.enote{margin-bottom:12px}details.enote summary{padding:10px 0;font-weight:600;cursor:pointer}
 .rep b{display:block;overflow-wrap:anywhere}.rep .s{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
 .rep textarea{min-height:70px;margin-bottom:0}
 .rep input{margin-bottom:8px}
@@ -605,17 +612,13 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 <dialog id="dEnd">
   <div class="dh"><h2>Feierabend</h2><button id="endClose">Abbrechen</button></div>
   <form class="db" id="endForm" novalidate>
-    <p class="info" id="endSum"></p>
-    <h3>Tagesbericht (Pflicht)</h3>
-    <p class="info">Deine Aufträge von heute sind schon eingetragen. Trag alles ein, was du sonst gemacht hast.</p>
+    <div class="esum" id="endSum"></div>
+    <h3 class="eh">✅ Heute erledigt</h3>
     <div id="endJobs"></div>
-    <h3>Sonstige Tätigkeiten</h3>
     <div id="endActs"></div>
-    <div class="btns" style="margin-bottom:14px"><button type="button" id="actAdd">+ Tätigkeit (Wartung, Reparatur, Sonstiges)</button></div>
     <div id="endExtra"></div>
-    <div class="btns" style="margin-bottom:14px"><button type="button" id="endAdd">+ Auftrag nachtragen</button></div>
-    <label for="endNote">Bemerkung (Material, Mengen, Probleme …)</label>
-    <textarea id="endNote" maxlength="2000"></textarea>
+    <div class="eadd"><button type="button" id="actAdd">+ Tätigkeit<br><small>Wartung, Hof, Sonstiges</small></button><button type="button" id="endAdd">+ Auftrag<br><small>vergessen? nachtragen</small></button></div>
+    <details class="enote" id="endNoteW"><summary>📝 Bemerkung (optional)</summary><textarea id="endNote" maxlength="2000" placeholder="Material, Mengen, Probleme …"></textarea></details>
     <p class="info err-t" id="endErr"></p>
     <button type="submit" class="pri" style="width:100%">Feierabend speichern</button>
   </form>
@@ -1069,7 +1072,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 52';
+const APP_VER = '27.12.2026 / 53';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1619,7 +1622,7 @@ $('hKatNew').addEventListener('click', () => { const c = cur(); katOpen(); if (c
 // Hofzeit/Werkstatt/Sonstiges des Tages für den Feierabend-Bericht
 function katActs(d) {
   const m = {}; for (const g of d.segs) if (g.a === 'arbeit' && g.k && !g.x && !g.j) m[g.k] = (m[g.k] || 0) + ((g.e || Date.now()) - g.s);
-  return Object.entries(m).map(([k, ms]) => { const h = de(Math.round(ms / 36e3) / 100, 2), w = k.match(/^Werkstatt: (.+)$/), so = k.match(/^Sonstiges: (.+)$/);
+  return Object.entries(m).map(([k, ms]) => { const h = Math.round(ms / 36e3) >= 1 ? de(Math.round(ms / 36e3) / 100, 2) : '', w = k.match(/^Werkstatt: (.+)$/), so = k.match(/^Sonstiges: (.+)$/);
     return w ? { cat: 'Maschinenwartung', machine: w[1], h, text: '' } : k === 'Werkstatt' || k === 'Hofzeit' ? { cat: 'Werkstatt / Hof', h, text: k } : { cat: 'Sonstiges', h, text: so ? so[1] : '' } });
 }
 
@@ -2820,18 +2823,21 @@ function openEnd() {
   if (live?.eins) { note('Bitte erst den laufenden Einsatz beenden – danach geht es mit dem Feierabend weiter.', true); openClose(true); return }
   const s = sums(live), none = segSums(live, null), dr = load(DRAFT, {});
   const draft = dr.day === live.id ? dr : {};
-  $('endSum').textContent = `${dDate(live.start)}, ${hm(live.start)}–${hm(Date.now())} · Arbeit ${fmtHM(s.arbeit)} h · Fahrt ${fmtHM(s.fahrt)} h · Pause ${fmtHM(s.pause)} h · ${fmtKm(dayDist(live))} km`;
-  const es = myEins(live);
-  $('endJobs').innerHTML = es.map(e => `<div class="rep"><b>${esc(e.jobName)}${e.kunde ? ' · ' + esc(e.kunde) : ''}</b>
+  $('endSum').innerHTML = `<div class="wide">${esc(dDate(live.start))} · ${hm(live.start)}–${hm(Date.now())} Uhr · ${esc(fmtKm(dayDist(live)))} km</div><div><b>${fmtHM(s.arbeit)}</b><span>Arbeit</span></div><div><b>${fmtHM(s.fahrt)}</b><span>Fahrt</span></div><div><b>${fmtHM(s.pause)}</b><span>Pause</span></div>`;
+  const es = myEins(live), kMs0 = live.segs.reduce((t, g) => t + (g.a === 'arbeit' && g.k && !g.x && !g.j ? (g.e || Date.now()) - g.s : 0), 0), rest = none.arbeit + none.fahrt - kMs0;
+  $('endJobs').innerHTML = es.map(e => `<div class="ej"><span class="i">🚜</span><div><b>${esc(e.jobName)}${e.kunde ? ' · ' + esc(e.kunde) : ''}</b><span class="s">${esc([e.taet, e.machine, `${hm(e.start)}–${hm(e.end)}`, e.mh ? `${de(e.mh, 2)} Masch.-Std.` : '', e.diesel?.ja ? `${de(e.diesel.liter, 0)} l Diesel` : ''].filter(Boolean).join(' · '))}</span></div><span class="hh">${fmtHM(e.arbeit + e.fahrt)} h</span></div>`).join('') +
+    (rest > 15 * 60000 ? `<div class="ewarn">⚠ <b style="display:inline">${fmtHM(rest)} h ohne Auftrag</b> – bitte unten eintragen, was du gemacht hast.</div>` : '') ||
+    (!es.length && !kMs0 ? '<div class="ewarn">Heute war kein Auftrag dabei – bitte unten eintragen, was du gemacht hast.</div>' : '');
+  if (false) $('endJobs').innerHTML = es.map(e => `<div class="rep"><b>${esc(e.jobName)}${e.kunde ? ' · ' + esc(e.kunde) : ''}</b>
       <span class="s">${esc([e.taet, e.machine, `${hm(e.start)}–${hm(e.end)}`, `Arbeit ${fmtHM(e.arbeit)} h`, `Fahrt ${fmtHM(e.fahrt)} h`, e.mh ? `${de(e.mh, 2)} Masch.-Std.` : '', e.diesel?.ja ? `${de(e.diesel.liter, 0)} l Diesel (${e.diesel.ort})` : ''].filter(Boolean).join(' · '))}</span>
       <span style="white-space:pre-wrap">${esc(e.text)}</span></div>`).join('') +
     (none.arbeit + none.fahrt > 0 ? `<div class="rep"><b>Zeit ohne Auftrag</b><span class="s">Arbeit ${fmtHM(none.arbeit)} h · Fahrt ${fmtHM(none.fahrt)} h – bitte unten bei „Sonstige Tätigkeiten“ eintragen, was du gemacht hast.</span></div>` : '') ||
     '<p class="info">Heute war kein Auftrag dabei – bitte unten eintragen, was du gemacht hast.</p>';
   endNoneMs = none.arbeit + none.fahrt;
-  const ka = katActs(live), kMs = live.segs.reduce((t, g) => t + (g.a === 'arbeit' && g.k && !g.x && !g.j ? (g.e || Date.now()) - g.s : 0), 0);
-  $('endActs').innerHTML = ''; (draft.acts?.length ? draft.acts : ka.length ? ka.concat(endNoneMs - kMs > 15 * 60000 ? [{}] : []) : (!es.length || endNoneMs > 0) ? [{}] : []).forEach(actRow);
+  const ka = katActs(live);
+  $('endActs').innerHTML = ''; (draft.acts?.length ? draft.acts : ka.length ? ka.concat(rest > 15 * 60000 ? [{}] : []) : (!es.length || endNoneMs > 0) ? [{}] : []).forEach(actRow);
   $('endExtra').innerHTML = ''; (draft.extra || []).forEach(extraRow);
-  $('endNote').value = draft.note || ''; $('endErr').textContent = '';
+  $('endNote').value = draft.note || ''; $('endNoteW').open = !!draft.note; $('endErr').textContent = '';
   $('dEnd').showModal();
 }
 let endNoneMs = 0;
@@ -2843,19 +2849,25 @@ function actRow(v = {}) {
     <div class="am" hidden><label>Welche Maschine?</label><select class="amach"></select><input class="amx" maxlength="60" placeholder="Name der Maschine" hidden autocomplete="off"></div>
     <label>Stunden (optional, z.B. 1,5)</label><input class="ah" inputmode="decimal" maxlength="6" autocomplete="off">
     <label class="atl">Beschreibung</label><textarea class="at" maxlength="2000" placeholder="z.B. Ölwechsel, Messer getauscht, Halle aufgeräumt …"></textarea>
-    <div class="btns" style="margin-top:8px"><button type="button" class="adel">Entfernen</button></div>`;
+    <div class="btns" style="margin-top:8px"><button type="button" class="adel">Entfernen</button></div>
+    <div class="asum"><span class="i" style="font-size:20px"></span><span class="t"></span><button type="button" class="aedit">Ändern</button></div>`;
+  div.querySelector('.aedit').addEventListener('click', () => div.classList.remove('col'));
   div.querySelector('.amach').innerHTML = '<option value="">– Maschine wählen –</option>' + machines().map(m => `<option>${esc(m.name)}</option>`).join('') + '<option value="+">Andere …</option>';
-  const setCat = c => { div.dataset.cat = c || ''; div.querySelectorAll('.ac button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); div.querySelector('.am').hidden = !/Wartung|Reparatur/.test(c || '');
+  const setCat = c => { div.dataset.cat = c || ''; div.querySelectorAll('.ac button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); div.querySelector('.am').hidden = !/wartung|reparatur/i.test(c || '');
     div.querySelector('.atl').textContent = c === 'Maschinenwartung' ? 'Beschreibung (optional)' : 'Beschreibung (Pflicht)' };
   div.querySelector('.ac').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setCat(b.dataset.c); $('endForm').dispatchEvent(new Event('input')) } });
   div.querySelector('.amach').addEventListener('change', () => { div.querySelector('.amx').hidden = div.querySelector('.amach').value !== '+' });
   setCat(v.cat); div.querySelector('.ah').value = v.h || ''; div.querySelector('.at').value = v.text || '';
   if (v.machine) { const sel = div.querySelector('.amach'); if ([...sel.options].some(o => o.value === v.machine)) sel.value = v.machine; else { sel.value = '+'; div.querySelector('.amx').hidden = false; div.querySelector('.amx').value = v.machine } }
+  if (v.cat && (v.cat === 'Maschinenwartung' || (v.text || '').length >= 3)) {   // fertig ausgefüllt: eingeklappt anzeigen
+    div.querySelector('.asum .i').textContent = /wartung|reparatur/i.test(v.cat) ? '🔧' : v.cat === 'Sonstiges' ? '📝' : '🏠';
+    div.querySelector('.asum .t').innerHTML = `<b style="display:inline">${esc(v.cat)}${v.machine ? ' · ' + esc(v.machine) : ''}</b>${v.h ? ' · ' + esc(String(v.h)) + ' h' : ''}${v.text ? `<small>${esc(v.text)}</small>` : ''}`;
+    div.classList.add('col') }
   $('endActs').appendChild(div);
 }
 function readActs() {
   return [...$('endActs').querySelectorAll('.rep.a')].map(r => { const m = r.querySelector('.amach').value;
-    return { cat: r.dataset.cat || '', machine: /Wartung|Reparatur/.test(r.dataset.cat || '') ? (m === '+' ? r.querySelector('.amx').value.trim() : m) : '', h: r.querySelector('.ah').value.trim(), text: r.querySelector('.at').value.trim() } });
+    return { cat: r.dataset.cat || '', machine: /wartung|reparatur/i.test(r.dataset.cat || '') ? (m === '+' ? r.querySelector('.amx').value.trim() : m) : '', h: r.querySelector('.ah').value.trim(), text: r.querySelector('.at').value.trim() } });
 }
 $('actAdd').addEventListener('click', () => { actRow(); $('endActs').lastElementChild.scrollIntoView({ block: 'center' }) });
 $('endActs').addEventListener('click', e => { if (e.target.closest('.adel')) { e.target.closest('.rep').remove(); $('endForm').dispatchEvent(new Event('input')) } });
@@ -2883,8 +2895,8 @@ $('endForm').addEventListener('submit', e => {
   $('endActs').querySelectorAll('.rep.a').forEach((r, i) => {
     r.classList.remove('err');
     const x = v.acts[i]; if (!x.cat && !x.text && !x.h) return;
-    const h = x.h ? num(x.h) : null, needM = /Wartung|Reparatur/.test(x.cat);
-    if (!x.cat || (needM && !x.machine) || (x.cat !== 'Maschinenwartung' && x.text.length < 3) || (x.h && !(h > 0 && h < 24))) { r.classList.add('err'); bad = bad || r; return }
+    const h = x.h ? num(x.h) : null, needM = /wartung|reparatur/i.test(x.cat);
+    if (!x.cat || (needM && !x.machine) || (x.cat !== 'Maschinenwartung' && x.text.length < 3) || (x.h && !(h > 0 && h < 24))) { r.classList.add('err'); r.classList.remove('col'); bad = bad || r; return }
     acts.push({ cat: x.cat, machine: x.machine, h, text: x.text });
   });
   if (bad) { $('endErr').textContent = 'Bitte bei jeder Tätigkeit auswählen, was es war, bei Wartung/Reparatur die Maschine wählen und eine Beschreibung eintragen.'; bad.scrollIntoView({ block: 'center' }); return }
