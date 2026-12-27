@@ -442,9 +442,9 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
       <div class="seg" id="jAShow"><button type="button" data-v="k" class="on">Nur Flächen des Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
       <button type="button" id="jAMap" style="width:100%;margin-bottom:6px">🗺 Flächen auf der Karte antippen</button>
       <div id="jAreasW"></div>
-      <label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
-      <div id="jTaet" class="tp"></div>
-      <div id="jPlanW" hidden><label>Einteilung je Mitarbeiter – Dienstleistung und Maschinen (der Fahrer kann beim Start noch ändern)</label><div id="jPlan"></div></div>
+      <div id="jTaetW" hidden><label>Dienstleistungen (aus der Liste wählen – der Fahrer wählt beim Start eine davon aus)</label>
+      <div id="jTaet" class="tp"></div></div>
+      <div id="jPlanW" hidden><label>Wer macht was? Für jeden Mitarbeiter Dienstleistung (Pflicht) und Maschinen wählen – der Fahrer kann beim Start noch ändern</label><div id="jPlan"></div></div>
       <div id="jMachW"><label>Maschinen (optional – die Maschine wählt jeder Fahrer beim Start)</label>
       <div class="m3" id="jMach"><input list="machList" maxlength="60" placeholder="Maschine 1 (optional), z.B. Fendt 724" autocomplete="off" aria-label="Maschine 1"><input list="machList" maxlength="60" placeholder="Maschine 2 (optional), z.B. Streuer" autocomplete="off" aria-label="Maschine 2"><input list="machList" maxlength="60" placeholder="Maschine 3 (optional)" autocomplete="off" aria-label="Maschine 3"></div>
       <label class="ck"><input type="checkbox" id="jNoM"> Ohne Maschine tätig</label></div>
@@ -1021,7 +1021,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 45';
+const APP_VER = '27.12.2026 / 46';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1688,21 +1688,22 @@ function renderJTeam() {
 // Einteilung je Mitarbeiter (ab 2 Personen): jeder bekommt seine eigene Dienstleistung und Maschine(n)
 let jPlan = {};
 function renderJPlan() {
-  const ids = [...jTeam], w = knownWorkers(), multi = ids.length > 1;
+  const ids = [...jTeam], w = knownWorkers(), multi = ids.length > 0;
   $('jPlanW').hidden = !multi; $('jMachW').hidden = multi; if (!multi) return;
-  const ds = [...new Set([...(jTp?.get() || []), ...dienste().map(d => d.name)])];
+  const ds = [...new Set([...dienste().map(d => d.name), ...Object.values(jPlan).flatMap(p => p.dienste || [])])].sort((a, b) => a.localeCompare(b, 'de'));
   $('jPlan').innerHTML = ids.map(id => { const pl = jPlan[id] ||= { dienste: [], machines: [], noMach: false }, nm = id === me.id ? (me.name || 'Ich') + ' (ich)' : w[id] || '?';
     return `<div class="jpl" data-id="${esc(id)}"><h4>👤 ${esc(nm)}</h4>
-      <select data-f="d" aria-label="Dienstleistung für ${esc(nm)}"><option value="">Dienstleistung wählen …</option>${ds.map(d => `<option ${pl.dienste[0] === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+      <select data-f="d" aria-label="Dienstleistung für ${esc(nm)}" ${pl.err && !pl.dienste[0] ? 'style="border-color:var(--red)"' : ''}><option value="">Dienstleistung wählen … *</option>${ds.map(d => `<option ${pl.dienste[0] === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}<option value="+">+ Neue Dienstleistung …</option></select>
+      <input data-f="dx" maxlength="60" placeholder="Neue Dienstleistung, z.B. Gülle fahren" hidden aria-label="Neue Dienstleistung für ${esc(nm)}">
       <input data-f="m0" list="machList" maxlength="60" placeholder="Maschine, z.B. Fendt 724" value="${esc(pl.machines[0] || '')}" ${pl.noMach ? 'disabled' : ''} autocomplete="off" aria-label="Maschine 1 für ${esc(nm)}">
       <input data-f="m1" list="machList" maxlength="60" placeholder="Anbaugerät / Anhänger (optional)" value="${esc(pl.machines[1] || '')}" ${pl.noMach ? 'disabled' : ''} autocomplete="off" aria-label="Maschine 2 für ${esc(nm)}">
       <label class="ck"><input type="checkbox" data-f="no" ${pl.noMach ? 'checked' : ''}> Ohne Maschine</label></div>` }).join('');
 }
 $('jPlan').addEventListener('input', e => { const box = e.target.closest('.jpl'), f = e.target.dataset.f; if (!box || !f) return; const pl = jPlan[box.dataset.id] ||= { dienste: [], machines: [], noMach: false };
-  if (f === 'd') pl.dienste = e.target.value ? [e.target.value] : [];
+  if (f === 'd') { const nx = box.querySelector('[data-f=dx]'); nx.hidden = e.target.value !== '+'; if (e.target.value === '+') { pl.dienste = []; nx.focus() } else pl.dienste = e.target.value ? [e.target.value] : [] }
+  if (f === 'dx') pl.dienste = e.target.value.trim() ? [e.target.value.trim()] : [];
   if (f === 'm0' || f === 'm1') { pl.machines[f === 'm0' ? 0 : 1] = e.target.value.trim() }
   if (f === 'no') { pl.noMach = e.target.checked; renderJPlan() } });
-$('jTaet').addEventListener('click', () => setTimeout(() => { if (jTeam.size > 1) renderJPlan() }, 50));
 $('jKunde').addEventListener('input', renderJAreas);
 let jSel = [], jAShow = 'k';
 function renderJAreas() {
@@ -1737,7 +1738,8 @@ $('jForm').addEventListener('submit', e => {
   const kunde = $('jKunde').value.trim();
   if (!kunde) { kMissing('jKunde'); return }
   if ($('jDateEnd').value && $('jDate').value && $('jDateEnd').value < $('jDate').value) { $('jErr').textContent = 'Das geplante Ende liegt vor dem Startdatum.'; $('jDateEnd').focus(); return }
-  const multi = jTeam.size > 1, plan = {};
+  const multi = jTeam.size > 0, plan = {};
+  if (multi) { const miss = [...jTeam].filter(id => !(jPlan[id]?.dienste || []).filter(Boolean).length); if (miss.length) { miss.forEach(id => (jPlan[id] ||= { dienste: [], machines: [], noMach: false }).err = true); renderJPlan(); const w0 = knownWorkers(); $('jErr').textContent = `Bitte für ${miss.map(id => id === me.id ? 'dich' : w0[id] || '?').join(', ')} die Dienstleistung wählen.`; $('jPlan').scrollIntoView({ block: 'center' }); return } }
   if (multi) for (const id of jTeam) { const pl = jPlan[id] || {}; plan[id] = { dienste: (pl.dienste || []).filter(Boolean), machines: pl.noMach ? [] : [...new Set((pl.machines || []).map(x => (x || '').trim()).filter(Boolean))], noMach: !!pl.noMach } }
   const mm = multi ? { list: [...new Set(Object.values(plan).flatMap(p => p.machines))], no: Object.values(plan).every(p => p.noMach) } : machRead('j') || { list: [], no: false };
   machEnsure(mm.list);
