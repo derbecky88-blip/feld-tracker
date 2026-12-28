@@ -265,7 +265,7 @@ details.dn{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}deta
 /* Startseite ohne laufenden Einsatz: Zeit stempeln + meine Aufträge, Karte erst im Einsatz */
 #home,#homeJobs{display:none}
 body.home #home,body.home #homeJobs{display:block}
-body.home main{display:none}body.home.mapon main{display:block;min-height:45vh;flex:none;height:45vh}
+body.home main{display:none}body.home.big main{display:block!important;flex:1;height:auto}body.home.mapon main{display:block;min-height:45vh;flex:none;height:45vh}
 body.home #panel{flex:1;overflow-y:auto}
 body.home :is(#jobRow,#mini,#pTabs button[data-p="1"]){display:none!important}
 body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;font-size:17px;font-weight:700}
@@ -281,6 +281,7 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 .hj .a button{min-height:48px}.btnlike{display:flex;align-items:center;justify-content:center;min-height:58px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;background:var(--bg)}.mau{border:1px solid var(--line);border-left:5px solid var(--cobalt);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mau .t{display:flex;gap:8px;justify-content:space-between;font-weight:700}.mau .s{font-size:13px;color:var(--muted)}.mst{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:light-dark(#e8eaf0,#2a3150)}.mst.ok{background:light-dark(#dcf3e6,#123d27);color:light-dark(#0b6e40,#7ee2a8)}.mst.no{background:light-dark(#fde8e8,#4a1a1a);color:light-dark(#b00,#ff9a9a)}.mst.bez{background:light-dark(#dbe4ff,#1b2a5a);color:light-dark(#1240e0,#9db4ff)}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
 
 /* ---- Aufgeräumt (v55) ---- */
+#hKat[hidden],#kuShow[hidden],.btns[hidden],#kuList[hidden]{display:none!important}
 .pages{display:block!important;overflow:visible!important;height:auto!important}.pg{display:none}.pg.on{display:block}
 .pgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pgrid button{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;min-height:84px;padding:8px 4px;border-left-width:1px;border-top-width:4px;font-size:14px;line-height:1.2}
@@ -407,7 +408,7 @@ body.noNames #nameBtn{opacity:.6}
       <div class="btns"><button type="button" class="pri grow" id="kdSave">Speichern</button><button type="button" id="kdCancel">Abbrechen</button></div>
     </div>
     <div class="btns" style="margin-bottom:6px"><button type="button" class="pri grow" id="addArea">+ Fläche anlegen</button><button type="button" class="grow" id="addPt">+ Punkt setzen</button></div>
-    <p class="info err-t" id="kuHint"></p>
+    <p class="info err-t" id="kuHint"></p><p class="info" id="kuPick" hidden>👆 Bitte oben einen Kunden wählen – dann erscheinen seine Flächen.</p>
     <div class="seg" id="kuShow"><button type="button" data-v="k" class="on">Nur Flächen dieses Kunden</button><button type="button" data-v="all">Alle Flächen</button></div>
     <ul class="l" id="kuList"></ul>
   </div>
@@ -1134,7 +1135,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '27.12.2026 / 55';
+const APP_VER = '28.12.2026 / 56';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -1312,6 +1313,7 @@ function setBar(txt, btns) {
   $('barBtns').innerHTML = (btns || []).map(([id, label, cls]) => `<button data-b="${id}" class="${cls || ''}">${label}</button>`).join('');
 }
 function drawBar() {
+  if (mode) mapShow();
   if (mode === 'point') setBar('Tippe auf die Karte, wo der Punkt hin soll, oder nimm deinen Standort.', [['here', 'Mein Standort', 'pri'], ['cancel', 'Abbrechen']]);
   if (mode === 'area') {
     draftLine.setLatLngs(draft);
@@ -1322,13 +1324,14 @@ function drawBar() {
     $('barBtns').querySelector('[data-b=undo]').disabled = !n;
   }
 }
+function mapShow() { if (!document.body.classList.contains('home') || document.body.classList.contains('mapon')) return; document.body.classList.add('mapon'); $('hMap').hidden = false; $('hMap').textContent = '🗺 Karte ausblenden'; try { map.invalidateSize() } catch {} window.scrollTo(0, 0) }
 function endMode() { mode = null; draft = []; walk = false; shape = null; shapeLayer.clearLayers(); draftLine.setLatLngs([]); setBar(); map.getContainer().style.cursor = ''; if (bigAuto) { bigAuto = false; setBig(false) } }
 
 // Kontur-Editor: Ecken ziehen, Zwischenpunkte ziehen = neue Ecke, Ecke antippen = löschen
 let shape = null;
 const shapeLayer = L.layerGroup().addTo(map);
 function startShape(o, isNew) {
-  mode = 'shape'; shape = { o, isNew, c: o.c.map(p => p.slice()) }; follow = false;
+  mode = 'shape'; shape = { o, isNew, c: o.c.map(p => p.slice()) }; follow = false; mapShow();
   if (small()) setBig(true, true);
   drawShape(); map.fitBounds(L.latLngBounds(shape.c), { padding: [40, 40] });
 }
@@ -1396,7 +1399,7 @@ function pip(p, c) { let ins = false; for (let i = 0, j = c.length - 1; i < c.le
 const jobAreas = j => (j?.areas || (j?.area ? [j.area] : [])).map(id => objs[id]).filter(a => a && !a.deleted);
 function pickBar() { setBar(`Flächen für den Auftrag antippen – Reihenfolge = Arbeitsfolge (${jSel.length} gewählt)`, [['pickDone', 'Fertig', 'pri'], ['pickAll', jAShow === 'all' ? 'Nur Kunde' : 'Alle Kunden']]) }
 function pickStart() {
-  pickMode = true; $('dJob').close(); renderObjs(); pickBar();
+  pickMode = true; $('dJob').close(); mapShow(); renderObjs(); pickBar();
   const as = visMarks(); if (as.length) { follow = false; map.fitBounds(L.latLngBounds(as.flatMap(a => a.c)), { paddingTopLeft: [30, 70], paddingBottomRight: [30, 170] }) } else note('Keine Flächen zum Auswählen' + (pickK() ? ' bei diesem Kunden – oben „Alle Kunden“ wählen.' : '.'), true);
 }
 function pickToggle(id) { const i = jSel.indexOf(id); if (i >= 0) jSel.splice(i, 1); else jSel.push(id); renderObjs(); pickBar() }
@@ -1510,6 +1513,7 @@ function kuReady() {
 function renderKu() {
   const k = $('kuK').value.trim().toLowerCase(); if (mapKunde.toLowerCase() !== k) { mapKunde = $('kuK').value.trim(); renderObjs() } $('kuHint').textContent = '';
   $('kuShow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === kuShow));
+  const none = !k && kuShow !== 'all'; $('kuList').hidden = $('kuShow').hidden = none; $('addArea').parentElement.hidden = !k; $('kuPick').hidden = !none; if (none) { $('kuList').innerHTML = ''; return }
   const xs = listMarks().filter(o => (o.type === 'area' || o.type === 'point') && (kuShow === 'all' || (k && (o.kunde || '').toLowerCase() === k)))
     .sort((a, b) => (a.kunde || '').localeCompare(b.kunde || '', 'de') || (a.type === 'area' ? 0 : 1) - (b.type === 'area' ? 0 : 1) || (a.name || '').localeCompare(b.name || '', 'de'));
   $('kuList').innerHTML = xs.length ? xs.map(o => `<li><span class="t">${o.type === 'area' ? '▱' : '•'} ${esc(o.name || (o.type === 'area' ? 'Fläche' : 'Punkt'))}</span><span class="s">${esc([o.type === 'area' ? (o.kind || '') + ' ' + fmtArea(areaOf(o.c)) : 'Punkt', kuShow === 'all' ? o.kunde || 'ohne Kunde' : ''].filter(Boolean).join(' · '))}</span>
@@ -1520,7 +1524,7 @@ $('kuBtn').addEventListener('click', () => { $('kuK').value = isKu() ? me.kundeN
 $('kuClose').addEventListener('click', () => $('dKu').close());
 $('kuK').addEventListener('input', () => { renderKu(); renderKuCard() });
 $('kuShow').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { kuShow = b.dataset.v; renderKu() } });
-$('kuList').addEventListener('click', e => { const b = e.target.closest('button[data-ku]'); const o = b && objs[b.dataset.id]; if (!o) return; $('dKu').close(); follow = false; o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) });
+$('kuList').addEventListener('click', e => { const b = e.target.closest('button[data-ku]'); const o = b && objs[b.dataset.id]; if (!o) return; $('dKu').close(); follow = false; mapShow(); setTimeout(() => { try { map.invalidateSize() } catch {} o.type === 'area' ? map.fitBounds(L.latLngBounds(o.c), { padding: [40, 40] }) : map.setView(o.c, 17) }, 150) });
 function newPoint(ll) { endMode(); openEdit({ id: rid(12), type: 'point', c: [+ll[0].toFixed(6), +ll[1].toFixed(6)], name: '', note: '' }, true) }
 map.on('click', e => {
   if (mode === 'point') newPoint([e.latlng.lat, e.latlng.lng]);
