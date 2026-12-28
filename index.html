@@ -281,6 +281,8 @@ body.home .ctl{padding:12px 16px;gap:10px}body.home .ctl button{min-height:64px;
 .hj .a button{min-height:48px}.btnlike{display:flex;align-items:center;justify-content:center;min-height:58px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;background:var(--bg)}.mau{border:1px solid var(--line);border-left:5px solid var(--cobalt);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mau .t{display:flex;gap:8px;justify-content:space-between;font-weight:700}.mau .s{font-size:13px;color:var(--muted)}.mst{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:light-dark(#e8eaf0,#2a3150)}.mst.ok{background:light-dark(#dcf3e6,#123d27);color:light-dark(#0b6e40,#7ee2a8)}.mst.no{background:light-dark(#fde8e8,#4a1a1a);color:light-dark(#b00,#ff9a9a)}.mst.bez{background:light-dark(#dbe4ff,#1b2a5a);color:light-dark(#1240e0,#9db4ff)}.hkat{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.hkat button{min-height:50px;font-weight:700}#hKatEnd{border-color:#c2410c;color:#c2410c}.hbt{display:grid;gap:8px;margin-top:6px}.hbt button{min-height:50px}#hDispo{min-height:70px;font-size:19px;font-weight:700;line-height:1.2}#hDispo small{font-size:13px;font-weight:400}.dpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dpg button{min-height:86px;font-size:16px;font-weight:700;line-height:1.25}.dpg button small{font-weight:400;font-size:12px;color:var(--muted)}.dpg button.pri small{color:#dfe6ff}
 
 /* ---- Aufgeräumt (v55) ---- */
+#cErr:not(:empty){position:sticky;bottom:0;z-index:5;background:#fde8e8;color:#a01010;border:2px solid #c22;border-radius:10px;padding:10px 12px;margin:10px 0;box-shadow:0 -4px 12px rgba(0,0,0,.15)}
+#cErr.blink{animation:cblink .5s 2}@keyframes cblink{50%{background:#f8b4b4}}
 #hKat[hidden],#kuShow[hidden],.btns[hidden],#kuList[hidden]{display:none!important}
 .pages{display:block!important;overflow:visible!important;height:auto!important}.pg{display:none}.pg.on{display:block}
 .pgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -1135,7 +1137,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '28.12.2026 / 56';
+const APP_VER = '28.12.2026 / 57';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -2278,6 +2280,9 @@ function readBook() {   // je Fläche und Dienstleistung: Stunden und ha
 $('jobEnd').addEventListener('click', () => openClose(false));
 $('cForm').addEventListener('submit', ev => {
   ev.preventDefault();
+  try { cSubmit(ev) } catch (er) { console.error(er); $('cErr').textContent = 'Fehler beim Speichern: ' + (er?.message || er) + ' – bitte Screenshot an den Chef/Support schicken.'; $('cErr').scrollIntoView({ block: 'center' }) }
+});
+function cSubmit(ev) {
   const e = live?.eins; if (!e) return;
   const errs = [];
   let mh = num($('cMhV').value); const text = $('cText').value.trim(), liter = num($('cLiter').value);
@@ -2303,7 +2308,7 @@ $('cForm').addEventListener('submit', ev => {
   else if (jobAreas(ej).length && segSums(live, e.id).arbeit > 0 && !Object.values(bk.out).some(v => v.h > 0)) errs.push('die Arbeitsstunden bei mindestens einer Fläche und Dienstleistung eintragen');
   const abw = abwCheck(), abwR = Object.keys(abw).length ? abwRead() : null; $('cAbwW').classList.remove('err');
   if (abwR?.err) { errs.push(abwR.err); $('cAbwW').classList.add('err'); $('cAbwW').scrollIntoView({ block: 'center' }) }
-  if (errs.length) { $('cErr').textContent = 'Bitte noch eintragen: ' + errs.join(', ') + '.'; cStepUi(true); return }
+  if (errs.length) { $('cErr').textContent = '⚠ Noch nicht beendet – bitte noch eintragen: ' + errs.join(', ') + '. (rot markiert)'; cStepUi(true); $('cErr').classList.remove('blink'); void $('cErr').offsetWidth; $('cErr').classList.add('blink'); return }
   const now = Date.now(), c = cur();
   const a = c?.a || 'arbeit';
   live.job = null; live.field = null; live.taet = null; const done = live.eins; live.eins = null;
@@ -2318,7 +2323,7 @@ $('cForm').addEventListener('submit', ev => {
   note(`Einsatz „${done.jobName}“ gespeichert: ${fmtHM(x.arbeit + x.fahrt)} h${obj.mh ? `, ${de(obj.mh, 2)} Masch.-Std.` : ''}${obj.diesel.ja ? `, ${de(liter, 0)} l Diesel` : ''}.`);
   if (closeThenEnd) openEnd();
   else if (ev.submitter?.dataset.next === 'rep') openRep(done.job);
-});
+}
 
 // ---------- Flächen eines Auftrags ----------
 let fJob = null;
