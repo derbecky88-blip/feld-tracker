@@ -78,6 +78,7 @@ h3{font:600 18px "Space Grotesk",sans-serif;margin:18px 0 8px}
 h3:first-child{margin-top:0}
 .detail{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px;background:var(--zone)}
 .detail h3{margin-top:0}
+#dPrev{width:min(1000px,96vw)}
 dialog{border:0;border-radius:14px;padding:0;width:min(760px,96vw);max-height:92vh;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(5,8,20,.55)}
 .dh{display:flex;align-items:center;gap:8px;padding:12px 18px;background:var(--cobalt);color:#fff}
@@ -574,7 +575,7 @@ body.mapBig #mcTog,body.billV:not(.mapOpen) #mcTog{display:none!important}
 </dialog>
 <dialog id="dPrev">
   <div class="dh"><h2>Rechnungsvorschau</h2><button type="button" id="pvClose">Schließen</button></div>
-  <div class="db"><p class="muted" style="margin-top:0">Entwurf – so sieht die Rechnung aus. Zum Vergrößern mit zwei Fingern zoomen.</p><div id="pvWrap" style="overflow:hidden"><div id="pvView" style="transform-origin:0 0"></div></div>
+  <div class="db"><p class="muted" style="margin-top:0">Entwurf – so sieht die Rechnung aus.</p><div id="pvWrap" style="overflow:hidden;position:relative;width:100%"><div id="pvView" style="transform-origin:0 0;position:absolute;left:0;top:0"></div></div>
     <div class="bar" style="margin-top:12px"><button class="pri" type="button" id="pvPrint">Drucken / PDF</button></div></div>
 </dialog>
 <dialog id="dRech">
@@ -917,7 +918,7 @@ function docHtml(jobId, full) {
   ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
-  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="Logo">` : ''}${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
+  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="${esc(firma() || 'Logo')}">` : firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
@@ -2403,7 +2404,7 @@ $('reRedo').addEventListener('click', () => { const b = $('reRedo'); if (!b.data
 $('reDays').addEventListener('click', () => openDayPick({ draft: rentById(reId) }));
 // Vorschau auf dem Bildschirm (Handy: Drucken klappt dort oft nicht direkt), auf Bildschirmbreite verkleinert
 let pvHtml = '';
-function pvFit() { const v = $('pvView'), w = $('pvWrap').clientWidth, d = v.firstElementChild; if (!d) return; v.style.transform = ''; d.style.width = '720px'; const dw = Math.max(720, d.scrollWidth); d.style.width = dw + 'px'; sc = Math.min(1, w / dw); v.style.transform = `scale(${sc})`; $('pvWrap').style.height = (d.offsetHeight * sc) + 'px' }
+function pvFit() { const v = $('pvView'), w = $('pvWrap').clientWidth, d = v.firstElementChild; if (!d) return; v.style.transform = ''; d.style.width = '720px'; const dw = Math.max(720, d.scrollWidth); d.style.width = dw + 'px'; sc = Math.min(1, w / dw); v.style.transform = `scale(${sc})`; v.style.left = Math.max(0, (w - dw * sc) / 2) + 'px'; $('pvWrap').style.height = (d.offsetHeight * sc) + 'px' }
 $('rePrev').addEventListener('click', () => { const d = rentById(reId); if (!d) return; pvHtml = reDoc(draftAsRech(d), true); $('pvView').innerHTML = pvHtml; $('dPrev').showModal(); requestAnimationFrame(pvFit) });
 $('pvClose').addEventListener('click', () => $('dPrev').close());
 $('pvPrint').addEventListener('click', () => { $('dPrev').close(); rePrint(pvHtml, 'Rechnungsentwurf') });
@@ -2455,7 +2456,7 @@ function reDoc(r) {
   const adr = [f.name, f.str, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   const lz = r.lz ? (d(r.lz.von) === d(r.lz.bis) ? d(r.lz.von) : d(r.lz.von) + ' – ' + d(r.lz.bis)) : '';
   return `<div class="doc re" style="--rc:${col}">${r.entwurf ? '<div class="wm">ENTWURF</div>' : ''}
-  <div class="rh"><div>${logo() ? `<img class="lg" src="${logo()}" alt="">` : ''}<div class="fi">${esc(f.name)}</div></div><div class="rs">${esc(f.str)}<br>${esc([f.plz, f.ort].filter(Boolean).join(' '))}${f.tel ? '<br>Tel. ' + esc(f.tel) : ''}${f.mail ? '<br>' + esc(f.mail) : ''}${f.web ? '<br>' + esc(f.web) : ''}</div></div>
+  <div class="rh"><div>${logo() ? `<img class="lg" src="${logo()}" alt="${esc(f.name)}">` : `<div class="fi">${esc(f.name)}</div>`}</div><div class="rs">${esc(f.str)}<br>${esc([f.plz, f.ort].filter(Boolean).join(' '))}${f.tel ? '<br>Tel. ' + esc(f.tel) : ''}${f.mail ? '<br>' + esc(f.mail) : ''}${f.web ? '<br>' + esc(f.web) : ''}</div></div>
   <div class="ra"><div><small>${esc(adr)}</small><br><b>${esc(k.name)}</b>${k.person ? '<br>' + esc(k.person) : ''}<br>${esc(k.adresse || '').replace(/,\s*/g, '<br>')}</div>
   <table class="rm"><tr><td>Rechnungsnummer</td><td><b>${esc(r.nr)}</b></td></tr><tr><td>Rechnungsdatum</td><td>${d(r.datum)}</td></tr>${lz ? `<tr><td>Leistungszeitraum</td><td>${lz}</td></tr>` : ''}${k.nr ? `<tr><td>Kundennummer</td><td>${esc(k.nr)}</td></tr>` : ''}${r.jobName ? `<tr><td>Auftrag</td><td>${esc(r.jobName)}</td></tr>` : ''}${r.ls?.length ? `<tr><td>Lieferschein${r.ls.length > 1 ? 'e' : ''}</td><td>${esc(r.ls.join(', '))}</td></tr>` : ''}</table></div>
   <h2>${r.storno ? 'Stornorechnung' : ART[r.art] || 'Rechnung'} ${esc(r.nr)}</h2>${r.intro ? `<p style="white-space:pre-wrap">${esc(r.intro)}</p>` : ''}

@@ -1137,7 +1137,7 @@ function dispoCheck(kunde, machs, dienste) {   // Fehlertext, wenn ein Disponent
   return '';
 }
 const kunden = () => [...new Set(alive().filter(o => o.type === 'job' || o.type === 'area' || o.type === 'kunde').map(o => ((o.type === 'kunde' ? o.name : o.kunde) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-const APP_VER = '28.12.2026 / 57';
+const APP_VER = '29.12.2026 / 58';
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();   // läuft in der Android-App
 if (NATIVE) window.open = u => { location.href = u; return null };   // Links (Maps, Telefon) in der passenden App öffnen
 // Kunde wählen: Auswahlliste (funktioniert auf allen Handys) + „Neuer Kunde …“ mit Eingabefeld
@@ -2773,7 +2773,7 @@ function docHtml(jobId, full) {
   ${(xs => xs.length ? `<h4>Abweichung Maschinenstunden zur gestempelten Zeit (über 20 %)</h4><table><thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Maschine</th><th class="n">Masch.-Std.</th><th class="n">gestempelt</th><th>Begründung</th></tr></thead><tbody>${xs.join('')}</tbody></table>` : '')(einsOf(j.id).flatMap(e => e.mhAbw ? Object.entries(e.mhAbw.m || {}).map(([m, v]) => `<tr><td>${new Date(e.start).toLocaleDateString('de-DE')}</td><td>${esc(e.by || '')}</td><td>${esc(m)}</td><td class="n">${n2(v.mh)}</td><td class="n">${n2(v.st)}</td><td>${esc(e.mhAbw.grund || '')}</td></tr>`) : []))}
   </div>`;
   return `<div class="doc">
-  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="Logo">` : ''}${firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
+  <div class="hd"><div>${logo() ? `<img class="lg" src="${logo()}" alt="${esc(firma() || 'Logo')}">` : firma() ? `<div class="fi">${esc(firma())}</div>` : ''}<h2>${d.day ? 'Tagesbericht' : 'Auftragsbericht'}</h2><small>${d.day ? 'Tag ' + esc(dayTxt(d.day)) + ' · ' : ''}Regiebericht / Lieferschein</small></div>
     <div><b>Nr. ${esc(d.nr || 'Entwurf')}</b><br>Datum: ${esc(new Date(d.sign?.t || Date.now()).toLocaleDateString('de-DE'))}</div></div>
   <table class="kv">
     <tr><th>Kunde</th><td>${esc(j.kunde || '–')}</td></tr>
