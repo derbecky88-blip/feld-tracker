@@ -10,6 +10,7 @@ Gemerkt für „wenn wir final online gehen“ – aktuell wird noch getestet.
 - [ ] Google-Datenschutzbedingungen (Auftragsverarbeitung) in der Konsole bestätigen
 - [ ] Datenschutzhinweis für die Mitarbeiter (GPS, Arbeitszeit, Belege, Dokumente) – Entwurf durch Claude
 - [ ] Bei fremden Firmen: AV-Vertrag oder eigenes Firebase-Projekt
+- [ ] Claude-Assistent: Anthropic als Auftragsverarbeiter in den Datenschutzhinweis aufnehmen (Daten 30 Tage gespeichert)
 
 ## Zu bauen (Claude)
 - [ ] Belege und Dokumente nach dem Hochladen versiegeln (Prüfwert, Server lehnt Änderung am Bild ab)

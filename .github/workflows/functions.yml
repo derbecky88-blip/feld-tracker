@@ -1,0 +1,32 @@
+# Lädt die Server-Funktionen (Claude-Assistent) zu Firebase hoch.
+# Voraussetzung: Firebase-Tarif Blaze und das GitHub-Secret FIREBASE_SERVICE_ACCOUNT
+# (JSON-Schlüssel eines Dienstkontos, siehe docs/claude-assistent.md). Ohne Secret wird nichts gemacht.
+name: Firebase Functions
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'firebase.json', '.github/workflows/functions.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - name: Secret vorhanden?
+        if: env.HAS_SA != 'true'
+        run: echo "FIREBASE_SERVICE_ACCOUNT fehlt – Upload übersprungen."
+      - uses: actions/checkout@v4
+        if: env.HAS_SA == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_SA == 'true'
+        with: { node-version: 22 }
+      - name: Abhängigkeiten
+        if: env.HAS_SA == 'true'
+        run: cd functions && npm install --omit=dev
+      - uses: google-github-actions/auth@v2
+        if: env.HAS_SA == 'true'
+        with: { credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+      - name: Hochladen
+        if: env.HAS_SA == 'true'
+        run: npx --yes firebase-tools@latest deploy --only functions --project feld-tracker-98489 --force --non-interactive
